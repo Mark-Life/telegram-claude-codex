@@ -28,6 +28,10 @@ const workspace = path.join(root, "workspace");
 const home = path.join(root, "codex-home");
 mkdirSync(workspace);
 mkdirSync(home);
+// `codexOptions` lists the MCP servers to turn off from `$CODEX_HOME`, so it
+// must read the same home the turn runs in, not the developer's own.
+const previousCodexHome = process.env.CODEX_HOME;
+process.env.CODEX_HOME = home;
 const OWNER_RULE = "The owner's name is Testy McTestface.";
 const CONFIG_RULE = "Always answer in Georgian.";
 writeFileSync(path.join(workspace, "AGENTS.md"), `# Rules\n\n${OWNER_RULE}\n`);
@@ -37,6 +41,11 @@ writeFileSync(
 );
 
 afterAll(() => {
+  if (previousCodexHome === undefined) {
+    delete process.env.CODEX_HOME;
+  } else {
+    process.env.CODEX_HOME = previousCodexHome;
+  }
   rmSync(root, { force: true, recursive: true });
 });
 
