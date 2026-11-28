@@ -16,7 +16,7 @@ This check stops honest runs only. An executor's run has full access to the mach
 2. Send `/login` and press «Sign in: Telegram account». On your phone open Settings → Devices → Link Desktop Device and scan the QR code. Login can take up to 30 seconds after the scan.
 3. If the account has a cloud password, send it as a plain message in the topic where you pressed «Sign in». The bot deletes it after reading.
 
-`/login` shows the status. «Sign out: Telegram account» ends the session. «Cancel sign-in: Telegram account» stops a login in progress.
+`/login` shows the status. «Sign out: Telegram account» ends the session. «Cancel sign-in: Telegram account» stops a login in progress. Every 6 hours the bot shows Telegram the session is in use, so the "Automatically terminate old sessions" setting does not log it out. If the session is still idle after that, the bot also sets your status offline, which updates your "last seen".
 
 | Path | Holds |
 | --- | --- |

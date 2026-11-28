@@ -13,6 +13,7 @@ import {
   Option,
   Redacted,
   Ref,
+  Schedule,
   Schema,
 } from "effect";
 
@@ -169,6 +170,44 @@ const selfOf = (user: User): AccountSelf =>
     ? { id: user.id, name: user.displayName }
     : { id: user.id, name: user.displayName, username: user.username };
 
+/**
+ * Telegram's "terminate inactive sessions" setting goes by the session's
+ * `date_active`, which plain reads like `getDialogs` never move: a session the
+ * bot uses every hour still ends a week after login. The keepalive asks for
+ * the update state the way an official client does, and when `date_active` is
+ * still a day old after that, sets the status offline too, which changes the
+ * owner's "last seen".
+ */
+const KEEPALIVE_INTERVAL = "6 hours";
+const STALE_ACTIVE_SECONDS = 86_400;
+const MS_PER_SECOND = 1000;
+
+/** How long ago Telegram last saw this session active, and its TTL. */
+const sessionActivity = async (client: TelegramClient) => {
+  const { authorizationTtlDays, authorizations } = await client.call({
+    _: "account.getAuthorizations",
+  });
+  const current = authorizations.find((entry) => entry.current === true);
+  const idleSeconds =
+    current === undefined
+      ? undefined
+      : Math.floor(Date.now() / MS_PER_SECOND) - current.dateActive;
+  return { idleSeconds, ttlDays: authorizationTtlDays };
+};
+
+const keepAlive = async (client: TelegramClient) => {
+  await client.call({ _: "updates.getState" });
+  const after = await sessionActivity(client);
+  if (
+    after.idleSeconds === undefined ||
+    after.idleSeconds < STALE_ACTIVE_SECONDS
+  ) {
+    return { ...after, setStatus: false };
+  }
+  await client.call({ _: "account.updateStatus", offline: true });
+  return { ...(await sessionActivity(client)), setStatus: true };
+};
+
 /** mtcute's own logger prints to stdout; only its warnings are worth a line. */
 const MTCUTE_LOG_WARN = 2;
 
@@ -294,6 +333,22 @@ const make = Effect.gen(function* make() {
             })
           )
     );
+
+  // Logged out, the pass fails at once and waits for the next tick.
+  yield* use("keepAlive", keepAlive).pipe(
+    Effect.tap(({ idleSeconds, setStatus, ttlDays }) => {
+      const stale =
+        idleSeconds === undefined || idleSeconds >= STALE_ACTIVE_SECONDS;
+      return (stale ? Effect.logWarning : Effect.log)(
+        stale
+          ? "telegram account session still idle after keepalive"
+          : "telegram account keepalive"
+      ).pipe(Effect.annotateLogs({ idleSeconds, setStatus, ttlDays }));
+    }),
+    Effect.ignore,
+    Effect.repeat(Schedule.spaced(KEEPALIVE_INTERVAL)),
+    Effect.forkScoped
+  );
 
   const login = (input: LoginInput) =>
     call("signInQr", async (c) => {
