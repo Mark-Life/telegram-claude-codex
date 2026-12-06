@@ -109,6 +109,7 @@ const STORED: Press = { stored: true };
 /** The toggle switches by the setting each writes. */
 const TOGGLE_FIELD_OF = {
   guests: "guests",
+  keep_session: "keepSession",
   mark_read: "markRead",
   steer: "steer",
   voice_transcript: "voiceTranscript",

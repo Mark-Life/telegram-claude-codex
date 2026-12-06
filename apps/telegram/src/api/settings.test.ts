@@ -251,6 +251,7 @@ describe("settings.getBot / updateBot", () => {
   test("reads the defaults of a bot with nothing set", async () => {
     const bot = await call((client) => client.settings.getBot());
     expect(bot.guests).toBe(true);
+    expect(bot.keepSession).toBe(true);
     expect(bot.steer).toBe(true);
     expect(bot.language).toBe("en");
     expect(bot.verbosity).toBe("quiet");
@@ -266,6 +267,7 @@ describe("settings.getBot / updateBot", () => {
     const bot = await call((client) =>
       client.settings.updateBot({
         payload: {
+          keepSession: false,
           language: "en",
           limits: { groupRunsPerDay: "off", privateRunsPerUser: 100 },
           maxConcurrentRuns: 2,
@@ -274,6 +276,7 @@ describe("settings.getBot / updateBot", () => {
         },
       })
     );
+    expect(bot.keepSession).toBe(false);
     expect(bot.language).toBe("en");
     expect(bot.steer).toBe(false);
     expect(bot.limits.groupRunsPerDay).toBe("off");
@@ -283,6 +286,7 @@ describe("settings.getBot / updateBot", () => {
     expect(effects).toEqual(["language:en", "runLimit:2"]);
     // The cache hears of every row written.
     expect(written).toContainEqual({ key: "steer", value: "off" });
+    expect(written).toContainEqual({ key: "keep_session", value: "off" });
   });
 
   test("never reads a count that is not one as no limit", async () => {
