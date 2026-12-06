@@ -60,6 +60,10 @@ export const SETTING_KEYS = [
   "helper_title_model",
   "helper_title_pi_model",
   "helper_title_provider",
+  // `off` stops the 6-hourly keepalive that keeps Telegram from ending the
+  // owner's account session as unused; unset or anything else runs it.
+  // Owner-only, from `/settings`; read by `telegram-account.ts` on each tick.
+  "keep_session",
   // What every `light` run (groups, guests, members, Business replies) runs
   // on: a provider (`light_provider`), a model tier (`light_model`) and an
   // effort level (`light_effort`). Unset, `auto` or `default` keep the

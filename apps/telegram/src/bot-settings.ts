@@ -10,10 +10,11 @@ import { logError } from "./log";
  * later never changes a running bot until the owner presses it. `steer` and
  * `mark_read` are the ones whose on is new behaviour, on purpose: steering
  * and marking what the bot read are the defaults. The account layer reads
- * `mark_read` on its own, from `SettingsRepo`.
+ * `mark_read` and `keep_session` on its own, from `SettingsRepo`.
  */
 export const TOGGLE_KEYS = [
   "guests",
+  "keep_session",
   "mark_read",
   "steer",
   "voice_transcript",

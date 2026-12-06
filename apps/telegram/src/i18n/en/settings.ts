@@ -212,6 +212,10 @@ export const settings = {
         hint: "Guests: people without access who write to me privately. When off, I ignore them silently and spend no tokens on them.",
         label: "Guests",
       },
+      keep_session: {
+        hint: "Keep session active: Telegram ends sessions unused for longer than your 'terminate old sessions' period. When on, every 6 hours I open a short connection so Telegram counts my session as used. It does not show you online and marks nothing read. When off, the session ends after that period and you /login again.",
+        label: "Keep session active",
+      },
       mark_read: {
         hint: "Mark as read: a chat I read in your account becomes read, and a voice note or round video I download becomes listened. In a Telegram Business chat, the chat becomes read after I answer there. When off, I mark nothing on my own, only when you ask.",
         label: "Mark as read",

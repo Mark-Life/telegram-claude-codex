@@ -172,6 +172,7 @@ Members and guests cannot open `/settings`. Each Bot settings value is one row o
 | Row | `settings` key | Values | Unset |
 | --- | --- | --- | --- |
 | Guests | `guests` | `on`, `off` | on |
+| Keep session active | `keep_session` | `on` (every 6 hours the bot opens a short connection on the owner's account session so Telegram counts it as used; no online status, nothing marked read), `off` (no keepalive: the session ends once it has been unused for the owner's "Automatically terminate old sessions" period) | on |
 | Mark as read | `mark_read` | `on` (chats the bot read in the owner's account become read), `off` (the bot marks nothing unless asked) | on |
 | Messages mid-task | `steer` | `on` (a message joins the running task), `off` (it is queued) | on |
 | Voice transcripts | `voice_transcript` | `on`, `off` | on |

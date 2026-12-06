@@ -178,6 +178,7 @@ export const SettingsLive = HttpApiBuilder.group(
             : { status: bot.account.kind },
         ...field("accountWrites", bot.accountWrites),
         guests: bot.toggles.guests,
+        keepSession: bot.toggles.keepSession,
         language: bot.language,
         limits: bot.limits,
         markRead: bot.toggles.markRead,

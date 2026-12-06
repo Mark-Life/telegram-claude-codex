@@ -1,8 +1,14 @@
 import { chmodSync, closeSync, mkdirSync, openSync } from "node:fs";
 import path from "node:path";
 
-import { MtPeerNotFoundError, TelegramClient, tl } from "@mtcute/bun";
+import {
+  MemoryStorage,
+  MtPeerNotFoundError,
+  TelegramClient,
+  tl,
+} from "@mtcute/bun";
 import type { User } from "@mtcute/bun";
+import { SettingsRepo } from "@workspace/db";
 import { AppConfig } from "@workspace/env/bot";
 import { telegramAccountDbPath } from "@workspace/env/paths";
 import {
@@ -13,6 +19,7 @@ import {
   Option,
   Redacted,
   Ref,
+  Schedule,
   Schema,
 } from "effect";
 
@@ -169,8 +176,71 @@ const selfOf = (user: User): AccountSelf =>
     ? { id: user.id, name: user.displayName }
     : { id: user.id, name: user.displayName, username: user.username };
 
+/**
+ * Telegram's "terminate old sessions" setting goes by the session's
+ * `date_active`. The main client runs with updates off, so mtcute wraps each
+ * call in `invokeWithoutUpdates`, and Telegram never moves `date_active` for
+ * those: a session the bot uses every hour still ends once that period has
+ * passed since login.
+ * The keepalive opens a short-lived second client on the same auth key without
+ * that wrapper and asks for `updates.getState`, which moves `date_active`
+ * without showing the owner online or marking anything read.
+ */
+const KEEPALIVE_INTERVAL = "6 hours";
+/** Idle this long right after the keepalive means it did not take. */
+const STALE_ACTIVE_SECONDS = 3600;
+const MS_PER_SECOND = 1000;
+/** How long the probe's `updates.getState` may take. */
+const PROBE_TIMEOUT_MS = 60_000;
+
 /** mtcute's own logger prints to stdout; only its warnings are worth a line. */
 const MTCUTE_LOG_WARN = 2;
+
+/** How long ago Telegram last saw this session active, and its TTL. */
+const sessionActivity = async (client: TelegramClient) => {
+  const { authorizationTtlDays, authorizations } = await client.call({
+    _: "account.getAuthorizations",
+  });
+  const current = authorizations.find((entry) => entry.current === true);
+  const idleSeconds =
+    current === undefined
+      ? undefined
+      : Math.floor(Date.now() / MS_PER_SECOND) - current.dateActive;
+  return { idleSeconds, ttlDays: authorizationTtlDays };
+};
+
+/**
+ * One `updates.getState` from a throwaway client on the main client's auth
+ * key, then the session's activity as the main client reads it. The probe
+ * keeps its copy of the session in memory, never in the session file, and has
+ * no updates manager, so it fetches and dispatches no updates.
+ */
+const keepAlive = async (input: {
+  readonly apiHash: string;
+  readonly apiId: number;
+  readonly client: TelegramClient;
+}) => {
+  const session = await input.client.exportSession();
+  const probe = new TelegramClient({
+    apiHash: input.apiHash,
+    apiId: input.apiId,
+    disableUpdates: false,
+    logLevel: MTCUTE_LOG_WARN,
+    storage: new MemoryStorage(),
+    updates: false,
+  });
+  try {
+    await probe.importSession(session);
+    await probe.call({ _: "updates.getState" }, { timeout: PROBE_TIMEOUT_MS });
+  } finally {
+    try {
+      await probe.destroy();
+    } catch {
+      // A probe that fails to close is dropped; the call's own error matters.
+    }
+  }
+  return await sessionActivity(input.client);
+};
 
 /** What a QR login needs from the chat side of the flow. */
 export interface LoginInput {
@@ -201,7 +271,8 @@ const disabled = {
  * (closing the session db) on runtime dispose. A stored session counts as
  * logged in at once; the connection and a `getMe` check run in a background
  * fiber, so a slow network never holds up the boot, and a session Telegram has
- * revoked flips the status to logged out there.
+ * revoked flips the status to logged out there. Every 6 hours, while the
+ * `keep_session` switch is on, the keepalive keeps the session from expiring.
  */
 const make = Effect.gen(function* make() {
   const cfg = yield* AppConfig;
@@ -209,6 +280,7 @@ const make = Effect.gen(function* make() {
     return disabled;
   }
   const settings = cfg.telegramAccount.value;
+  const settingsRepo = yield* SettingsRepo;
   const client = yield* Effect.acquireRelease(
     Effect.sync(() => {
       restrictSessionFile(telegramAccountDbPath());
@@ -295,6 +367,45 @@ const make = Effect.gen(function* make() {
           )
     );
 
+  /**
+   * The `keep_session` switch, read on every tick. A failed read keeps the
+   * default, on: the keepalive shows the owner nothing either way.
+   */
+  const keepSession = settingsRepo.get("keep_session").pipe(
+    Effect.map((raw) => Option.getOrUndefined(raw) !== "off"),
+    Effect.catch((error) =>
+      Effect.logWarning("keep session setting read failed, keeping it").pipe(
+        Effect.annotateLogs({ reason: error.reason }),
+        Effect.as(true)
+      )
+    )
+  );
+
+  // Logged out, the pass fails at once and waits for the next tick.
+  yield* use(
+    "keepAlive",
+    async (c) =>
+      await keepAlive({
+        apiHash: Redacted.value(settings.apiHash),
+        apiId: settings.apiId,
+        client: c,
+      })
+  ).pipe(
+    Effect.tap(({ idleSeconds, ttlDays }) => {
+      const stale =
+        idleSeconds === undefined || idleSeconds >= STALE_ACTIVE_SECONDS;
+      return (stale ? Effect.logWarning : Effect.log)(
+        stale
+          ? "telegram account session still idle after keepalive"
+          : "telegram account keepalive"
+      ).pipe(Effect.annotateLogs({ idleSeconds, ttlDays }));
+    }),
+    Effect.ignore,
+    Effect.when(keepSession),
+    Effect.repeat(Schedule.spaced(KEEPALIVE_INTERVAL)),
+    Effect.forkScoped
+  );
+
   const login = (input: LoginInput) =>
     call("signInQr", async (c) => {
       let hint: string | undefined;
@@ -356,8 +467,9 @@ export interface TelegramAccountHandle {
 /**
  * TelegramAccount: the owner's own Telegram account over MTProto (mtcute),
  * opt-in per instance. Separate from `TelegramBot`: another protocol, another
- * identity, other errors. One client per process, because a second one would
- * fight over the session file.
+ * identity, other errors. One client on the session file per process, because
+ * a second one would fight over it; the keepalive's probe holds its copy of
+ * the session in memory.
  */
 export class TelegramAccount extends Context.Service<
   TelegramAccount,

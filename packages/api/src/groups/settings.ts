@@ -143,6 +143,10 @@ export const BotSettingsSchema = Schema.Struct({
     description:
       "Whether strangers (guest tier) may write to the bot in private.",
   }),
+  keepSession: Schema.Boolean.annotate({
+    description:
+      "Whether the bot keeps its session on the owner's Telegram account in use, so Telegram's \"terminate old sessions\" setting does not end it. Shows the owner nothing: no online status, no read marks.",
+  }),
   language: Schema.Literals(SETTING_LANGUAGES).annotate({
     description: "The language the bot itself speaks.",
   }),
@@ -186,6 +190,7 @@ export type BotSettings = typeof BotSettingsSchema.Type;
 export const BotSettingsUpdate = Schema.Struct({
   accountWrites: Schema.optionalKey(Schema.Literals(SETTING_ACCOUNT_WRITES)),
   guests: Schema.optionalKey(Schema.Boolean),
+  keepSession: Schema.optionalKey(Schema.Boolean),
   language: Schema.optionalKey(Schema.Literals(SETTING_LANGUAGES)),
   limits: Schema.optionalKey(
     Schema.Struct({

@@ -185,9 +185,10 @@ export interface ChoicePatch {
   readonly provider?: string;
 }
 
-/** The four on/off switches, by the name a patch gives them. */
+/** The on/off switches, by the name a patch gives them. */
 const TOGGLE_FIELDS = {
   guests: "guests",
+  keepSession: "keep_session",
   markRead: "mark_read",
   steer: "steer",
   voiceTranscript: "voice_transcript",
@@ -212,6 +213,7 @@ export type LimitValue = number | "off";
 export interface BotPatch {
   readonly accountWrites?: string;
   readonly guests?: boolean;
+  readonly keepSession?: boolean;
   readonly language?: string;
   readonly limits?: Partial<Record<LimitField, LimitValue>>;
   readonly markRead?: boolean;
