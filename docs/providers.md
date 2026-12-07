@@ -72,7 +72,7 @@ Setup, keys and a `models.json` example: [Set up pi](#set-up-pi).
 
 ### How a run works
 
-pi runs do not load your pi extensions, MCP servers, pi skills, themes or project `.pi/`. Your and executor runs get your workspace `AGENTS.md` and `~/.pi/agent/AGENTS.md` ([usage](usage.md#personal-rules-and-skills)).
+pi runs do not load your pi extensions, MCP servers, pi skills, themes or project `.pi/`, and do not list your workspace skills in `.agents/skills`. Your and executor runs get your workspace `AGENTS.md` and `~/.pi/agent/AGENTS.md` ([usage](usage.md#personal-rules-and-skills)).
 
 - `/skill:<name>` loads one of the bot's skills. Other `/` messages go to pi as text.
 - `/compact` and `/context` work.
