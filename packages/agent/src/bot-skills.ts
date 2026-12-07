@@ -35,6 +35,7 @@ const BOT_SKILLS_DIR = path.join(BOT_PLUGIN_DIR, "skills");
 /** Skills every operator run is offered: the owner's and an executor's. */
 const OPERATOR_SKILLS = [
   "bot-api-keys",
+  "bot-reminders",
   "bot-send-file",
   "bot-send-voice",
   "bot-tasks",
