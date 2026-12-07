@@ -2,7 +2,7 @@
 
 ## Everyday use
 
-Send text or a voice message. The bot transcribes voice and quotes the transcript above the reply. To hide the transcript, turn off Voice transcripts in `/settings`.
+Send text or a voice message. The bot transcribes voice and quotes the transcript above the reply. Without `GROQ_API_KEY` voice is off and a voice note gets a short notice. To hide the transcript, turn off Voice transcripts in `/settings`.
 
 ### Duplicate messages
 

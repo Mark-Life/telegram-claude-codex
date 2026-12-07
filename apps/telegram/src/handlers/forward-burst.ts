@@ -1,6 +1,7 @@
 import type { BotContext } from "../access/context";
 import { logError } from "../log";
 import { requireRoute, routeKey } from "../telegram/route";
+import { TranscriptionOff } from "../transcribe";
 import type { HandlerDeps } from "./deps";
 import { forwardSenderName, getUserId, logRejection } from "./helpers";
 import {
@@ -147,6 +148,18 @@ const bodyOf = async (readers: Readers, ctx: BotContext, message: Message) => {
   return withWords(await attachmentOf(readers, ctx, message));
 };
 
+/** What a forward that could not be read says in its place. */
+// oxlint-disable-next-line anti-slop/no-unknown-parameters -- a caught error is unknown by construction
+const unreadBodyOf = (error: unknown) => {
+  if (error instanceof UploadTooLargeError) {
+    return "[The attachment is too large to read]";
+  }
+  if (error instanceof TranscriptionOff) {
+    return "[Voice message, not transcribed: voice transcription is off on this bot]";
+  }
+  return "[This message could not be read]";
+};
+
 /**
  * One forward as prompt text: its header and its body. Never rejects: a
  * forward that cannot be read says so in its place, so the rest of the burst
@@ -166,10 +179,7 @@ const forwardedContent = async (readers: Readers, ctx: BotContext) => {
   } catch (error) {
     logError("Forwarded message read failed", error);
     return {
-      body:
-        error instanceof UploadTooLargeError
-          ? "[The attachment is too large to read]"
-          : "[This message could not be read]",
+      body: unreadBodyOf(error),
       header: headerOf(origin),
     };
   }

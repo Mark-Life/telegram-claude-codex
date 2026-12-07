@@ -103,7 +103,7 @@ const makeRuntime = () => {
     executorApiKey: Option.none(),
     executorMcpUrl: Option.none(),
     executorVersion: "v1",
-    groqApiKey: Redacted.make("x"),
+    groqApiKey: Option.none(),
     maxBackgroundRuns: 20,
     maxConcurrentRuns: 4,
     piBin: Option.none(),

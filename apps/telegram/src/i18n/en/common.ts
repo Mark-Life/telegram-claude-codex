@@ -199,6 +199,9 @@ export const common = {
   voice: {
     failed:
       "I could not make out the voice note. Try again or write it as text.",
+    off: "I cannot read voice messages right now. Please write it as text.",
+    offOwner:
+      "Voice transcription is off: GROQ_API_KEY is not set. To turn it on, add a Groq key (console.groq.com) to .env and restart the bot. For now, write it as text.",
     transcribing: "Transcribing...",
   },
   workspace: {
