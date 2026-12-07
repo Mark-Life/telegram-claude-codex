@@ -1,6 +1,3 @@
-import { existsSync } from "node:fs";
-import path from "node:path";
-
 import { REMINDERS_CLI } from "@workspace/agent";
 import type { RunImage } from "@workspace/agent/types";
 import { Effect } from "effect";
@@ -24,7 +21,6 @@ import { logError } from "../log";
 import { runtime } from "../runtime";
 import { tg } from "../telegram/bridge";
 import { TranscribeService, TranscriptionOff } from "../transcribe";
-import { workDir } from "../work-dir";
 import type { HandlerDeps, PromptRouting, RunPipeline } from "./deps";
 import { createForwardBursts } from "./forward-burst";
 import { recordInGroup, shouldAnswerInGroup } from "./group";
@@ -70,24 +66,11 @@ import { voiceOffReply } from "./voice-off";
 
 const MAX_TRANSCRIPT_DISPLAY = 3800;
 
-const REMINDERS_SKILL_RELATIVE = ".agents/skills/reminders/SKILL.md";
-
 /** The free fast path: the word itself. Jev is asked only when this misses. */
 const REMINDER_RE = /(?:напомин|remind|reminder)/iu;
 
 /** Shorter than this, or a mistyped command, cannot be a reminder request. */
 const MIN_JUDGED_CHARS = 3;
-
-/**
- * The user's own reminders workflow, when they wrote one. It belongs to their
- * working directory, not to this repo, so it is named only when really there.
- */
-const remindersSkillPath = () => {
-  const base = workDir();
-  const file =
-    base === undefined ? undefined : path.join(base, REMINDERS_SKILL_RELATIVE);
-  return file !== undefined && existsSync(file) ? file : undefined;
-};
 
 const describeReminderContext = (reminder: ReminderEntry) =>
   `#${reminder.id}: ${reminder.text}; due=${reminder.dueAt === undefined ? "none" : new Date(reminder.dueAt).toISOString()}; timezone=${reminder.timezone}`;
@@ -150,21 +133,15 @@ const reminderContextFor = async (ctx: BotContext, userText: string) => {
   }
   const page = await describeReminderPage(state.lastReminderPage?.ids);
   const hasPage = page.length > 0;
-  const skillFile = remindersSkillPath();
-  const fastMatch = REMINDER_RE.test(userText);
-  // Worth an inline call only where the verdict still changes the prompt: it
-  // gates the skill line, and it is the one reason to inject the block at all.
-  const undecided =
-    !fastMatch &&
-    (skillFile !== undefined || (linked === undefined && !hasPage));
+  // The verdict gates the skill line, so Jev is asked whenever the word misses.
   const reminderIntent =
-    fastMatch || (undecided && (await judgeReminderIntentFor(ctx, userText)));
+    REMINDER_RE.test(userText) || (await judgeReminderIntentFor(ctx, userText));
   if (linked === undefined && !hasPage && !reminderIntent) {
     return "";
   }
   const lines = ["[Private reminder context]"];
-  if (reminderIntent && skillFile !== undefined) {
-    lines.push(`Before acting, read ${skillFile} and follow it.`);
+  if (reminderIntent) {
+    lines.push("Before acting, use your bot-reminders skill.");
   }
   if (linked !== undefined) {
     lines.push(

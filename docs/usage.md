@@ -17,6 +17,14 @@ Ask for a voice answer, for example "explain it in a voice message". The bot spe
 - Pick the voice and model in `/settings` → Bot settings → Voice replies. A voice saved from the ElevenLabs library needs a paid plan.
 - Eleven v4 sounds best, v4 Turbo is faster, Flash v2.5 is cheaper.
 
+### Reminders
+
+Ask in words, for example "remind me tomorrow at 9 to call the bank", or "move it to 6 pm" inside a reminder's topic. `/reminders` lists them all.
+
+- Only owner and executor runs can do this. They use `packages/agent/scripts/reminders-cli.ts`, following the bot's `bot-reminders` skill.
+- When a reminder is due, the bot opens a ⏰ topic for it in the work chat, or writes to the owner's private chat without one. It repeats every 30 minutes until it is done or snoozed.
+- A reminder without a time is a to-do with no notification. For a repeating schedule, use a [recurring task](#recurring-tasks).
+
 ### Language and persona
 
 The bot speaks English by default. To switch to Russian, use `/settings` → Language. No restart is needed.
