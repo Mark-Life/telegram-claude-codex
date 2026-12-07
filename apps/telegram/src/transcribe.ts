@@ -1,5 +1,13 @@
 import { AppConfig } from "@workspace/env/bot";
-import { Context, Data, Duration, Effect, Layer, Redacted } from "effect";
+import {
+  Context,
+  Data,
+  Duration,
+  Effect,
+  Layer,
+  Option,
+  Redacted,
+} from "effect";
 import { Groq } from "groq-sdk";
 
 const TRANSCRIBE_TIMEOUT_SECONDS = 60;
@@ -10,6 +18,12 @@ const MODEL = "whisper-large-v3-turbo";
 export class TranscriptionError extends Data.TaggedError("TranscriptionError")<{
   readonly cause: unknown;
 }> {}
+
+/** No `GROQ_API_KEY`: voice is not transcribed, and nothing was sent. */
+export class TranscriptionOff extends Data.TaggedError("TranscriptionOff") {
+  override readonly message =
+    "Voice transcription is off: GROQ_API_KEY is not set";
+}
 
 /** The Groq surface this service actually calls — lets tests inject a fake. */
 export type Transcriber = Pick<Groq, "audio">;
@@ -55,19 +69,29 @@ export const transcribeWith = (
 const make = Effect.gen(function* make() {
   const cfg = yield* AppConfig;
   // Construct with the key from AppConfig (not ambient env) so the client is
-  // decoupled from process.env and built lazily in the layer scope.
-  const client = new Groq({ apiKey: Redacted.value(cfg.groqApiKey) });
+  // decoupled from process.env and built lazily in the layer scope. No key,
+  // no client: every call fails with TranscriptionOff.
+  const client = Option.map(
+    cfg.groqApiKey,
+    (key) => new Groq({ apiKey: Redacted.value(key) })
+  );
 
   const transcribe = (buffer: Buffer, filename: string) =>
-    transcribeWith(client, buffer, filename);
+    Effect.gen(function* transcribeOrOff() {
+      if (Option.isNone(client)) {
+        return yield* new TranscriptionOff();
+      }
+      return yield* transcribeWith(client.value, buffer, filename);
+    });
 
-  return { transcribe } as const;
+  return { enabled: Option.isSome(client), transcribe } as const;
 });
 
 /**
  * TranscribeService: Groq Whisper wrapped as a first-class Effect resource —
  * key from AppConfig, tagged TranscriptionError, tracing span, and an injectable
- * seam (transcribeWith) for tests.
+ * seam (transcribeWith) for tests. `enabled` is false without a key, and then
+ * `transcribe` fails with TranscriptionOff.
  */
 export class TranscribeService extends Context.Service<
   TranscribeService,

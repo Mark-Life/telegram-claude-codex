@@ -247,9 +247,9 @@ const loadApi = Effect.gen(function* loadApi() {
 /**
  * Reads and validates all bot configuration from the environment.
  *
- * Required secrets (BOT_TOKEN, GROQ_API_KEY) and ALLOWED_USER_ID fail the
- * layer build when missing or malformed, so misconfiguration surfaces at boot
- * rather than at first use.
+ * The required secret (BOT_TOKEN) and ALLOWED_USER_ID fail the layer build
+ * when missing or malformed, so misconfiguration surfaces at boot rather than
+ * at first use.
  */
 const load = Effect.gen(function* load() {
   const botToken = yield* Config.Redacted("BOT_TOKEN");
@@ -262,7 +262,12 @@ const load = Effect.gen(function* load() {
     yield* Effect.die("ALLOWED_USER_ID must be a number");
   }
 
-  const groqApiKey = yield* Config.Redacted("GROQ_API_KEY");
+  // Groq Whisper for voice notes. Absent or blank => voice is not
+  // transcribed: a voice note gets a notice instead, and the bot works on.
+  const groqApiKey = Option.filter(
+    yield* Config.option(Config.Redacted("GROQ_API_KEY")),
+    (secret) => Redacted.value(secret).trim().length > 0
+  );
 
   // Where the codex CLI is, when it is not on the service's PATH. Blank => the
   // bot resolves it at boot: PATH first, then the usual user-install

@@ -5,8 +5,9 @@
 //   bun transcribe-audio.ts --path <absolute file path>
 //
 // stdout is the transcript alone. A file with no audio track prints nothing
-// and exits 0; stderr says so. ffmpeg first cuts the track down to mono 16 kHz
-// 32 kbit/s MP3, which keeps about 100 minutes under Groq's 25 MB upload limit.
+// and exits 0; stderr says so. Without GROQ_API_KEY it exits 1 and says so.
+// ffmpeg first cuts the track down to mono 16 kHz 32 kbit/s MP3, which keeps
+// about 100 minutes under Groq's 25 MB upload limit.
 
 import { rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -15,7 +16,7 @@ import path from "node:path";
 import { BunRuntime } from "@effect/platform-bun";
 import { AppConfig } from "@workspace/env/bot";
 import { spawn } from "bun";
-import { Console, Effect, Redacted, Schema } from "effect";
+import { Console, Effect, Option, Redacted, Schema } from "effect";
 
 const GROQ_URL = "https://api.groq.com/openai/v1/audio/transcriptions";
 const MODEL = "whisper-large-v3-turbo";
@@ -157,6 +158,12 @@ const main = Effect.gen(function* main() {
       "usage: bun transcribe-audio.ts --path <absolute audio or video path>"
     );
   }
+  const { groqApiKey } = yield* AppConfig;
+  if (Option.isNone(groqApiKey)) {
+    return yield* fail(
+      "voice transcription is off: set GROQ_API_KEY in the bot's .env (a key from console.groq.com)"
+    );
+  }
   const exists = yield* Effect.promise(
     async () => await Bun.file(file).exists()
   );
@@ -166,9 +173,8 @@ const main = Effect.gen(function* main() {
   if (!(yield* hasAudio(file))) {
     return yield* Console.error("no audio track");
   }
-  const cfg = yield* AppConfig;
   const audio = yield* extractAudio(file);
-  const text = yield* transcribe(audio, cfg.groqApiKey);
+  const text = yield* transcribe(audio, groqApiKey.value);
   return yield* Console.log(text);
 }).pipe(
   Effect.scoped,

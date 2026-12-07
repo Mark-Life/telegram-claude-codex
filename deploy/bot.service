@@ -41,7 +41,7 @@ StartLimitIntervalSec=120
 Type=simple
 WorkingDirectory=/home/bot/workspace/owner-telegram-bot
 ; Secrets and WORK_DIR live here, never in the unit: BOT_TOKEN, ALLOWED_USER_ID,
-; GROQ_API_KEY, WORK_DIR, the optional EXECUTOR_* variables and TYPESAFE_API_KEY.
+; WORK_DIR, and the optional GROQ_API_KEY, EXECUTOR_* variables and TYPESAFE_API_KEY.
 EnvironmentFile=/home/bot/workspace/owner-telegram-bot/.env
 ; Keep bunx available to child Codex runs (notably the pre-commit hook). The
 ; installer replaces the first directory with the directory of ExecStart's bun.

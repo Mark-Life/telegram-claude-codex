@@ -1,8 +1,22 @@
 import { describe, expect, test } from "bun:test";
 
-import { Cause, Duration, Effect, Exit, Option } from "effect";
+import { AppConfig } from "@workspace/env/bot";
+import {
+  Cause,
+  ConfigProvider,
+  Duration,
+  Effect,
+  Exit,
+  Layer,
+  Option,
+} from "effect";
 
-import { TranscriptionError, transcribeWith } from "./transcribe";
+import {
+  TranscribeService,
+  TranscriptionError,
+  TranscriptionOff,
+  transcribeWith,
+} from "./transcribe";
 import type { Transcriber } from "./transcribe";
 
 /** The scripted stand-in for `audio.transcriptions.create`. */
@@ -68,5 +82,37 @@ describe("transcribeWith", () => {
     );
     expect(failure).toBeInstanceOf(TranscriptionError);
     expect(messageOf(failure?.cause)).toContain("timed out");
+  });
+});
+
+describe("TranscribeService without GROQ_API_KEY", () => {
+  const layer = TranscribeService.layer.pipe(
+    Layer.provide(AppConfig.layer),
+    Layer.provide(
+      ConfigProvider.layer(
+        ConfigProvider.fromEnvRecord({
+          ALLOWED_USER_ID: "123456789",
+          BOT_TOKEN: "123:abc",
+        })
+      )
+    )
+  );
+
+  test("is off, and a call fails as TranscriptionOff", async () => {
+    const { enabled, exit } = await Effect.runPromise(
+      Effect.gen(function* run() {
+        const service = yield* TranscribeService;
+        return {
+          enabled: service.enabled,
+          exit: yield* Effect.exit(service.transcribe(buffer, "voice.ogg")),
+        };
+      }).pipe(Effect.provide(layer))
+    );
+    expect(enabled).toBe(false);
+    expect(
+      Exit.isFailure(exit)
+        ? Option.getOrNull(Cause.findErrorOption(exit.cause))
+        : null
+    ).toBeInstanceOf(TranscriptionOff);
   });
 });

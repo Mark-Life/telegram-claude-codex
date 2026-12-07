@@ -220,6 +220,11 @@ export const common = {
   voice: {
     failed:
       "Не получилось разобрать голосовое сообщение. Попробуйте ещё раз или напишите текстом.",
+    /** No `GROQ_API_KEY`: what anyone but the owner reads. */
+    off: "Голосовые сообщения сейчас не расшифровываются. Напишите, пожалуйста, текстом.",
+    /** No `GROQ_API_KEY`: what the owner reads, with how to turn it on. */
+    offOwner:
+      "Расшифровка голосовых выключена: не задан GROQ_API_KEY. Чтобы включить, добавьте ключ Groq (console.groq.com) в .env и перезапустите бота. Пока напишите текстом.",
     transcribing: "Расшифровываю...",
   },
   workspace: {

@@ -23,7 +23,7 @@ import { t } from "../i18n";
 import { logError } from "../log";
 import { runtime } from "../runtime";
 import { tg } from "../telegram/bridge";
-import { TranscribeService } from "../transcribe";
+import { TranscribeService, TranscriptionOff } from "../transcribe";
 import { workDir } from "../work-dir";
 import type { HandlerDeps, PromptRouting, RunPipeline } from "./deps";
 import { createForwardBursts } from "./forward-burst";
@@ -66,6 +66,7 @@ import {
   withoutSavedUploads,
 } from "./uploads";
 import { getState, isComposing } from "./user-state";
+import { voiceOffReply } from "./voice-off";
 
 const MAX_TRANSCRIPT_DISPLAY = 3800;
 
@@ -192,6 +193,12 @@ export const transcribeAudio = async (buffer: Buffer, filename: string) =>
     Effect.flatMap(TranscribeService, (service) =>
       service.transcribe(buffer, filename)
     )
+  );
+
+/** Whether voice is transcribed at all: false without a `GROQ_API_KEY`. */
+const transcriptionOn = async () =>
+  await runtime.runPromise(
+    Effect.map(TranscribeService, (service) => service.enabled)
   );
 
 /**
@@ -514,13 +521,18 @@ export const registerMessageHandlers = (
       }
     },
     token,
-    transcribe: async (ctx) =>
-      await transcribeVoiceNote({
+    transcribe: async (ctx) => {
+      // Neither downloaded nor echoed: the burst says so in the note's place.
+      if (!(await transcriptionOn())) {
+        throw new TranscriptionOff();
+      }
+      return await transcribeVoiceNote({
         buffer: await downloadVoice(ctx),
         ctx,
         echo: true,
         messageId: ctx.message?.message_id ?? 0,
-      }),
+      });
+    },
   });
 
   // Ahead of every typed handler, uploads included: outside a group a forward
@@ -659,6 +671,14 @@ export const registerMessageHandlers = (
   });
 
   bot.on("message:voice", async (ctx) => {
+    // No Groq key: nothing is fetched or charged, and the sender reads why.
+    if (!(await transcriptionOn())) {
+      const notice = voiceOffReply(accessOf(ctx));
+      if (notice !== null) {
+        await ctx.reply(notice);
+      }
+      return;
+    }
     // Charged before the file is fetched: transcription costs money of its own,
     // so a spent budget must stop the voice note here and not after Groq.
     if (!(await chargePrivateRun(ctx, ownerId))) {

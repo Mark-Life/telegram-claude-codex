@@ -61,8 +61,8 @@ const SCRUBS_INHERITED = {
 /**
  * The bot's own secrets no tool the owner runs reads: the Executor key, the
  * account server's bearer and the TypeSafe key. Every other key stays, so the
- * bot's helper scripts (`AppConfig` needs `GROQ_API_KEY`, `TELEGRAM_API_HASH`)
- * and the owner's workspace tools work as on Codex.
+ * bot's helper scripts (`transcribe-audio.ts` reads `GROQ_API_KEY`, `AppConfig`
+ * `TELEGRAM_API_HASH`) and the owner's workspace tools work as on Codex.
  */
 const INTERNAL_SECRETS = new Set([
   "EXECUTOR_API_KEY",

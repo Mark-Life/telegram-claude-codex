@@ -16,7 +16,8 @@ It also handles voice messages, forum topics, recurring tasks, reminders, group 
 - [Bun](https://bun.sh) 1.4+, Node 24+ and git
 - At least one agent CLI, logged in as the service account: `codex`, `claude`, or `pi` 1.6.x
 - `sudo apt install bubblewrap socat sqlite3`, for the sandbox and backups
-- A bot token from [@BotFather](https://t.me/BotFather), your numeric Telegram user id, and a [Groq](https://console.groq.com) key for voice messages
+- A bot token from [@BotFather](https://t.me/BotFather), and your numeric Telegram user id
+- Optional: a [Groq](https://console.groq.com) key for voice messages. Without it the bot works and answers a voice note with a notice that voice is off
 
 ## Deploy
 
@@ -38,8 +39,9 @@ It also handles voice messages, forum topics, recurring tasks, reminders, group 
    ```bash
    BOT_TOKEN=123456:ABC...
    ALLOWED_USER_ID=123456789
-   GROQ_API_KEY=gsk_...
    WORK_DIR=/home/bot/workspace
+   # Optional: voice messages. Leave it out and voice is off.
+   GROQ_API_KEY=gsk_...
    ```
 
 4. Log in to an agent as `bot`: `codex login` or `claude auth login`. To set up pi, see [docs/providers.md](docs/providers.md#set-up-pi). You can also connect Codex later from the chat with `/login`.
