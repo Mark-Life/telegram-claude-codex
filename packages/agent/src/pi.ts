@@ -437,7 +437,7 @@ const piPrompt = (
   const { request, routing, system } = buildRunPrompt(
     skill ? { ...opts, prompt: "" } : opts,
     ctx,
-    { userRules: path.join(piAgentDir(), "AGENTS.md") }
+    { skillsListed: false, userRules: path.join(piAgentDir(), "AGENTS.md") }
   );
   if (!skill) {
     return { prompt: blocks([routing, request]), system: system.join("\n\n") };

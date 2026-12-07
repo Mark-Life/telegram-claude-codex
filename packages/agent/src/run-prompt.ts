@@ -246,9 +246,17 @@ export const MEMORY_FILE = "AGENTS.md";
  * provider loads no rules file itself, so the workspace's file and the CLI's
  * own user-level one (`userRules`) are told inline, imports expanded
  * (`inlineRules`), read anew each time this block is built.
+ *
+ * A skill the run writes needs no line in the rules file when the provider
+ * lists the workspace's skills itself, name and description: Claude through
+ * the `workspace` plugin, Codex by its own discovery. pi, whose discovery is
+ * off and which loads only the bot's skills by `--skill`, does not
+ * (`skillsListed` false), so its runs still point at each skill from there
+ * and look in the folder themselves.
  */
 const buildMemoryPrompt = (input: {
   projectDir: string;
+  skillsListed: boolean;
   userRules: string | undefined;
 }) => {
   const memory = path.join(input.projectDir, MEMORY_FILE);
@@ -261,7 +269,10 @@ const buildMemoryPrompt = (input: {
       : `${OPENERS.memory}${memory}. Its current text is below, after these lines, with the user's global rules from ${input.userRules} when that file exists; @<path> lines in them are already replaced by the file they name. Follow every rule in them.`,
     "When the user asks you to remember something, or states a lasting preference, shortcut or convention, write it into that file yourself: append a short rule under a fitting heading, create the file if it is missing, and say in one sentence that you saved it.",
     "Never keep such a rule only in the conversation, and never edit the bot's own code to store one.",
-    `When what is worth remembering is a multi-step workflow for one service (an API, a dashboard, a recurring report), write a skill instead: ${skills}/<slug>/SKILL.md, starting with YAML frontmatter of \`name\` and a \`description\` that says when to use it, then the steps. Add one line to ${memory} pointing at it.`,
+    `When what is worth remembering is a multi-step workflow for one service (an API, a dashboard, a recurring report), write a skill instead: ${skills}/<slug>/SKILL.md, starting with YAML frontmatter of \`name\` and a \`description\`, then the steps.`,
+    input.skillsListed
+      ? `The \`description\` is what later runs see of the skill in their skills list, so it must say when to use it; add a line about the skill to ${memory} only if the user asks.`
+      : `The \`description\` must say when to use the skill. Your skills list does not show the skills in ${skills}: add one line to ${memory} pointing at the new skill, and check that folder for a skill that fits before you start a task.`,
     `Before doing work a skill in ${skills} covers, read that skill first.`,
     "The rules and skills there are the user's own: do not rewrite or delete one unless the user asks.",
   ]
@@ -339,11 +350,18 @@ export interface RunPrompt {
  * out. `userRules` is the user-level rules file of a provider that loads no
  * rules file itself: given, the workspace's rules and that file are told
  * inline; undefined (Codex, which loads both itself) only names the path.
+ * `skillsListed` says whether the provider lists the workspace's skills
+ * itself (Claude, Codex); a run on one that does not (pi) is told to point
+ * at a new skill from the rules file and to look in the skills folder.
  */
 export const buildRunPrompt = (
   opts: RunOptions,
   ctx: Pick<RunContext, "telegramAccount"> | undefined,
-  { planFile, userRules }: { planFile?: string; userRules?: string } = {}
+  {
+    planFile,
+    skillsListed,
+    userRules,
+  }: { planFile?: string; skillsListed: boolean; userRules?: string }
 ): RunPrompt => {
   const groupMemoryPrompt =
     opts.access.groupMemory === "current" ? buildGroupMemoryPrompt() : "";
@@ -366,7 +384,11 @@ export const buildRunPrompt = (
             owner: opts.access.adminScripts,
             requesterId: opts.userId,
           }),
-          buildMemoryPrompt({ projectDir: opts.projectDir, userRules }),
+          buildMemoryPrompt({
+            projectDir: opts.projectDir,
+            skillsListed,
+            userRules,
+          }),
         ]
       : []),
     ...(opts.access.adminScripts && planFile !== undefined

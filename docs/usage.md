@@ -398,7 +398,7 @@ Anything you ask the assistant to remember is written into your workspace, not i
 <work dir>/.agents/skills/<slug>/SKILL.md   one workflow, when a rule is too small
 ```
 
-Say «remember …» and the run appends the rule to `AGENTS.md`. For a multi-step workflow, it writes a skill under `.agents/skills/` and links it from `AGENTS.md`. Every later session reads these files, so a rule survives `/new`, a restart and a redeploy. On Claude and pi, your global rules for that CLI (`~/.claude/CLAUDE.md`, `~/.pi/agent/AGENTS.md`) apply too.
+Say «remember …» and the run appends the rule to `AGENTS.md`. For a multi-step workflow, it writes a skill under `.agents/skills/` whose `description` says when to use it. Claude and Codex list your skills to every run by that description, so `AGENTS.md` gets no line for them. pi does not, so a pi run also adds a line pointing at the skill and checks the folder itself. Every later session reads these files, so a rule survives `/new`, a restart and a redeploy. On Claude and pi, your global rules for that CLI (`~/.claude/CLAUDE.md`, `~/.pi/agent/AGENTS.md`) apply too.
 
 Both files are yours. Edit them by hand any time, with no restart.
 

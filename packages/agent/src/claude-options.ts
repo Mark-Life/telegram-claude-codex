@@ -87,6 +87,7 @@ export const claudePrompt = (
   ctx: Pick<RunContext, "telegramAccount">
 ) => {
   const { request, routing, system } = buildRunPrompt(opts, ctx, {
+    skillsListed: true,
     userRules: path.join(claudeConfigDir(), "CLAUDE.md"),
   });
   const prompt = [routing, request].filter((part) => part.length > 0);
