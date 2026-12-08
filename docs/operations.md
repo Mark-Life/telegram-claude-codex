@@ -49,7 +49,7 @@ After you change the unit template, re-run `deploy/install.sh`, or update `~/.co
 
 ### Self-update
 
-The owner can ask the bot to change its own code. It runs the checks, commits, pushes to the clone's tracking branch, then restarts itself. The deploy user needs an SSH key with push access to that branch. To roll back, run `git fetch && git reset --hard @{u}`.
+The owner or an executor can ask the bot to change its own code. It runs the checks, commits, pushes to the clone's tracking branch, then restarts itself. The deploy user needs an SSH key with push access to that branch. To roll back, run `git fetch && git reset --hard @{u}`.
 
 On a fork, "update from upstream" merges `upstream/main`, runs the checks, pushes and restarts. Add the remote once by hand: `git remote add upstream <shared repo URL>`.
 

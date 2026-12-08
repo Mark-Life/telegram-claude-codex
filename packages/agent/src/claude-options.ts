@@ -1,14 +1,23 @@
 import path from "node:path";
 
 import type { Options, StopHookInput } from "@anthropic-ai/claude-agent-sdk";
+import { Option, Schema } from "effect";
 
 import { claudeBotSkills } from "./bot-skills";
+import {
+  claudeSettingsFiles,
+  deniesTool,
+  denyRules,
+  settingsText,
+} from "./claude-denies";
 import { claudeEffort, claudeModelRow } from "./claude-models";
 import type { ClaudeSandbox } from "./claude-sandbox";
 import { claudeIsolation, inertCommand, inertPrompt } from "./claude-sdk";
+import { nativeSetupOf } from "./native-setup";
 import type { OwnerSettings } from "./provider-settings";
+import type { NativeRules } from "./rules-prompt";
 import { runEnv } from "./run-env";
-import { buildRunPrompt } from "./run-prompt";
+import { buildRunPrompt, MEMORY_FILE } from "./run-prompt";
 import { credentialViewPostures } from "./sandbox/host";
 import { claudeConfigDir } from "./state-roots";
 import { AUTO_MODEL, DEFAULT_MODEL } from "./types";
@@ -18,6 +27,7 @@ import type {
   RunContext,
   RunOptions,
 } from "./types";
+import { claudeReaches } from "./workspace-rules";
 
 /**
  * What the Claude provider supports. Executor and the owner's Telegram
@@ -76,6 +86,88 @@ const WAKEUP_PROMPT =
   "ScheduleWakeup is only for checking back on your own work in this conversation. Anything the user wants to be reminded of goes through the bot's reminders.";
 
 /**
+ * What a run loads of the account's own setup (`nativeSetupOf`): only a
+ * full run does. The owner's settings are absent for a helper turn.
+ */
+export const claudeNative = (opts: RunOptions, owner?: OwnerSettings) =>
+  nativeSetupOf(opts.access, owner ?? {});
+
+const decodeMemorySetting = Schema.decodeUnknownOption(
+  Schema.fromJsonString(
+    Schema.Struct({ autoMemoryEnabled: Schema.optional(Schema.Boolean) })
+  )
+);
+
+/** A settings file's `autoMemoryEnabled`, none when it sets none. */
+const memorySettingIn = (file: string): readonly boolean[] =>
+  Option.match(decodeMemorySetting(settingsText(file)), {
+    onNone: () => [],
+    onSome: ({ autoMemoryEnabled }) =>
+      autoMemoryEnabled === undefined ? [] : [autoMemoryEnabled],
+  });
+
+/**
+ * Whether a run that waits can set a wake-up. A deny from any settings file
+ * wins over the flag settings that hand `ScheduleWakeup` to the run, so a
+ * full run that reads the account's own files loses it when one denies it.
+ */
+export const claudeWakes = (opts: RunOptions, owner?: OwnerSettings) =>
+  claudeWaits(opts) &&
+  !(
+    claudeNative(opts, owner)?.setup === true &&
+    claudeSettingsFiles(opts.projectDir)
+      .flatMap((file) => denyRules(settingsText(file)))
+      .some((rule) => deniesTool(rule, "ScheduleWakeup"))
+  );
+
+/**
+ * Whether a full run's Claude keeps its auto memory: on unless the owner
+ * turned it off, or the account's own settings files do, the most local
+ * one deciding, when the run reads them.
+ */
+const claudeRemembers = (input: {
+  memory: boolean;
+  projectDir: string;
+  setup: boolean;
+}) => {
+  if (!input.memory) {
+    return false;
+  }
+  if (!input.setup) {
+    return true;
+  }
+  const set = claudeSettingsFiles(input.projectDir).flatMap(memorySettingIn);
+  return set.at(-1) ?? true;
+};
+
+/**
+ * What a full run's Claude does by itself, for the prompt: keep its auto
+ * memory, and with the account's settings read every `CLAUDE.md` it finds,
+ * and a project's `AGENTS.md` where it has none, which leaves the
+ * workspace's `AGENTS.md` to be told inline otherwise.
+ */
+const claudeRules = (
+  opts: RunOptions,
+  owner?: OwnerSettings
+): NativeRules | undefined => {
+  const native = claudeNative(opts, owner);
+  return native === undefined
+    ? undefined
+    : {
+        memory: claudeRemembers({ ...native, projectDir: opts.projectDir }),
+        setup: native.setup && {
+          inline: claudeReaches({
+            configDir: claudeConfigDir(),
+            file: path.join(opts.projectDir, MEMORY_FILE),
+            projectDir: opts.projectDir,
+          })
+            ? "none"
+            : "rules",
+        },
+      };
+};
+
+/**
  * The prompt of one turn and the system text. Claude takes standing
  * instructions in the system prompt, sent on every turn so a resumed session
  * keeps them; the routing block and the request are the turn itself. A full
@@ -84,18 +176,20 @@ const WAKEUP_PROMPT =
  */
 export const claudePrompt = (
   opts: RunOptions,
-  ctx: Pick<RunContext, "telegramAccount">
+  ctx: Pick<RunContext, "ownerSettings" | "telegramAccount">
 ) => {
   const { request, routing, system } = buildRunPrompt(opts, ctx, {
+    native: claudeRules(opts, ctx.ownerSettings),
     skillsListed: true,
     userRules: path.join(claudeConfigDir(), "CLAUDE.md"),
   });
   const prompt = [routing, request].filter((part) => part.length > 0);
   return {
     prompt: claudeInert(opts)(prompt.join("\n\n")),
-    system: [...system, ...(claudeWaits(opts) ? [WAKEUP_PROMPT] : [])].join(
-      "\n\n"
-    ),
+    system: [
+      ...system,
+      ...(claudeWakes(opts, ctx.ownerSettings) ? [WAKEUP_PROMPT] : []),
+    ].join("\n\n"),
   };
 };
 
@@ -120,8 +214,13 @@ export const claudeRunOptions = (input: {
   const model = modelOf(input.opts.model);
   const row = claudeModelRow(model);
   const waits = claudeWaits(input.opts);
+  const native = claudeNative(input.opts, input.owner);
   const options: Options = {
-    ...claudeIsolation(access.sandbox, { owner: input.owner, wakeups: waits }),
+    ...claudeIsolation(access.sandbox, {
+      native,
+      owner: input.owner,
+      wakeups: claudeWakes(input.opts, input.owner),
+    }),
     abortController: input.abortController,
     allowDangerouslySkipPermissions: true,
     cwd: input.opts.projectDir,
@@ -141,7 +240,7 @@ export const claudeRunOptions = (input: {
     // A run that waits keeps its session, so a restart can resume it; the
     // host drops a fresh task fire's transcript at its end.
     persistSession: access.persistSession || waits,
-    ...claudeBotSkills(access, input.opts.projectDir),
+    ...claudeBotSkills(access, input.opts.projectDir, native?.setup === true),
     systemPrompt: {
       append: input.system,
       preset: "claude_code",
@@ -173,7 +272,7 @@ export const claudeRunOptions = (input: {
   const { onStop } = input;
   if (onStop !== undefined) {
     // SDK callback hooks fire even with `disableAllHooks`, which covers only
-    // hooks from settings files.
+    // hooks from settings files, and beside the account's own in a full run.
     options.hooks = {
       Stop: [
         {

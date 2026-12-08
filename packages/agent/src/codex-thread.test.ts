@@ -107,7 +107,7 @@ describe("buildCodexPrompt", () => {
     expect(prompt).toContain("bot-access");
     expect(prompt).toContain("self-update");
     expect(prompt).toContain(`/home/agent/projects/app/${MEMORY_FILE}`);
-    expect(prompt).toContain("/home/agent/projects/app/.agents/skills");
+    expect(prompt).not.toContain("/home/agent/projects/app/.agents/skills");
     expect(prompt).toContain("do the thing");
   });
 

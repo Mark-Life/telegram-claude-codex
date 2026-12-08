@@ -146,6 +146,22 @@ export const common = {
   },
   startup: {
     back: "The bot restarted. I am back online.",
+    claudeDenied: {
+      fix: 'To give them back, remove those entries from "permissions.deny" in that file, or turn off "Own Claude setup" in /settings → Providers → Claude. The bot cannot override a deny itself.',
+      head: "Your Claude settings deny tools the bot's full-access conversations (yours and executors') rely on:",
+      line: (input: { file: string; tool: string; why: string }) =>
+        `• ${input.tool} in ${input.file}: ${input.why}.`,
+      why: {
+        Monitor:
+          "without it a conversation cannot watch a background command's output and act on it",
+        ScheduleWakeup:
+          "without it a conversation cannot set a wake-up to come back to its own work later",
+        SendMessage:
+          "without it a conversation cannot message a sub-agent it started to continue or correct it",
+        Workflow:
+          "without it a conversation cannot run dynamic workflows, which the bot shows and resumes after a restart",
+      },
+    },
     goesTo: (name: string) => `new conversations go through ${name}`,
     noAccount: "No work account is connected.",
     notConnected: "is not connected",

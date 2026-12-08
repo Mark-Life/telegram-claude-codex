@@ -9,6 +9,8 @@ import type {
 
 import { claudeExecutable } from "./claude-account";
 import type { FollowUps } from "./follow-ups";
+import type { NativeSetup } from "./native-setup";
+import { cliSettings } from "./provider-settings";
 import type { OwnerSettings } from "./provider-settings";
 import { minimalEnv } from "./run-env";
 import type { RunImage, SandboxMode } from "./types";
@@ -90,9 +92,10 @@ const SANDBOXED_DENIED_TOOLS = [
  * waits for background work adds an SDK `Stop` callback), no claude.ai
  * connectors, no bundled skills, no remote control or artifacts. No auto
  * memory either: what the owner wants remembered lives in their workspace's
- * `AGENTS.md`, which every owner run is told inline (`inlineRules`).
- * Transcripts are kept ten years, not the CLI's 30 days: a stored session
- * outlives any idle stretch.
+ * `AGENTS.md`, which every owner run is told inline (`inlineRules`). A full
+ * run keeps what its native setup gives back (`baseSettings`). Transcripts
+ * are kept ten years, not the CLI's 30 days: a stored session outlives any
+ * idle stretch.
  */
 const BASE_SETTINGS = {
   autoDreamEnabled: false,
@@ -105,6 +108,37 @@ const BASE_SETTINGS = {
   disableRemoteControl: true,
 } satisfies Settings;
 
+/** What a full run's own memory brings back: auto memory and its dreaming. */
+const MEMORY_KEYS: readonly string[] = [
+  "autoDreamEnabled",
+  "autoMemoryEnabled",
+];
+
+/** What a full run's own setup brings back: settings-file hooks, bundled skills. */
+const SETUP_KEYS: readonly string[] = [
+  "disableAllHooks",
+  "disableBundledSkills",
+];
+
+/**
+ * The shared settings of a run: all of them for a locked-down run, and for
+ * a full run less what its native setup leaves to the account's own
+ * settings files and the CLI's defaults. Connectors stay off: they would
+ * load beside the bot's MCP servers.
+ */
+const baseSettings = (native: NativeSetup | undefined): Settings => {
+  if (native === undefined) {
+    return BASE_SETTINGS;
+  }
+  const dropped = new Set([
+    ...(native.memory ? MEMORY_KEYS : []),
+    ...(native.setup ? SETUP_KEYS : []),
+  ]);
+  return Object.fromEntries(
+    Object.entries(BASE_SETTINGS).filter(([key]) => !dropped.has(key))
+  );
+};
+
 /**
  * The settings of a child by posture. A full-access run (the owner's and an
  * executor's) gets dynamic workflows, Monitor, background work and worktrees:
@@ -115,10 +149,12 @@ const BASE_SETTINGS = {
  * settings (`/settings`) go first, so nothing forced here can be overridden.
  */
 const claudeSettings = ({
+  native,
   owner,
   sandbox,
   wakeups,
 }: {
+  native: NativeSetup | undefined;
   owner: OwnerSettings;
   sandbox: SandboxMode | undefined;
   wakeups: boolean;
@@ -126,7 +162,7 @@ const claudeSettings = ({
   sandbox === "danger-full-access"
     ? {
         ...owner,
-        ...BASE_SETTINGS,
+        ...baseSettings(native),
         enableWorkflows: true,
         permissions: {
           deny: wakeups
@@ -140,30 +176,47 @@ const claudeSettings = ({
         permissions: { deny: SANDBOXED_DENIED_TOOLS },
       };
 
+/** Where a full run with its own setup reads settings, `CLAUDE.md` and skills. */
+const NATIVE_SOURCES = ["user", "project", "local"] as const;
+
 /**
  * What isolates a Claude child from the account's own setup: no user,
  * project or local settings (hooks, `.mcp.json`, `CLAUDE.md`), no MCP server
  * but the ones passed in, no skills listed (a run adds the bot's own,
  * `claudeBotSkills`). `strictMcpConfig` is never optional: without it the
- * account's claude.ai connectors load anyway. `sandbox` is the run's
- * posture; absent takes the stricter tool list. `wakeups` allows
- * `ScheduleWakeup` on full access. `owner` is the owner's settings for a
- * run; a helper turn or an idle session takes none.
+ * account's claude.ai connectors and its own MCP servers load anyway, beside
+ * the bot's. `sandbox` is the run's posture; absent takes the stricter tool
+ * list. `wakeups` allows `ScheduleWakeup` on full access. `owner` is the
+ * owner's settings for a run; a helper turn or an idle session takes none.
+ * `native` is a full run's native setup (`nativeSetupOf`): with `setup`, the
+ * CLI reads the account's settings files as in a terminal and lists every
+ * skill it finds; absent, as for every helper turn, nothing of the account.
  */
 export const claudeIsolation = (
   sandbox?: SandboxMode,
   {
+    native,
     owner = {},
     wakeups = false,
-  }: { owner?: OwnerSettings; wakeups?: boolean } = {}
-) =>
-  ({
+  }: { native?: NativeSetup; owner?: OwnerSettings; wakeups?: boolean } = {}
+) => {
+  const own = native?.setup === true;
+  const options: Options = {
     pathToClaudeCodeExecutable: claudeExecutable(),
-    settingSources: [],
-    settings: claudeSettings({ owner, sandbox, wakeups }),
-    skills: [],
+    settingSources: own ? [...NATIVE_SOURCES] : [],
+    settings: claudeSettings({
+      native,
+      owner: cliSettings(owner),
+      sandbox,
+      wakeups,
+    }),
     strictMcpConfig: true,
-  }) satisfies Options;
+  };
+  if (!own) {
+    options.skills = [];
+  }
+  return options;
+};
 
 /** A user turn as the CLI's stream input takes it, under the id it reports. */
 const userTurn = (

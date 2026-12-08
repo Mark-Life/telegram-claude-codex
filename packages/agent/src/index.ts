@@ -320,6 +320,8 @@ export {
   settingValues,
 } from "./provider-settings";
 export type { SettingControl, SettingValue } from "./provider-settings";
+export { BOT_RELIED_TOOLS, claudeDeniedBotTools } from "./claude-denies";
+export type { BotReliedTool, DeniedTool } from "./claude-denies";
 export type { ExecutionOutcome } from "./executor-outcome";
 export * from "./executor-rest";
 export * from "./registry";

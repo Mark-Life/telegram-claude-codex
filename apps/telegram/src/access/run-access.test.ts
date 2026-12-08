@@ -17,11 +17,12 @@ describe("private and workspace runs", () => {
     expect(decision.agent.persistSession).toBe(true);
   });
 
-  test("executor tier gets owner execution access without admin identity", () => {
+  test("executor tier gets owner execution access and the bot's administration", () => {
     const decision = decide("executor", "private");
     expect(decision.agent.sandbox).toBe("danger-full-access");
     expect(decision.agent.externalTools).toBe(true);
-    expect(decision.agent.adminScripts).toBe(false);
+    expect(decision.agent.adminScripts).toBe(true);
+    expect(decision.agent.workspaceMemory).toBe("executor");
     expect(decision.agent.priority).toBe("normal");
     expect(decision.scratch).toBe(false);
     expect(decision.agent.persistSession).toBe(true);
@@ -36,8 +37,8 @@ describe("private and workspace runs", () => {
     expect(decision.agent.persistSession).toBe(true);
   });
 
-  test("no tier below owner is ever told about the admin scripts", () => {
-    for (const tier of ["executor", "member", "guest"] as const) {
+  test("no tier below executor is ever told about the admin scripts", () => {
+    for (const tier of ["member", "guest"] as const) {
       expect(decide(tier, "private").agent.adminScripts).toBe(false);
     }
   });

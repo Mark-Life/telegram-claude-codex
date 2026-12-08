@@ -370,20 +370,26 @@ export const ProviderSettingsSchema = Schema.Struct({
   provider: Provider,
   settings: Schema.Array(
     Schema.Struct({
+      default: Schema.NullOr(ProviderSettingValue).annotate({
+        description:
+          "The value in force while unset, for a switch the bot owns (`nativeSetup`, `nativeMemory`: a full run's own CLI setup and memory); null for the provider's own settings, whose unset value is the provider's default.",
+      }),
       key: Schema.String.annotate({
-        description: "The provider's own setting name.",
+        description:
+          "The provider's own setting name, or the bot's switch (`nativeSetup`, `nativeMemory`).",
       }),
       kind: Schema.Literals(["toggle", "choice", "ladder"]),
       options: Schema.Array(ProviderSettingValue).annotate({
         description: "Every value it takes.",
       }),
       value: Schema.NullOr(ProviderSettingValue).annotate({
-        description: "The value set; null keeps the provider's own default.",
+        description:
+          "The value set; null keeps the default (`default`, or the provider's own).",
       }),
     }).annotate({ identifier: "ProviderSetting" })
   ).annotate({
     description:
-      "The settings the bot lets change, from its allowlist; everything else (the model, effort, sandbox, permissions, hooks) the bot forces and never offers.",
+      "The settings the bot lets change: its switches of the owner's and executors' native CLI setup first, then the provider's own allowlist; everything else (the model, effort, sandbox, permissions) the bot forces and never offers.",
   }),
   version: Schema.String.annotate({
     description: "The CLI version runs start, the allowlist is typed against.",

@@ -1,9 +1,9 @@
 #!/usr/bin/env bun
 
-// The bot's public identity — name, descriptions, avatar — for codex runs: the
-// owner asks for a rename and the agent runs this. Only owner runs are ever
-// pointed at its skill, `skills/bot-profile/SKILL.md` (see run-prompt.ts), so a
-// member's agent cannot repaint the bot everyone else sees.
+// The bot's public identity — name, descriptions, avatar — for agent runs: the
+// owner or an executor asks for a rename and the agent runs this. Only their
+// runs are ever pointed at its skill, `skills/bot-profile/SKILL.md` (see
+// bot-skills.ts), so a member's agent cannot repaint the bot everyone else sees.
 //
 // Why a CLI and not a boot-time sync. `setMyName` is rate-limited by Telegram,
 // and this bot restarts itself after every self-update — syncing the profile on

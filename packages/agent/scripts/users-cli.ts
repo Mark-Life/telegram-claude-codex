@@ -1,16 +1,18 @@
 #!/usr/bin/env bun
 
-// Access management for codex runs: the owner tells their agent "add this
-// person as tier 2" and the agent runs this. Only owner runs are ever pointed
-// at its skill, `skills/bot-access/SKILL.md` (see run-prompt.ts), and member
-// and guest runs are sandboxed away from `.data` and the repo, so a member's
-// agent can neither learn nor reach it.
+// Access management for agent runs: the owner or an executor tells their
+// agent "add this person as tier 2" and the agent runs this. Only their runs
+// are ever pointed at its skill, `skills/bot-access/SKILL.md` (see
+// bot-skills.ts), and member and guest runs are sandboxed away from `.data`
+// and the repo, so a member's agent can neither learn nor reach it. The
+// owner's own id is refused: the owner tier is `ALLOWED_USER_ID`'s, never the
+// db's. That guards honest runs only: an executor's run has the whole machine.
 
 import { appendFile, mkdir } from "node:fs/promises";
 import { hostname } from "node:os";
 import path from "node:path";
 
-import { isStoredTier, UsersRepo } from "@workspace/db";
+import { isStoredTier, taskStampFromEnv, UsersRepo } from "@workspace/db";
 import { DATA_DIR } from "@workspace/env/paths";
 import { Console, Effect, Option } from "effect";
 
@@ -24,13 +26,24 @@ const USAGE = [
   "  users-cli.ts revoke --user <id>",
 ].join("\n");
 
-/** The target user id, validated. */
+/** The owner's id, `ALLOWED_USER_ID`; 0 when unset. */
+const ownerId = () => Number(process.env.ALLOWED_USER_ID ?? 0) || 0;
+
+/**
+ * The target user id, validated: never the owner's, whose tier comes from
+ * the bot's config and no db row can change or take away.
+ */
 const readUserId = (argv: readonly string[]) => {
   const raw = readFlag(argv, "--user");
   const parsed = Number(raw);
-  return raw !== undefined && Number.isSafeInteger(parsed) && parsed > 0
-    ? Effect.succeed(parsed)
-    : refuse("--user must be a positive Telegram user id");
+  if (raw === undefined || !Number.isSafeInteger(parsed) || parsed <= 0) {
+    return refuse("--user must be a positive Telegram user id");
+  }
+  return parsed === ownerId()
+    ? refuse(
+        "That is the owner. The owner is set by the bot's config (ALLOWED_USER_ID) and cannot be granted, changed or revoked here."
+      )
+    : Effect.succeed(parsed);
 };
 
 /** The tier to grant, validated against the tiers this build stores. */
@@ -41,9 +54,19 @@ const readTier = (argv: readonly string[]) => {
     : refuse("--tier must be one of: executor, member");
 };
 
-/** Owner id the mutation is attributed to; the CLI runs on the owner's behalf. */
+/**
+ * Who the mutation is attributed to: `--by`, else the person the run works
+ * for (`BOT_TASK_AUTHOR_ID`, the owner or an executor), else the owner.
+ */
 const readAddedBy = (argv: readonly string[]) =>
-  Number(readFlag(argv, "--by") ?? process.env.ALLOWED_USER_ID ?? 0) || 0;
+  Number(readFlag(argv, "--by")) ||
+  (taskStampFromEnv(process.env).authorUserId ?? ownerId());
+
+/** What the owner's notice adds when someone else's run made the change. */
+const byOther = (argv: readonly string[]) => {
+  const by = readAddedBy(argv);
+  return by === ownerId() ? "" : ` Changed by ${by}.`;
+};
 
 /**
  * Append the mutation to the shared wide-event ledger. The bot writes the same
@@ -81,8 +104,8 @@ const logMutation = (entry: {
 /** Tell the owner what changed, the same way the send-file helper reports. */
 const notifyOwner = (text: string) => {
   const token = process.env.BOT_TOKEN ?? "";
-  const chat = process.env.ALLOWED_USER_ID ?? "";
-  if (token.length === 0 || chat.length === 0) {
+  const chat = ownerId();
+  if (token.length === 0 || chat === 0) {
     return Effect.void;
   }
   return Effect.tryPromise(
@@ -146,7 +169,7 @@ const grant = Effect.fn(function* grant(
   });
   const handle = username === undefined ? "" : ` (@${username})`;
   const summary = `Access: ${userId}${handle} is now tier "${tier}".`;
-  yield* notifyOwner(summary);
+  yield* notifyOwner(`${summary}${byOther(argv)}`);
   yield* Console.log(summary);
 });
 
@@ -162,7 +185,9 @@ const revoke = Effect.fn(function* revoke(argv: readonly string[]) {
       tier: null,
       username: null,
     });
-    yield* notifyOwner(`Access: ${userId} revoked, back to guest.`);
+    yield* notifyOwner(
+      `Access: ${userId} revoked, back to guest.${byOther(argv)}`
+    );
   }
   yield* Console.log(
     removed ? `Revoked ${userId}.` : `${userId} was not a managed user.`

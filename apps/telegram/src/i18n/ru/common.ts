@@ -165,6 +165,26 @@ export const common = {
   /** What the owner reads at boot. */
   startup: {
     back: "Бот был перезагружен. Я снова на связи.",
+    /**
+     * A `permissions.deny` in the owner's Claude settings takes away a tool
+     * the bot relies on: said once per change of what is denied.
+     */
+    claudeDenied: {
+      fix: "Чтобы вернуть их, уберите эти записи из «permissions.deny» в указанном файле или выключите «Свои настройки Claude» в /settings → Провайдеры → Claude. Бот не может переопределить запрет сам.",
+      head: "Ваши настройки Claude запрещают инструменты, на которые опираются беседы бота с полным доступом (ваши и исполнителей):",
+      line: (input: { file: string; tool: string; why: string }) =>
+        `• ${input.tool} в ${input.file}: ${input.why}.`,
+      why: {
+        Monitor:
+          "без него беседа не может следить за выводом фоновой команды и отвечать на него",
+        ScheduleWakeup:
+          "без него беседа не может поставить себе пробуждение, чтобы вернуться к своей работе позже",
+        SendMessage:
+          "без него беседа не может написать запущенному ею субагенту, чтобы продолжить или поправить его",
+        Workflow:
+          "без него беседа не может запускать динамические workflow, которые бот показывает и продолжает после перезапуска",
+      },
+    },
     goesTo: (name: string) => `новые разговоры пойдут через ${name}`,
     noAccount: "Ни один рабочий аккаунт не подключён.",
     notConnected: "не подключён",

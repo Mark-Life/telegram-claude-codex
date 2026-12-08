@@ -124,6 +124,14 @@ export const settings = {
           hint: "Git rules: Claude Code's built-in rules for commits and PRs. Turn them off when your rules in AGENTS.md replace them. Applies from a new conversation (/new) or after /compact.",
           label: "Git rules",
         },
+        nativeMemory: {
+          hint: "Claude memory: Claude Code's built-in auto memory, where it writes notes between conversations and reads them back. Shared by you and executors. When off, I can remember something only as a rule in AGENTS.md. Always off in groups and for guests.",
+          label: "Claude memory",
+        },
+        nativeSetup: {
+          hint: "Own Claude setup: for you and executors, Claude Code starts as in your terminal, reading ~/.claude/settings.json and the project's settings, CLAUDE.md, your skills and hooks. When off, it gets only what the bot gives it, and the bot passes AGENTS.md and ~/.claude/CLAUDE.md itself. Always off in groups and for guests. Fully applies from a new conversation (/new).",
+          label: "Own Claude setup",
+        },
         outputStyle: {
           hint: 'Answer style: how Claude writes. "Concise" leads with the result, no preamble. "Explanatory" says why it did things that way. "Proactive" asks less and does more. Applies from a new conversation (/new) or after /compact.',
           label: "Answer style",
@@ -165,18 +173,27 @@ export const settings = {
           label: "Answer length",
           values: { high: "long", low: "short", medium: "medium" },
         },
+        nativeMemory: {
+          hint: "Codex memory: Codex's built-in memory, which draws what matters from past conversations and uses it in new ones, when ~/.codex/config.toml turns it on (features.memories). Shared by you and executors. When off, the bot turns it off for your and executors' conversations even if it is on there. A rule you ask me to remember goes into AGENTS.md on Codex either way.",
+          label: "Codex memory",
+        },
       },
-      hint: "How Claude Code and Codex work, for you, executors, groups and guests alike. A change applies from the next answer. The model and depth are set in My settings, /model and /effort.",
+      hint: "How Claude Code, Codex and pi work. Own setup and memory apply only to you and executors; the rest to groups and guests as well. A change applies from the next answer. The model and depth are set in My settings, /model and /effort.",
       locked:
-        "Never changed, the bot relies on them: tools and their denials, the sandbox, MCP servers, skills, hooks, memory and how long conversations are kept.",
+        "Never changed, the bot relies on them: tools and their denials, the sandbox, MCP servers, the bot's skills and how long conversations are kept. Groups and guests never load your settings, skills, hooks or memory.",
       overridden:
         "CLAUDE_BIN is set: answers go through another Claude Code build, where some settings may work differently.",
-      pi: {},
+      pi: {
+        nativeSetup: {
+          hint: "Own pi setup: for you and executors, pi starts as in your terminal, with your extensions, skills, prompt templates, themes and AGENTS.md files, and trusts the conversation's folder. The bot still leaves extension tools off. When off, it gets only what the bot gives it, and the bot passes AGENTS.md itself. Always off in groups and for guests.",
+          label: "Own pi setup",
+        },
+      },
       title: "Providers",
       usual: "provider default",
       usualNote: {
         claude:
-          '"Provider default" is Claude Code\'s built-in value: the bot does not read settings files on the server.',
+          '"Provider default" is the value in your Claude Code settings files (~/.claude/settings.json) while "Own Claude setup" is on, otherwise Claude Code\'s built-in one. Groups and guests never read settings files.',
         codex:
           '"Provider default" for Codex is the value in $CODEX_HOME/config.toml on the server (~/.codex/config.toml by default), and in the sandbox, which has no such file, Codex\'s built-in one.',
         pi: '"Provider default" for pi is the value in ~/.pi/agent/settings.json on the server.',

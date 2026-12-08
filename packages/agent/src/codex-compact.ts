@@ -13,6 +13,7 @@ import {
   isSet,
   threadOptions,
 } from "./codex-thread";
+import type { OwnerSettings } from "./provider-settings";
 import { runKeyOf } from "./run-registry";
 import type { AgentEvent, CompactEvent, RunContext, RunOptions } from "./types";
 
@@ -95,7 +96,8 @@ export const compactWith = async (
   signal: AbortSignal,
   contextTokensOf: (
     sessionId: string
-  ) => number | undefined = readLastTurnInputTokens
+  ) => number | undefined = readLastTurnInputTokens,
+  ownerSettings: OwnerSettings = {}
 ): Promise<CompactEvent> => {
   const { sessionId } = opts;
   if (!isSet(sessionId)) {
@@ -128,11 +130,10 @@ export const compactWith = async (
   const seeded = await takeTurn(
     async () =>
       await fresh.run(
-        buildCodexPrompt({
-          ...opts,
-          prompt: seedInput(summary),
-          sessionId: undefined,
-        }),
+        buildCodexPrompt(
+          { ...opts, prompt: seedInput(summary), sessionId: undefined },
+          { ownerSettings, telegramAccount: undefined }
+        ),
         { signal }
       ),
     signal
@@ -166,7 +167,8 @@ export const compactWith = async (
 const registeredCompact = async (
   codex: Codex,
   opts: RunOptions,
-  signal: AbortSignal
+  signal: AbortSignal,
+  owner: OwnerSettings
 ) => {
   const turn = registerTurn({
     kind: "compact",
@@ -176,7 +178,13 @@ const registeredCompact = async (
   });
   let outcome: CompactEvent;
   try {
-    outcome = await compactWith(codex, opts, signal);
+    outcome = await compactWith(
+      codex,
+      opts,
+      signal,
+      readLastTurnInputTokens,
+      owner
+    );
   } catch (error) {
     turn.end("failed");
     throw error;
@@ -220,7 +228,12 @@ export const compact = async function* compact(
         sandbox,
       })
     );
-    outcome = await registeredCompact(codex, inView(opts, sandbox), signal);
+    outcome = await registeredCompact(
+      codex,
+      inView(opts, sandbox),
+      signal,
+      ctx.ownerSettings
+    );
   } finally {
     sandbox?.close();
   }

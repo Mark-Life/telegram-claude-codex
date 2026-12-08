@@ -1,13 +1,13 @@
 ---
 name: upstream-sync
-description: Use when the owner asks the bot to take the shared version's updates — "обновись", "update from upstream", "pull updates" — or to check the last one — "проверь обновление". Covers merging `upstream/main` into this fork, the conflict policy, the migration and lockfile fix-ups, the upgrade guides, the checks, and the detached restart.
+description: Use when the owner or an executor asks the bot to take the shared version's updates — "обновись", "update from upstream", "pull updates" — or to check the last one — "проверь обновление". Covers merging `upstream/main` into this fork, the conflict policy, the migration and lockfile fix-ups, the upgrade guides, the checks, and the detached restart.
 ---
 
 # Merging upstream into the bot you are running inside
 
 This bot is a fork. The shared version lives on the `upstream` remote; your own
 branch is `@{u}`, the branch `git push` sends to. Run this only when the owner
-asks for it. The order below is mandatory for the same reason as in self-update:
+or an executor asks for it. The order below is mandatory for the same reason as in self-update:
 the service restarts from what is committed and pushed, and a bad merge that
 restarts can leave the owner with a bot that does not come back.
 
@@ -16,7 +16,7 @@ Every command runs from the repo root at the path your prompt names. Read
 
 ## Before you start
 
-All three must hold. If one does not, change nothing, tell the owner in one
+All three must hold. If one does not, change nothing, tell the user in one
 sentence what is wrong, and stop.
 
 ```bash
@@ -72,7 +72,7 @@ A missing `upstream` remote is set up by the admin, not by you. Do not add it.
    Do each guide's before-restart part now, except a step it marks for right
    before the restart: that one runs after step 10, before step 11. Its
    conflict rules for the files it names override step 2. A guide that says stop stops the whole sync. Its
-   after-restart part runs on the owner's next message (see "Checking the last
+   after-restart part runs on the user's next message (see "Checking the last
    update").
 5. Rebuild the lockfile, not frozen, so fork-only dependencies return to it:
 
@@ -122,13 +122,13 @@ A missing `upstream` remote is set up by the admin, not by you. Do not add it.
     ```
 
     A failed snapshot means no restart: report and stop.
-11. Tell the owner, in one sentence in their language, what changed and that you restart.
+11. Tell the user, in one sentence in their language, what changed and that you restart.
     Summarize the step 1 commit list in plain words, not hashes or file names
     ("пришли напоминания по часовому поясу и правка в задачах, перезапускаюсь").
     Read `.data/runs.json` and `systemctl --user show -p MainPID --value bot`
     the same way self-update does, and name other running work in the same
     sentence. When a step 4 guide has an after-restart part, end the sentence by
-    asking the owner to write «проверь обновление» once the bot is back.
+    asking the user to write «проверь обновление» once the bot is back.
 12. Schedule the restart detached, then finish the response:
 
     ```bash
@@ -140,9 +140,9 @@ A missing `upstream` remote is set up by the admin, not by you. Do not add it.
 
 ## Checking the last update
 
-When the owner asks to check the update, run the after-restart part of every
+When the owner or an executor asks to check the update, run the after-restart part of every
 guide the last upstream merge added, then report the result in one sentence
-in the owner's language:
+in the user's language:
 
 ```bash
 git diff --name-only --diff-filter=A "$(git log --merges -1 --format=%H)^1" HEAD -- .docs/upgrades
@@ -174,7 +174,7 @@ Report what was rolled back and why.
 
 ## Rules
 
-- Only when the owner asks. Never merge upstream as a side effect of other work.
+- Only when the owner or an executor asks. Never merge upstream as a side effect of other work.
 - Never rebase, never push to `upstream`, never edit `.env`.
 - Never restart with a conflict open, a check red, uncommitted changes, or
   commits that have not reached `@{u}`.

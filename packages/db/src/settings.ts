@@ -19,6 +19,10 @@ export const SETTING_KEYS = [
   // is Russian. Owner-only, from `/settings`.
   "bot_language",
   "call_name",
+  // The relied-on tools the owner's Claude settings deny, as the boot notice
+  // last told them (`tool@file` lines); written by the bot, so a deny is
+  // told once, and again only when what is denied changes.
+  "claude_deny_notice",
   // The owner's Claude, Codex and pi settings, one JSON object each, keys and
   // values from the allowlist in `packages/agent/src/provider-settings.ts`;
   // anything else in it is dropped on read. Unset or `{}` keeps every

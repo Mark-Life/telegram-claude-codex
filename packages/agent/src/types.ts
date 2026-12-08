@@ -277,7 +277,10 @@ export type SandboxMode =
  * re-derived inside providers.
  */
 export interface RunAccess {
-  /** Name the owner-only helper scripts in the first-turn prompt. */
+  /**
+   * Offer the bot's administration: access, the bot's identity, its code
+   * and updates (skills and prompt). The owner's and executors' runs.
+   */
   adminScripts: boolean;
   /**
    * Whether the agent process inherits the bot's own environment, secrets

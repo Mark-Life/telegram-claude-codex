@@ -7,7 +7,7 @@ The owner is `ALLOWED_USER_ID`. Executors and members come from the `users` tabl
 | Tier | In private chat |
 | --- | --- |
 | `owner` | Full machine access, account apps, plugins, Executor and MCP servers. |
-| `executor` | Same tools as the owner, the owner's Telegram account included. No owner-only commands. |
+| `executor` | Same tools as the owner, the owner's Telegram account included. Administers the bot through its runs. No owner-only commands. |
 | `member` | Reads and writes in `.data/scratch/<user id>`. No account apps, plugins or MCP servers. On Claude it needs `bwrap` and `socat`. |
 | `guest` | Light runs in `.data/scratch/<user id>`, 30 a day by default. |
 
@@ -27,6 +27,8 @@ Owner only.
 | `/revoke <id>`, or as a reply | Removes a person. |
 
 The person finds their id in the bot's `/start`. `@username` does not work. Every change goes to `.data/events.jsonl`.
+
+An executor is an administrator. Asked in their chat, their run uses the same bot skills as the owner's: it can grant, change and revoke `executor` and `member`, rename the bot and change its persona, change the bot's code and restart it, and merge upstream updates. It cannot change or remove the owner: the users CLI refuses the owner's id, and the owner is told of every access change and who made it. That refusal stops honest runs only, since an executor's run has the whole machine. Grant `executor` only to people you trust. The commands above and `/callname` stay the owner's.
 
 ### HTTP API keys
 

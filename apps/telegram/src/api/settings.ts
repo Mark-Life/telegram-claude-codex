@@ -260,6 +260,10 @@ export const SettingsLive = HttpApiBuilder.group(
           overridden: provider.overridden,
           provider: provider.provider,
           settings: provider.settings.map((setting) => ({
+            default:
+              setting.control.kind === "toggle"
+                ? (setting.control.default ?? null)
+                : null,
             key: setting.key,
             kind: setting.control.kind,
             options:
