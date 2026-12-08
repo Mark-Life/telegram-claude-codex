@@ -29,6 +29,7 @@ import type {
   GroupChatSeen,
   GroupEntry,
   GroupMemoryMessage,
+  GroupRecentFilesQuery,
   PersistenceError,
   PreviousReason,
   QuotaRequest,
@@ -342,6 +343,10 @@ export const forgetGroup = async (chatId: number) => {
 export const recordGroupMemory = async (message: GroupMemoryMessage) => {
   await runDb(GroupMemoryRepo.use((repo) => repo.record(message)));
 };
+
+/** The files a sender sent just before addressing the bot, oldest first. */
+export const listRecentGroupFiles = async (query: GroupRecentFilesQuery) =>
+  await runDb(GroupMemoryRepo.use((repo) => repo.recentFiles(query)));
 
 /** Oldest-first group messages, bounded for prompt construction. */
 export const listGroupMemory = async (chatId: number, limit: number) =>

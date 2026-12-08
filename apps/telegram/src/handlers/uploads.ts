@@ -10,6 +10,7 @@ import type { Context } from "grammy";
 import { accessOf } from "../access/context";
 import { runAccessFor } from "../access/run-access";
 import { scratchDirOf } from "../access/scratch";
+import type { GroupFileKind } from "../db";
 import { t } from "../i18n";
 import { logError, logInfo } from "../log";
 import { tg } from "../telegram/bridge";
@@ -122,7 +123,7 @@ interface MediaGroupEntry {
 /** Pending media groups keyed by media_group_id. */
 const mediaGroupBuffers = new Map<string, MediaGroupEntry>();
 
-type UploadKind = "document" | "photo";
+type UploadKind = GroupFileKind;
 
 export interface SavedUpload {
   absolutePath: string;
@@ -194,15 +195,16 @@ const base64Length = (bytes: number) =>
 /**
  * The inline image type of a file Telegram names `mimeType`, if every
  * provider takes it: a photo is always JPEG (Telegram re-encodes it), a
- * document only when it is an image the providers read.
+ * document only when it is an image the providers read, anything else never.
  */
-export const inlineTypeOf = (file: {
-  kind: "document" | "photo";
-  mimeType?: string;
-}) =>
-  file.kind === "photo"
-    ? "image/jpeg"
-    : RUN_IMAGE_TYPES.find((type) => type === file.mimeType);
+export const inlineTypeOf = (file: { kind: UploadKind; mimeType?: string }) => {
+  if (file.kind === "photo") {
+    return "image/jpeg";
+  }
+  return file.kind === "document"
+    ? RUN_IMAGE_TYPES.find((type) => type === file.mimeType)
+    : undefined;
+};
 
 /**
  * A Telegram image as a run sees it inline: its bytes, never its URL, which

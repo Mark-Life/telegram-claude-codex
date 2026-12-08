@@ -36,9 +36,14 @@ The owner and executors make [HTTP API](http-api.md) keys with `/apikeys`. Demot
 
 The bot silently leaves any group where the owner is not a member. In a group with the owner, everyone is equal, the owner too. Group runs are light: web search, no file edits, no account apps or plugins.
 
-**Recording.** The bot stores group messages. It downloads a file only when it answers that message, never a GIF or video. Files go to `.data/groups/<chat id>` and are kept 7 days.
+**Recording.** The bot stores group messages with their files: photos, documents, GIFs, videos, video notes, audio and voice notes. It downloads a file only when it answers:
 
-Only Codex with `bwrap` opens all files. On Claude and pi, or without `bwrap`, runs see only images: 5 MB each, 20 MB a message.
+- the message that carries the file, or a message that replies to it;
+- a question from the same person, in the same chat and topic, within 10 minutes. It has no file of its own and replies to no file. It takes up to 10 of their files sent since the bot last answered there.
+
+A bare GIF, video or video note is only recorded, never answered. A file over Telegram's 20 MB download limit is not fetched. Files go to `.data/groups/<chat id>` and are kept 7 days.
+
+Only Codex with `bwrap` opens all files: it gets each one saved by path. On Claude and pi, or without `bwrap`, runs see only images: 5 MB each, 20 MB a message. The run is told any other file is there and that it cannot open it.
 
 **Triggers.** A run starts only for:
 

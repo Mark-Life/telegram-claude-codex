@@ -2,6 +2,7 @@ import type { RunImage } from "@workspace/agent/types";
 import type { Message } from "grammy/types";
 
 import type { BotContext } from "../access/context";
+import type { GroupFileKind, GroupMessageFile } from "../db";
 import { logError } from "../log";
 import type { HandlerDeps } from "./deps";
 import { logRejection } from "./helpers";
@@ -15,77 +16,128 @@ import {
 } from "./uploads";
 
 /**
- * Photos and documents sent in a group. A file alone is not a request: it is
- * recorded beside the group's text, with a marker in place of its bytes, and
- * downloaded only once the message carrying it is answered. One with no
- * caption is answered only as a reply to the bot, which addresses it as a
- * typed reply would. An album arrives as one update per item with the
- * caption on one of them, so its items are gathered first and the album is
- * judged once, as one message. A video or a GIF is recorded and counted,
- * never downloaded.
+ * Files sent in a group: photos, documents, GIFs, videos, video notes and
+ * audio (a voice note goes through transcription, its file recorded the same
+ * way). A file alone is not a request: it is recorded beside the group's
+ * text, with a marker in place of its bytes, and downloaded only once the
+ * message carrying it, a message replying to it, or its sender's next
+ * question is answered. One with no caption is answered only as a reply to
+ * the bot, which addresses it as a typed reply would. An album arrives as one
+ * update per item with the caption on one of them, so its items are gathered
+ * first and the album is judged once, as one message.
  */
 
-/** One photo or document of a group message, as Telegram names it. */
-export interface GroupFile {
-  fileId: string;
-  filename: string;
-  /** What Telegram says the file weighs, when it says. */
-  fileSize?: number;
-  kind: "document" | "photo";
-  messageId: number;
-  /** A document's type as Telegram names it; an image one is shown inline. */
-  mimeType?: string;
+/**
+ * One file of a group message, as Telegram names it: its weight when
+ * Telegram says, and its type, an image document shown inline.
+ */
+export type GroupFile = GroupMessageFile;
+
+/** The name a file is saved under when Telegram gives it none. */
+const fallbackName = (
+  kind: GroupFileKind,
+  messageId: number,
+  mimeType?: string
+) => {
+  const subtype = mimeType?.split("/")[1];
+  const extension = {
+    animation: ".mp4",
+    audio: subtype === undefined ? "" : `.${subtype}`,
+    document: "",
+    photo: ".jpg",
+    video: ".mp4",
+    video_note: ".mp4",
+    voice: ".ogg",
+  }[kind];
+  return `${kind === "document" ? "file" : kind}_${messageId}${extension}`;
+};
+
+/** What Telegram says of one file: its id, weight, own name and type. */
+interface TelegramFile {
+  file_id: string;
+  file_name?: string;
+  file_size?: number;
+  mime_type?: string;
 }
 
-/** The file a group message carries, if it is a photo or a document. */
-export const groupFileOf = (message: Message): GroupFile | undefined => {
-  // Telegram sets `document` on a GIF too; it is not a file the run reads.
-  if (message.animation !== undefined) {
-    return undefined;
-  }
-  if (message.document !== undefined) {
-    return {
-      fileId: message.document.file_id,
-      fileSize: message.document.file_size,
-      filename: message.document.file_name ?? `file_${message.message_id}`,
-      kind: "document",
-      messageId: message.message_id,
-      mimeType: message.document.mime_type,
-    };
-  }
+/** The one file Telegram attached to a message, with its kind. */
+const attachedFile = (
+  message: Message
+): { file: TelegramFile; kind: GroupFileKind } | undefined => {
+  // Telegram sets `document` on a GIF too, so the animation is read first.
   const photo = message.photo?.at(-1);
-  if (photo === undefined) {
+  const found = [
+    ["animation", message.animation],
+    ["document", message.document],
+    ["video", message.video],
+    ["video_note", message.video_note],
+    ["audio", message.audio],
+    ["voice", message.voice],
+    ["photo", photo],
+  ] as const;
+  for (const [kind, file] of found) {
+    if (file !== undefined) {
+      return { file, kind };
+    }
+  }
+  return undefined;
+};
+
+/** The file a group message carries, if it carries one. */
+export const groupFileOf = (message: Message): GroupFile | undefined => {
+  const attached = attachedFile(message);
+  if (attached === undefined) {
     return undefined;
   }
+  const { file, kind } = attached;
   return {
-    fileId: photo.file_id,
-    fileSize: photo.file_size,
-    filename: `photo_${message.message_id}.jpg`,
-    kind: "photo",
+    fileId: file.file_id,
+    fileSize: file.file_size,
+    filename:
+      file.file_name ?? fallbackName(kind, message.message_id, file.mime_type),
+    kind,
     messageId: message.message_id,
+    mimeType: file.mime_type,
   };
+};
+
+/** How each kind reads in a marker; a named kind lists every file by name. */
+const MARKER_LABELS: Readonly<
+  Record<GroupFileKind, { label: string; named: boolean }>
+> = {
+  animation: { label: "gif", named: false },
+  audio: { label: "audio", named: true },
+  document: { label: "document", named: true },
+  photo: { label: "photo", named: false },
+  video: { label: "video", named: false },
+  video_note: { label: "video note", named: false },
+  voice: { label: "voice", named: false },
 };
 
 /**
  * What the group's memory and the address judge read in place of the files:
- * `[photo]`, `[photo ×6]`, `[document: a.pdf]`, `[video ×2]`, one part per
- * kind.
+ * `[photo]`, `[photo ×6]`, `[document: a.pdf]`, `[gif]`, `[video ×2]`,
+ * `[voice]`, one part per kind, in the order the kinds first appear.
  */
-export const groupFilesMarker = (files: readonly GroupFile[], videos = 0) => {
-  const photos = files.filter((file) => file.kind === "photo").length;
-  const documents = files.flatMap((file) =>
-    file.kind === "document" ? [`[document: ${file.filename}]`] : []
-  );
-  const photoPart =
-    photos === 0 ? [] : [photos === 1 ? "[photo]" : `[photo ×${photos}]`];
-  const videoPart =
-    videos === 0 ? [] : [videos === 1 ? "[video]" : `[video ×${videos}]`];
-  return [...photoPart, ...documents, ...videoPart].join(" ");
+export const groupFilesMarker = (files: readonly GroupFile[]) => {
+  const kinds = [...new Set(files.map((file) => file.kind))];
+  return kinds
+    .flatMap((kind) => {
+      const { label, named } = MARKER_LABELS[kind];
+      const ofKind = files.filter((file) => file.kind === kind);
+      if (named) {
+        return ofKind.map((file) => `[${label}: ${file.filename}]`);
+      }
+      return [
+        ofKind.length === 1 ? `[${label}]` : `[${label} ×${ofKind.length}]`,
+      ];
+    })
+    .join(" ");
 };
 
 /** What a run reads for files it is not given: it must not promise to look. */
-export const unshownFilesLine = (files: readonly GroupFile[], videos = 0) =>
-  `[${groupFilesMarker(files, videos)} attached, which this conversation cannot open: tell the sender you cannot see them]`;
+export const unshownFilesLine = (files: readonly GroupFile[]) =>
+  `[${groupFilesMarker(files)} attached, which this conversation cannot open: tell the sender you cannot see them]`;
 
 /** What a run reads in place of files, and the images it sees inline. */
 export interface FilesPrompt {
@@ -170,13 +222,11 @@ export const groupFilesPrompt = async (
  */
 const ALBUM_DEBOUNCE_MS = 1200;
 
-/** A group message's photos, documents and words, gathered from its updates. */
+/** A group message's files and words, gathered from its updates. */
 export interface GroupUpload {
   /** Every item's caption, in arrival order; a document album has several. */
   caption: string;
   files: readonly GroupFile[];
-  /** Videos carry no file the run reads; only their count is recorded. */
-  videos: number;
 }
 
 /** One album being gathered. */
@@ -187,7 +237,6 @@ interface Album {
   files: GroupFile[];
   settle: () => void;
   timer: ReturnType<typeof setTimeout>;
-  videos: number;
 }
 
 /**
@@ -212,7 +261,6 @@ export const createGroupAlbums = (input: {
       .flush(album.ctx, {
         caption: album.captions.join("\n\n"),
         files: album.files,
-        videos: album.videos,
       })
       .catch(logRejection("group album"))
       .finally(album.settle);
@@ -224,8 +272,8 @@ export const createGroupAlbums = (input: {
     }, ALBUM_DEBOUNCE_MS);
 
   return {
-    /** Add one item: a photo or document (`file`), or a video (none). */
-    add: (ctx: BotContext, albumId: string, file: GroupFile | undefined) => {
+    /** Add one item and its file. */
+    add: (ctx: BotContext, albumId: string, file: GroupFile) => {
       const caption = ctx.message?.caption?.trim() ?? "";
       const album = albums.get(albumId);
       if (album === undefined) {
@@ -234,21 +282,16 @@ export const createGroupAlbums = (input: {
         albums.set(albumId, {
           captions: caption.length > 0 ? [caption] : [],
           ctx,
-          files: file === undefined ? [] : [file],
+          files: [file],
           settle: () => {
             settled.resolve();
           },
           timer: schedule(albumId),
-          videos: file === undefined ? 1 : 0,
         });
         return;
       }
       clearTimeout(album.timer);
-      if (file === undefined) {
-        album.videos += 1;
-      } else {
-        album.files.push(file);
-      }
+      album.files.push(file);
       if (caption.length > 0) {
         if (album.captions.length === 0) {
           album.ctx = ctx;

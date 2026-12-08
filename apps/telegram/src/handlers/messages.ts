@@ -24,12 +24,12 @@ import { TranscribeService, TranscriptionOff } from "../transcribe";
 import type { HandlerDeps, PromptRouting, RunPipeline } from "./deps";
 import { createForwardBursts } from "./forward-burst";
 import { recordInGroup, shouldAnswerInGroup } from "./group";
+import { recentFilesRequest } from "./group-recent-files";
 import {
   createGroupAlbums,
   groupFileOf,
   groupFilesMarker,
   groupFilesPrompt,
-  unshownFilesLine,
 } from "./group-uploads";
 import type { FilesPrompt, GroupFile, GroupUpload } from "./group-uploads";
 import {
@@ -255,7 +255,7 @@ const routingFor = (
     if (forwarded) {
       return "forwarded_content" as const;
     }
-    return kind === "photo_caption" || kind === "document_caption"
+    return kind.endsWith("_caption")
       ? ("attachment" as const)
       : ("text" as const);
   })();
@@ -264,7 +264,7 @@ const routingFor = (
 
 /** What a run reads in place of the words a group file came without. */
 const fallbackFor = (files: readonly GroupFile[]) => {
-  if (files.length === 0 || files.some((file) => file.kind === "document")) {
+  if (files.length === 0 || files.some((file) => file.kind !== "photo")) {
     return files.length === 1
       ? "See the attached file."
       : "See the attached files.";
@@ -276,10 +276,26 @@ const fallbackFor = (files: readonly GroupFile[]) => {
 
 /** What the sender reads when the files of their own message did not download. */
 const failedTextFor = (files: readonly GroupFile[]) => {
-  if (files.some((file) => file.kind === "document")) {
+  if (files.some((file) => file.kind !== "photo")) {
     return t().uploads.fileFailed;
   }
   return files.length > 1 ? t().uploads.photosFailed : t().uploads.photoFailed;
+};
+
+/** File kinds that, sent bare, read as a reaction rather than a request. */
+const REACTION_KINDS: ReadonlySet<GroupFile["kind"]> = new Set([
+  "animation",
+  "video",
+  "video_note",
+]);
+
+/** The files a group message is recorded with: its upload's, or its own. */
+const recordedFilesOf = (ctx: BotContext, upload?: GroupUpload) => {
+  if (upload !== undefined) {
+    return upload.files;
+  }
+  const own = ctx.msg === undefined ? undefined : groupFileOf(ctx.msg);
+  return own === undefined ? [] : [own];
 };
 
 /** What a run reads for a replied image it sees inline. */
@@ -303,10 +319,9 @@ export const registerMessageHandlers = (
     return Buffer.from(await res.arrayBuffer());
   };
   /**
-   * A group message's replied photo or document, as the run reads it. The
-   * answer is already charged, so a file too large to fetch, or one whose
-   * download fails, becomes a note rather than an error. A GIF or a video
-   * is never fetched.
+   * A group message's replied file, as the run reads it. The answer is
+   * already charged, so a file too large to fetch, or one whose download
+   * fails, becomes a note rather than an error.
    */
   const groupRepliedFile = async (
     ctx: BotContext,
@@ -360,7 +375,7 @@ export const registerMessageHandlers = (
 
   /**
    * The request of an answered group upload: its words, then what the run
-   * reads for its files and videos, and the photos it sees inline. Undefined
+   * reads for its files, and the images it sees inline. Undefined
    * once a failed download was told to the sender.
    */
   const uploadRequest = async (
@@ -369,7 +384,7 @@ export const registerMessageHandlers = (
     upload: GroupUpload,
     spent: number
   ) => {
-    const { files, videos } = upload;
+    const { files } = upload;
     let request: FilesPrompt | undefined;
     try {
       const attached =
@@ -381,7 +396,6 @@ export const registerMessageHandlers = (
         text: [
           text.length > 0 ? text : fallbackFor(files),
           ...(attached.text.length === 0 ? [] : [attached.text]),
-          ...(videos === 0 ? [] : [unshownFilesLine([], videos)]),
         ].join("\n\n"),
       };
     } catch (error) {
@@ -414,13 +428,12 @@ export const registerMessageHandlers = (
         titleImplicitTopic({ content: withoutSavedUploads(ownWords), ctx })
       )
       .catch(logRejection("topic title"));
-    const files = upload?.files ?? [];
-    const marker =
-      upload === undefined ? "" : groupFilesMarker(files, upload.videos);
+    const marker = upload === undefined ? "" : groupFilesMarker(upload.files);
     if (
       accessOf(ctx).surface === "group" &&
       !(await shouldAnswerInGroup(ctx, {
         botId,
+        files: recordedFilesOf(ctx, upload),
         kind,
         messageId,
         recordText: `${marker} ${text}`.trim(),
@@ -459,6 +472,14 @@ export const registerMessageHandlers = (
       }
       request = withFiles.text;
       images.push(...withFiles.images);
+    }
+    const recent = await recentFilesRequest(deps, ctx, {
+      spent: images.reduce((sum, image) => sum + image.data.length, 0),
+      upload,
+    });
+    if (recent !== undefined) {
+      request = `${request}\n\n${recent.text}`;
+      images.push(...recent.images);
     }
     const prompt = buildPromptWithReplyContext(
       ctx,
@@ -571,25 +592,26 @@ export const registerMessageHandlers = (
   });
 
   /**
-   * A group's photo or document, alone or as a whole album: recorded with its
-   * marker, and its files downloaded only once the message is answered.
+   * A group's file, alone or as a whole album: recorded with its marker, and
+   * its files downloaded only once the message is answered.
    */
   const handleGroupUpload = async (ctx: BotContext, upload: GroupUpload) => {
     const { message } = ctx;
     if (message === undefined) {
       return;
     }
-    const kind =
-      upload.files[0] === undefined
-        ? "video_caption"
-        : `${upload.files[0].kind}_caption`;
-    // A bare video or GIF the run could not see anyway (a reaction to the
-    // bot, as often as not) is only recorded.
-    if (upload.files.length === 0 && upload.caption.length === 0) {
+    const kind = `${upload.files[0]?.kind ?? "file"}_caption`;
+    // A bare GIF or video, a reaction to the bot as often as not, is only
+    // recorded; a later question can still reach back for it.
+    if (
+      upload.caption.length === 0 &&
+      upload.files.every((file) => REACTION_KINDS.has(file.kind))
+    ) {
       await recordInGroup(ctx, {
+        files: upload.files,
         kind,
         messageId: message.message_id,
-        text: groupFilesMarker([], upload.videos),
+        text: groupFilesMarker(upload.files),
       });
       return;
     }
@@ -606,27 +628,28 @@ export const registerMessageHandlers = (
   const albums = createGroupAlbums({ flush: handleGroupUpload, pendingWork });
 
   bot.on(
-    ["message:photo", "message:document", "message:video", "message:animation"],
+    [
+      "message:photo",
+      "message:document",
+      "message:video",
+      "message:animation",
+      "message:video_note",
+      "message:audio",
+    ],
     async (ctx, proceed) => {
-      if (accessOf(ctx).surface !== "group") {
+      const file = groupFileOf(ctx.message);
+      if (accessOf(ctx).surface !== "group" || file === undefined) {
         await proceed();
         return;
       }
-      const file = groupFileOf(ctx.message);
       const albumId = ctx.message.media_group_id;
       if (albumId !== undefined) {
         albums.add(ctx, albumId, file);
         return;
       }
-      // A video or a GIF is recorded and its caption answered, but the run
-      // never gets the file.
       const caption = ctx.message.caption?.trim() ?? "";
-      const upload =
-        file === undefined
-          ? { caption, files: [], videos: 1 }
-          : { caption, files: [file], videos: 0 };
       pendingWork
-        .track(handleGroupUpload(ctx, upload))
+        .track(handleGroupUpload(ctx, { caption, files: [file] }))
         .catch(logRejection("handleGroupUpload"));
     }
   );
@@ -649,10 +672,20 @@ export const registerMessageHandlers = (
 
   bot.on("message:voice", async (ctx) => {
     // No Groq key: nothing is fetched or charged, and the sender reads why.
+    // A group keeps the note's file, for an answer that reaches back for it.
     if (!(await transcriptionOn())) {
       const notice = voiceOffReply(accessOf(ctx));
       if (notice !== null) {
         await ctx.reply(notice);
+      }
+      if (accessOf(ctx).surface === "group") {
+        const files = recordedFilesOf(ctx);
+        await recordInGroup(ctx, {
+          files,
+          kind: "voice",
+          messageId: ctx.message.message_id,
+          text: groupFilesMarker(files),
+        });
       }
       return;
     }

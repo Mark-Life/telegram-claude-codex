@@ -4,13 +4,17 @@ import * as SqlSchema from "effect/sql/SqlSchema";
 import type { Fragment } from "effect/sql/Statement";
 
 import { persistence } from "./errors";
+import {
+  ALBUM_ITEM_KIND,
+  FILE_COLUMN_KEYS,
+  FileColumns,
+  GroupMemoryFileSchema,
+  recentFilesWith,
+  withFile,
+} from "./group-memory-files";
 import { Millis, OptionalFromNull, RowId } from "./schema";
 
-/**
- * One durable message belonging to exactly one Telegram group. `kind` is an
- * open vocabulary (the producers return plain strings), so it stays a string.
- */
-export const GroupMemoryMessageSchema = Schema.Struct({
+const MessageFields = {
   chatId: Schema.Int,
   createdAt: Millis,
   from: Schema.String,
@@ -22,6 +26,16 @@ export const GroupMemoryMessageSchema = Schema.Struct({
   sentAt: OptionalFromNull(Millis),
   text: Schema.String,
   threadId: OptionalFromNull(Schema.Int),
+};
+
+/**
+ * One durable message belonging to exactly one Telegram group. `kind` is an
+ * open vocabulary (the producers return plain strings), so it stays a string.
+ * `file` is the photo or document it carried.
+ */
+export const GroupMemoryMessageSchema = Schema.Struct({
+  ...MessageFields,
+  file: Schema.optional(GroupMemoryFileSchema),
 });
 export type GroupMemoryMessage = typeof GroupMemoryMessageSchema.Type;
 
@@ -74,8 +88,12 @@ export const GroupFactSheetSchema = Schema.Struct({
 });
 export type GroupFactSheet = typeof GroupFactSheetSchema.Type;
 
-const MessageRecord = GroupMemoryMessageSchema.pipe(
+const MessageRecord = Schema.Struct({
+  ...MessageFields,
+  ...FileColumns.fields,
+}).pipe(
   Schema.encodeKeys({
+    ...FILE_COLUMN_KEYS,
     chatId: "chat_id",
     createdAt: "created_at",
     from: "sender_name",
@@ -164,7 +182,8 @@ const make = Effect.gen(function* makeGroupMemoryRepo() {
     `gm.chat_id, gm.message_id, gm.sender_name, gm.text, gm.created_at,
      gm.thread_id, gm.sender_id, gm.sender_username,
      COALESCE(gm.sent_at, gm.created_at) AS sent_at,
-     gm.reply_to_message_id, gm.message_kind`
+     gm.reply_to_message_id, gm.message_kind, gm.file_id, gm.file_kind,
+     gm.file_name, gm.file_mime_type, gm.file_size`
   );
   const factColumns = sql.literal(
     `id, chat_id, kind, content, source_message_id, created_by_user_id,
@@ -177,10 +196,8 @@ const make = Effect.gen(function* makeGroupMemoryRepo() {
     execute: (page) =>
       sql`SELECT ${messageColumns}
           FROM (
-            SELECT chat_id, message_id, sender_name, text, created_at, thread_id,
-                   sender_id, sender_username, sent_at, reply_to_message_id, message_kind
-            FROM group_messages
-            WHERE chat_id = ${page.chatId}
+            SELECT * FROM group_messages
+            WHERE chat_id = ${page.chatId} AND message_kind <> ${ALBUM_ITEM_KIND}
             ORDER BY sent_at DESC, message_id DESC
             LIMIT ${page.limit}
           ) AS gm
@@ -259,7 +276,7 @@ const make = Effect.gen(function* makeGroupMemoryRepo() {
 
   /** The chat and time bounds of a search, each present only when asked for. */
   const messageFilters = (search: GroupMessageSearch) => {
-    const filters: Fragment[] = [];
+    const filters: Fragment[] = [sql`gm.message_kind <> ${ALBUM_ITEM_KIND}`];
     if (search.chatId !== undefined) {
       filters.push(sql`gm.chat_id = ${search.chatId}`);
     }
@@ -299,14 +316,18 @@ const make = Effect.gen(function* makeGroupMemoryRepo() {
   const record = Effect.fn("GroupMemoryRepo.record")(function* record(
     message: GroupMemoryMessage
   ) {
+    const { file } = message;
     yield* sql`INSERT INTO group_messages
         (chat_id, message_id, sender_name, text, created_at, thread_id,
-         sender_id, sender_username, sent_at, reply_to_message_id, message_kind)
+         sender_id, sender_username, sent_at, reply_to_message_id, message_kind,
+         file_id, file_kind, file_name, file_mime_type, file_size)
       VALUES (${message.chatId}, ${message.messageId}, ${message.from},
         ${message.text}, ${message.createdAt}, ${message.threadId ?? null},
         ${message.senderId ?? null}, ${message.senderUsername ?? null},
         ${message.sentAt ?? message.createdAt},
-        ${message.replyToMessageId ?? null}, ${message.kind ?? "text"})
+        ${message.replyToMessageId ?? null}, ${message.kind ?? "text"},
+        ${file?.fileId ?? null}, ${file?.kind ?? null}, ${file?.filename ?? null},
+        ${file?.mimeType ?? null}, ${file?.fileSize ?? null})
       ON CONFLICT(chat_id, message_id) DO UPDATE SET
         sender_name = excluded.sender_name,
         text = excluded.text,
@@ -315,7 +336,12 @@ const make = Effect.gen(function* makeGroupMemoryRepo() {
         sender_username = excluded.sender_username,
         sent_at = excluded.sent_at,
         reply_to_message_id = excluded.reply_to_message_id,
-        message_kind = excluded.message_kind`;
+        message_kind = excluded.message_kind,
+        file_id = excluded.file_id,
+        file_kind = excluded.file_kind,
+        file_name = excluded.file_name,
+        file_mime_type = excluded.file_mime_type,
+        file_size = excluded.file_size`;
   }, persistence("GroupMemoryRepo.record"));
 
   /** The newest `limit` messages of one chat, oldest first. */
@@ -323,7 +349,8 @@ const make = Effect.gen(function* makeGroupMemoryRepo() {
     chatId: number,
     limit: number
   ) {
-    return yield* selectMessages({ chatId, limit });
+    const rows = yield* selectMessages({ chatId, limit });
+    return rows.map(withFile);
   }, persistence("GroupMemoryRepo.list"));
 
   /** The legacy one-document fact sheet of a chat, if it has one. */
@@ -446,10 +473,13 @@ const make = Effect.gen(function* makeGroupMemoryRepo() {
    */
   const searchMessages = Effect.fn("GroupMemoryRepo.searchMessages")(
     function* searchMessages(search: GroupMessageSearch) {
-      return yield* findMessages(search);
+      const rows = yield* findMessages(search);
+      return rows.map(withFile);
     },
     persistence("GroupMemoryRepo.searchMessages")
   );
+
+  const recentFiles = recentFilesWith(sql);
 
   return {
     addFact,
@@ -460,6 +490,7 @@ const make = Effect.gen(function* makeGroupMemoryRepo() {
     listChats,
     listFacts,
     listKnownChatIds,
+    recentFiles,
     record,
     rememberChat,
     searchMessages,

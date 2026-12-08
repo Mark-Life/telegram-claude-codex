@@ -100,6 +100,13 @@ export type {
   GroupMemoryMessage,
   GroupMessageSearch,
 } from "./group-memory";
+export { ALBUM_ITEM_KIND, GROUP_FILE_KINDS } from "./group-memory-files";
+export type {
+  GroupFileKind,
+  GroupMemoryFile,
+  GroupMessageFile,
+  GroupRecentFilesQuery,
+} from "./group-memory-files";
 export {
   GroupChatSchema,
   GroupFactSchema,

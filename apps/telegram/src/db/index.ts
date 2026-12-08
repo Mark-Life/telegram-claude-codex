@@ -15,7 +15,9 @@ export type {
   GroupEntry,
   GroupFact,
   GroupFactSheet,
+  GroupFileKind,
   GroupMemoryMessage,
+  GroupMessageFile,
   GroupMessageSearch,
   QuotaRequest,
   QuotaVerdict,
@@ -36,6 +38,7 @@ export type {
   UserGrant,
 } from "@workspace/db";
 export {
+  ALBUM_ITEM_KIND,
   COMPOSE_TYPES,
   dayKey,
   GLOBAL_QUOTA_USER_ID,

@@ -6,6 +6,7 @@ import type { BotContext } from "../access/context";
 import {
   clearGroupLog,
   recentGroupMessages,
+  recordGroupAlbumItem,
   recordGroupMessage,
 } from "../access/group-log";
 import {
@@ -29,6 +30,8 @@ import { TelegramBotError, tg } from "../telegram/bridge";
 import { threadIdOf } from "../telegram/route";
 import { judgeAddressedFor } from "./address-judge";
 import type { HandlerDeps } from "./deps";
+import { groupFilesMarker } from "./group-uploads";
+import type { GroupFile } from "./group-uploads";
 
 const TELEGRAM_SECONDS_TO_MS = 1000;
 
@@ -85,9 +88,18 @@ const rememberCurrentGroup = async (ctx: BotContext, chatId: number) => {
   await rememberGroupChat(storedChat);
 };
 
+/** What a group message is recorded as: its text, and the files it carried. */
+interface GroupRecord {
+  /** Its own file, or an album's files, each kept under its own message. */
+  files?: readonly GroupFile[];
+  kind?: string;
+  messageId: number;
+  text: string;
+}
+
 const recordCurrentGroupMessage = async (
   ctx: BotContext,
-  input: { kind?: string; messageId: number; text: string },
+  input: GroupRecord,
   chatId: number,
   userId: number
 ) => {
@@ -120,22 +132,36 @@ const recordCurrentGroupMessage = async (
   if (threadId !== null) {
     metadata.threadId = threadId;
   }
+  const files = input.files ?? [];
+  const own = files.find((file) => file.messageId === input.messageId);
+  const from = senderName(ctx);
   await recordGroupMessage(
     chatId,
     input.messageId,
-    { from: senderName(ctx), text: input.text },
-    metadata
+    { from, text: input.text },
+    own === undefined ? metadata : { ...metadata, file: own }
   );
+  for (const file of files) {
+    if (file !== own) {
+      // oxlint-disable-next-line no-await-in-loop -- album items are written in order
+      await recordGroupAlbumItem({
+        ...metadata,
+        chatId,
+        file,
+        from,
+        messageId: file.messageId,
+        replyToMessageId: undefined,
+        text: groupFilesMarker([file]),
+      });
+    }
+  }
 };
 
 /**
  * Record a group message for context without judging it: the chat and the
  * message, as `shouldAnswerInGroup` records them first. False outside a chat.
  */
-export const recordInGroup = async (
-  ctx: BotContext,
-  input: { kind?: string; messageId: number; text: string }
-) => {
+export const recordInGroup = async (ctx: BotContext, input: GroupRecord) => {
   const chatId = ctx.chat?.id;
   const userId = ctx.from?.id;
   if (chatId === undefined || userId === undefined) {
@@ -153,13 +179,10 @@ export const recordInGroup = async (
  */
 export const shouldAnswerInGroup = async (
   ctx: BotContext,
-  input: {
+  input: GroupRecord & {
     botId: number;
-    kind?: string;
-    messageId: number;
     /** What the group's memory keeps, when not `text` (a file's marker). */
     recordText?: string;
-    text: string;
   }
 ) => {
   const chatId = ctx.chat?.id;

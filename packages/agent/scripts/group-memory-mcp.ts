@@ -68,7 +68,7 @@ const memory = async <A>(
 type ToolResultValue =
   | GroupFact
   | readonly GroupFact[]
-  | readonly GroupMemoryMessage[]
+  | ReturnType<typeof presentMessages>
   | undefined
   | { deleted: boolean };
 const MAX_RESULTS = 50;
@@ -112,14 +112,20 @@ const jsonResult = (value: ToolResultValue) => ({
   ],
 });
 
+/** A message as the run reads it; a file's Telegram id is of no use there. */
 const presentMessages = (messages: readonly GroupMemoryMessage[]) =>
-  messages.map((message) => ({
-    ...message,
-    text:
-      message.text.length <= MAX_MESSAGE_CHARS
-        ? message.text
-        : `${message.text.slice(0, MAX_MESSAGE_CHARS)}…`,
-  }));
+  messages.map(({ file, ...message }) => {
+    const shown = {
+      ...message,
+      text:
+        message.text.length <= MAX_MESSAGE_CHARS
+          ? message.text
+          : `${message.text.slice(0, MAX_MESSAGE_CHARS)}…`,
+    };
+    return file === undefined
+      ? shown
+      : { ...shown, file: { filename: file.filename, kind: file.kind } };
+  });
 
 const errorResult = (error: Error) => ({
   content: [
