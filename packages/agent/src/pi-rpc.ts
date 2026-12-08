@@ -57,10 +57,22 @@ const PI_ISOLATION_FLAGS = [
 ] as const;
 
 /**
+ * What a full run with its own setup runs with instead: pi discovers the
+ * account's extensions, skills, templates, themes and context files as in a
+ * terminal, and trusts the run's directory, the owner's own, since it cannot
+ * ask. MCP discovery stays off: the account's `mcp.json` would replace the
+ * bot's servers of the same name. Nothing is fetched at startup either, so
+ * a package check never holds up or fails a run's start.
+ */
+const PI_NATIVE_FLAGS = ["--offline", "--approve", "--no-mcp"] as const;
+
+/**
  * The child's flags, every one fixed rather than left to a default: no
  * discovery of extensions, MCP, skills, templates, themes or context files,
- * project-local files ignored, nothing fetched at startup. `skills` are
- * the files of the bot's skills the run is offered, loaded one by one.
+ * project-local files ignored, nothing fetched at startup; with `native`
+ * (a full run's own setup), `PI_NATIVE_FLAGS`, skills discovered too. The
+ * gate and the tool list hold either way.
+ * `skills` are the files of the bot's skills the run loads, one by one.
  * `session` is the id to keep or resume, or absent for a throwaway one.
  * `mcp` are the `--tools` entries of the run's MCP servers, which load
  * `PI_MCP`; an MCP tool counts only when listed.
@@ -69,6 +81,7 @@ export const piArgs = (input: {
   effort?: string;
   mcp?: readonly string[];
   model: { id: string; provider: string };
+  native?: boolean;
   sandbox: SandboxMode;
   session?: string;
   skills: readonly string[];
@@ -80,7 +93,7 @@ export const piArgs = (input: {
     args: [
       "--mode",
       "rpc",
-      ...PI_ISOLATION_FLAGS,
+      ...(input.native === true ? PI_NATIVE_FLAGS : PI_ISOLATION_FLAGS),
       ...input.skills.flatMap((file) => ["--skill", file]),
       "-e",
       PI_GATE,
@@ -117,6 +130,19 @@ const decodeJson = Schema.decodeUnknownOption(
 
 const decodeType = Schema.decodeUnknownOption(
   Schema.Struct({ type: Schema.String })
+);
+
+/**
+ * An extension's dialog, which waits for an answer: nobody is there to give
+ * one in a bot run, so each is dismissed at once, or the run would hang on
+ * an extension of the account's that asks.
+ */
+const decodeDialog = Schema.decodeUnknownOption(
+  Schema.Struct({
+    id: Schema.String,
+    method: Schema.Literals(["confirm", "editor", "input", "select"]),
+    type: Schema.Literal("extension_ui_request"),
+  })
 );
 
 /** A response to a command of ours. */
@@ -240,6 +266,9 @@ export const openPiRpc = (launch: {
     }
     for (const response of Option.toArray(decodeResponse(raw))) {
       settle(response);
+    }
+    for (const dialog of Option.toArray(decodeDialog(raw))) {
+      send({ cancelled: true, id: dialog.id, type: "extension_ui_response" });
     }
     toReader.enqueue({ raw, type: typed.type });
   };

@@ -1,6 +1,6 @@
 ---
 name: self-update
-description: Use when the owner asks the bot to change its own behaviour — "update yourself", "fix the way you reply", "add a command", "rollback". Covers where the bot's code lives, which checks must pass, and how to restart the running process without killing your own run.
+description: Use when the owner or an executor asks the bot to change its own behaviour — "update yourself", "fix the way you reply", "add a command", "rollback". Covers where the bot's code lives, which checks must pass, and how to restart the running process without killing your own run.
 ---
 
 # Updating the bot you are running inside
@@ -26,7 +26,7 @@ The parts a behaviour change usually touches:
   it, so a new string goes into both.
 - `apps/telegram/src/telegram/` — how a reply is rendered and streamed.
 - `apps/telegram/src/access/` — who may do what. Never widen this on request
-  without the owner saying so in the same message.
+  without the person you work for asking for it in the same message.
 - `packages/agent/` — how a run is scheduled and how the provider is driven.
 
 ## Before you write code
@@ -46,7 +46,7 @@ with every later update. Never touch them:
 - `deploy/*`
 - `packages/env`
 
-If a change needs one of them, do not make it: tell the owner in one sentence
+If a change needs one of them, do not make it: tell the user in one sentence
 that it has to come from the shared version, and stop.
 
 A schema change of your own is a new file
@@ -76,7 +76,7 @@ because a rollback resets the code and keeps the database.
    **This is not optional.** The VPS holds the only copy until the push lands,
    and the rollback below resets to your upstream branch. If the push fails, do not
    restart — say so in one sentence and stop.
-5. Tell the owner you are restarting, in one sentence, before you schedule it.
+5. Tell the user you are restarting, in one sentence, before you schedule it.
    First read what the bot is still running, so that sentence can say it:
 
    ```bash
@@ -107,7 +107,7 @@ because a rollback resets the code and keeps the database.
 ## When it does not come back
 
 `Restart=on-failure` with `StartLimitBurst=3` means a bot that crashes on boot
-stops trying instead of looping. If the owner reports silence after a restart:
+stops trying instead of looping. If the user reports silence after a restart:
 
 ```bash
 cd <the repo>

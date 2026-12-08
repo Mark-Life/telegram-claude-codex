@@ -471,7 +471,35 @@ describe("settings.getProviders / updateProvider", () => {
     );
     expect(verbosity?.kind).toBe("choice");
     expect(verbosity?.value).toBeNull();
+    expect(verbosity?.default).toBeNull();
     expect(verbosity?.options).toContain("low");
+  });
+
+  test("lists the bot's own switches first, on while unset", async () => {
+    const { providers } = await call((client) =>
+      client.settings.getProviders()
+    );
+    const pi = providers.find(({ provider }) => provider === "pi");
+    expect(pi?.settings).toEqual([
+      {
+        default: true,
+        key: "nativeSetup",
+        kind: "toggle",
+        options: [true, false],
+        value: null,
+      },
+    ]);
+    const set = await call((client) =>
+      client.settings.updateProvider({
+        params: { provider: "claude" },
+        payload: { nativeMemory: false },
+      })
+    );
+    expect(set.settings[0]).toMatchObject({
+      default: true,
+      key: "nativeMemory",
+      value: false,
+    });
   });
 
   test("sets and unsets a value it offers", async () => {

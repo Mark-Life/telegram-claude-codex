@@ -31,16 +31,17 @@ const GROUP_DECISION = {
 } as const satisfies AccessDecision;
 
 /**
- * A tier-1 user gets the owner's execution profile without owner identity:
- * the machine, project directory, Executor, sessions, the recurring-task CLI
- * and the owner's Telegram account, but no other administrative helper
- * instructions. Account writes follow the same `confirm`/`direct` mode as the
- * owner's, and under `confirm` only the owner can press the button.
+ * A tier-1 user is an administrator: the owner's execution profile and the
+ * bot's administration (access, the bot's identity, its code and updates),
+ * without owner identity: the machine, project directory, Executor,
+ * sessions, every bot skill and the owner's Telegram account. Account writes
+ * follow the same `confirm`/`direct` mode as the owner's, and under
+ * `confirm` only the owner can press the button. The owner tier itself
+ * stays `ALLOWED_USER_ID`'s: the users CLI refuses to touch it.
  */
 const EXECUTOR_DECISION = {
   agent: {
     ...OWNER_ACCESS,
-    adminScripts: false,
     groupMemory: "none",
     workspaceMemory: "executor",
   },
@@ -116,7 +117,7 @@ const isOwnerWritten = (input: {
  * background work persists its session meanwhile, so a restart can resume
  * it; a fresh fire's transcript is deleted once the fire ended. A task
  * whose writer is not the owner (`isOwnerWritten`) runs on the executor's
- * profile (no owner-only helpers, the executor's memory), so a task never
+ * profile (the executor's memory), so a task never
  * reaches more than its writer could in chat. The owner's Telegram account
  * only when `taskHoldsAccount` says so. A `route` task does not run as this:
  * it runs in a chat's conversation, on its writer's chat access there
@@ -197,8 +198,8 @@ const withoutExternalTools = (decision: AccessDecision): AccessDecision => ({
  * apps, plugins or inherited MCP servers. Ordinary groups receive only the
  * current-chat memory server. Account tools, the owner's Telegram account
  * included, exist only in a private chat for the owner and Executor-enabled
- * users. Owner-only bot administration remains
- * a separate flag. Only the owner and Executor-enabled users get the main model
+ * users. Bot administration (`adminScripts`) is the owner's and executors'.
+ * Only the owner and Executor-enabled users get the main model
  * operators choose with /model; groups, guests and members run on the light one.
  */
 export const runAccessFor = (input: {

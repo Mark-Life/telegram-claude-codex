@@ -29,6 +29,14 @@ On Claude, a member gets file tools in the sandbox view. Groups, guests and Busi
 
 The sandbox view keeps Claude's credentials file, and a member's shell can read it. Runs bill your subscription. Grant `member` only to people you trust with it.
 
+## Your own setup in Claude and Codex runs
+
+Your and executors' runs outside the workspace forum start Claude Code with your user, project and local settings: `CLAUDE.md` files, your skills, enabled plugins, hooks and auto memory, as in a terminal on the server. The bot adds its own skills and MCP servers. Your own MCP servers and claude.ai connectors stay off, so they cannot replace the bot's. Codex already reads `config.toml`, `AGENTS.md`, skills, hooks, plugins and memories.
+
+Own Claude setup, Claude memory and Codex memory in `/settings` → Providers turn this off. Groups, guests, members and Business replies never load any of it.
+
+A `permissions.deny` in your Claude settings wins over the bot's. At startup the bot tells you once when one denies a tool it relies on (`ScheduleWakeup`, `SendMessage`, `Monitor`, `Workflow`), with the file to edit. Details: [usage](usage.md#your-own-cli-setup).
+
 ## Connect the Codex account
 
 As the owner, in the chat:
@@ -72,9 +80,11 @@ Setup, keys and a `models.json` example: [Set up pi](#set-up-pi).
 
 ### How a run works
 
-pi runs do not load your pi extensions, MCP servers, pi skills, themes or project `.pi/`, and do not list your workspace skills in `.agents/skills`. Your and executor runs get your workspace `AGENTS.md` and `~/.pi/agent/AGENTS.md` ([usage](usage.md#personal-rules-and-skills)).
+Your and executors' runs outside the workspace forum start pi as your terminal would: your extensions, skills, prompt templates, themes and `AGENTS.md`/`CLAUDE.md` files load, and the run's directory is trusted (`--approve`). MCP discovery stays off, nothing is installed or fetched at startup (`--offline`), and tools from your extensions stay off. Own pi setup in `/settings` → Providers turns this off ([usage](usage.md#your-own-cli-setup)).
 
-- `/skill:<name>` loads one of the bot's skills. Other `/` messages go to pi as text.
+Every other run, and yours with it off, loads none of that, not even project `.pi/`. Your and executor runs then get your workspace `AGENTS.md` and `~/.pi/agent/AGENTS.md` from the bot ([usage](usage.md#personal-rules-and-skills)), and are not listed your workspace skills in `.agents/skills`.
+
+- `/skill:<name>` loads one of the bot's skills. Other `/` messages go to pi as text, mid-run too: a message never starts a pi template or command.
 - `/compact` and `/context` work.
 - `/usage` does not show pi's limits.
 

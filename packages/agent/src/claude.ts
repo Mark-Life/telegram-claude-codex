@@ -39,6 +39,7 @@ import {
 import {
   CLAUDE_CAPABILITIES,
   claudeInert,
+  claudeNative,
   claudePrompt,
   claudeRunOptions,
   claudeWaits,
@@ -233,6 +234,8 @@ const claudeTurn = async function* claudeTurn(
     initialized: false,
     lastText: "",
     sessionId: input.opts.sessionId ?? "",
+    userSkills:
+      claudeNative(input.opts, input.ctx.ownerSettings)?.setup === true,
   };
   const background =
     followUps !== undefined && claudeWaits(input.opts)
@@ -469,7 +472,10 @@ const compact = async function* compact(
         })
     );
     // Read to the end, so the turn is recorded as done rather than abandoned.
-    const state: ClaudeCompactState = { initialized: false };
+    const state: ClaudeCompactState = {
+      initialized: false,
+      userSkills: claudeNative(opts, ctx.ownerSettings)?.setup === true,
+    };
     let outcome: CompactEvent | undefined;
     for await (const message of frames) {
       outcome = mapCompactMessage(message, state) ?? outcome;

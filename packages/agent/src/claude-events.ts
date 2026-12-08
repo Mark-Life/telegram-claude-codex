@@ -50,14 +50,17 @@ export interface ClaudeRunState {
   /** The last main-thread request whose usage was sent as a `context` event. */
   lastUsageId?: string;
   sessionId: string;
+  /** The run reads the account's settings, so it lists the account's skills. */
+  userSkills: boolean;
 }
 
 /**
  * Check the first init frame against what the options asked for: no
  * claude.ai connector, and no skill beyond the allowlist of a known CLI and
- * the bot's own plugins.
+ * the bot's own plugins, unless the run reads the account's settings
+ * (`userSkills`), which lists the account's own skills as a terminal does.
  */
-const checkInit = (init: SDKSystemMessage) => {
+const checkInit = (init: SDKSystemMessage, userSkills: boolean) => {
   const leaked = init.mcp_servers.filter(
     (server) => server.source === "claudeai"
   );
@@ -66,8 +69,11 @@ const checkInit = (init: SDKSystemMessage) => {
       message: `Claude loaded account connectors: ${leaked.map((server) => server.name).join(", ")}`,
     });
   }
-  const allowed = ALLOWED_SKILLS.get(init.claude_code_version);
+  const allowed = userSkills
+    ? undefined
+    : ALLOWED_SKILLS.get(init.claude_code_version);
   if (
+    !userSkills &&
     allowed === undefined &&
     !uncheckedVersions.has(init.claude_code_version)
   ) {
@@ -285,7 +291,7 @@ export const mapClaudeMessage = function* mapClaudeMessage(
     yield* state.agents(message);
     if (message.subtype === "init" && !state.initialized) {
       state.initialized = true;
-      checkInit(message);
+      checkInit(message, state.userSkills);
       state.sessionId = message.session_id;
       yield { kind: "session_init", sessionId: message.session_id };
     }
@@ -305,6 +311,8 @@ export interface ClaudeCompactState {
   /** Why the CLI said compaction failed, when it did. */
   failure?: string;
   initialized: boolean;
+  /** As `ClaudeRunState.userSkills`. */
+  userSkills: boolean;
 }
 
 /**
@@ -319,7 +327,7 @@ export const mapCompactMessage = (
   if (message.type === "system") {
     if (message.subtype === "init" && !state.initialized) {
       state.initialized = true;
-      checkInit(message);
+      checkInit(message, state.userSkills);
     } else if (message.subtype === "compact_boundary") {
       state.boundary = message.compact_metadata;
     } else if (

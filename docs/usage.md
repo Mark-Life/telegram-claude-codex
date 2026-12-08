@@ -173,7 +173,7 @@ When a run starts sub-agents or a dynamic workflow, one status message shows eac
 | --- | --- | --- |
 | My settings | the owner and executors | New chats: what their own new conversations start on |
 | Bot settings | the owner | switches, language, detail, daily limits, Telegram account, work chat, time zone, tasks at once, and the «Voice replies», «Groups and guests» and «Helpers» screens |
-| Providers | the owner | Claude Code's and Codex's own settings, see [Provider settings](#provider-settings) |
+| Providers | the owner | Claude Code's, Codex's and pi's settings, see [Provider settings](#provider-settings) |
 
 Members and guests cannot open `/settings`. Each Bot settings value is one row of the `settings` table.
 
@@ -265,10 +265,14 @@ The address check gives up after 30 seconds and a title after 15. A deeper setti
 
 ### Provider settings
 
-Providers lists Claude and Codex. pi has no settings screen yet. A row opens a list: «Provider default» and every value the setting offers. Values apply from the next answer on, to every run of that provider. Claude's Answer style and Git rules apply from `/new` or the next `/compact`.
+Providers lists Claude, Codex and pi. Each screen starts with the bot's own switches for how your and executors' runs start the CLI ([Your own CLI setup](#your-own-cli-setup)), on until you turn them off. A provider's own row opens a list: «Provider default» and every value the setting offers. Values apply from the next answer on, to every run of that provider. Claude's Answer style and Git rules apply from `/new` or the next `/compact`.
 
 | Provider | Row | Key | Values |
 | --- | --- | --- | --- |
+| Claude | Own Claude setup | `nativeSetup` | on (unset), off |
+| Claude | Claude memory | `nativeMemory` | on (unset), off |
+| Codex | Codex memory | `nativeMemory` | on (unset), off |
+| pi | Own pi setup | `nativeSetup` | on (unset), off |
 | Claude | Claude attribution | `attribution` | on, off |
 | Claude | Window before compaction | `autoCompactWindow` | `100000`, `200000`, `400000`, `1000000` |
 | Claude | Command output | `bashOutputMaxChars` | `4000`, `30000`, `64000`, `128000` |
@@ -280,7 +284,7 @@ Providers lists Claude and Codex. pi has no settings screen yet. A row opens a l
 | Codex | Reasoning summary | `model_reasoning_summary` | `auto`, `concise`, `detailed`, `none` |
 | Codex | Answer length | `model_verbosity` | `low`, `medium`, `high` |
 
-For Codex, «Provider default» is the value in `$CODEX_HOME/config.toml` (`~/.codex/config.toml` by default). For Claude, it is Claude Code's built-in value. The bot's own settings, such as the sandbox, MCP servers and model, always win over these rows.
+The bot's switches sit in the same `settings` rows as the provider's keys and never reach the CLI. For Codex, «Provider default» is the value in `$CODEX_HOME/config.toml` (`~/.codex/config.toml` by default). For Claude, it is the value in your Claude Code settings files in your and executors' runs while Own Claude setup is on, and Claude Code's built-in value everywhere else. The bot's own settings, such as the sandbox, MCP servers, deny list and model, always win over these rows. Groups, guests, members and Business replies always start the CLI locked down, whatever the switches say.
 
 ## Recurring tasks
 
@@ -398,10 +402,33 @@ Anything you ask the assistant to remember is written into your workspace, not i
 <work dir>/.agents/skills/<slug>/SKILL.md   one workflow, when a rule is too small
 ```
 
-Say «remember …» and the run appends the rule to `AGENTS.md`. For a multi-step workflow, it writes a skill under `.agents/skills/` whose `description` says when to use it. Claude and Codex list your skills to every run by that description, so `AGENTS.md` gets no line for them. pi does not, so a pi run also adds a line pointing at the skill and checks the folder itself. Every later session reads these files, so a rule survives `/new`, a restart and a redeploy. On Claude and pi, your global rules for that CLI (`~/.claude/CLAUDE.md`, `~/.pi/agent/AGENTS.md`) apply too.
+Your and executors' runs start each CLI with your own setup ([Your own CLI setup](#your-own-cli-setup)): Codex and pi read `AGENTS.md` themselves, Claude reads your `CLAUDE.md` files, and each lists your skills. Claude Code reads `AGENTS.md` itself only in a project with no `CLAUDE.md`, or when a `CLAUDE.md` imports it (`@AGENTS.md`); otherwise the bot puts its text into the run.
+
+Say «remember …» and the run keeps the rule: on Claude in its auto memory while that is on, otherwise in `AGENTS.md`. It never keeps it only in the conversation or in the bot's code. A multi-step workflow becomes a skill where the CLI keeps skills. Every later session reads these, so a rule survives `/new`, a restart and a redeploy.
+
+With Own Claude setup or Own pi setup off, the run works as before: it appends the rule to `AGENTS.md`, or writes a skill under `.agents/skills/` whose `description` says when to use it. Claude lists your skills by that description, so `AGENTS.md` gets no line for them. pi does not, so a pi run also adds a line pointing at the skill and checks the folder itself. Your global rules for that CLI (`~/.claude/CLAUDE.md`, `~/.pi/agent/AGENTS.md`) apply too.
 
 Both files are yours. Edit them by hand any time, with no restart.
 
-- A line that is only `@<path>` (for example `@~/notes/CONTEXT.md`) brings that file in too, up to about 40,000 characters in all.
+- A line that is only `@<path>` (for example `@~/notes/CONTEXT.md`) brings that file in too, up to about 40,000 characters in all. Codex and pi leave such a line as text, so in your and executors' runs the bot puts in the files those lines name, from the workspace's `AGENTS.md` and the CLI's own.
 - Neither file lives in this repo, so a self-update or a fresh clone does not touch them.
 - Only your own and executor runs see them. Group, guest and member runs never do.
+
+### Your own CLI setup
+
+Your and executors' runs have the whole machine, so they start each CLI as your terminal on the server would:
+
+- **Claude Code** reads your user, project and local settings (`~/.claude/settings.json`, `.claude/settings.json`, `.claude/settings.local.json`): `CLAUDE.md` files, your skills, enabled plugins, hooks, `env` and permissions, and keeps its auto memory. Own Claude setup off brings back the bot's isolation. Claude memory off turns auto memory off.
+- **Codex** reads its `config.toml`, `AGENTS.md`, skills, hooks, plugins and memories, as before. Codex memory off turns memories off for these runs whatever `config.toml` says.
+- **pi** discovers your extensions, skills, prompt templates, themes and `AGENTS.md`/`CLAUDE.md` files, and trusts the conversation's directory. Own pi setup off brings back every `--no-…` switch.
+
+The bot still adds its own skills, its MCP servers (Executor, your Telegram account), the tool list and its denials. Your own MCP servers do not load, since one of the same name would replace the bot's. pi starts offline, tools your extensions register stay off, and an extension's dialog is dismissed. A message sent mid-run that starts with `/` (other than `/skill:`) goes in with a space before it.
+
+In the workspace forum, Claude and pi start with their own setup off. Groups, guests, members and Business replies never load any of it.
+
+Your setup can change a run:
+
+- A broken hook or extension can slow a run or fail it.
+- A `model` in `settings.json` applies when the bot names none.
+- A `permissions.deny` in your Claude settings wins over the bot's. A denied `ScheduleWakeup` leaves a run without wake-ups, and the bot stops telling it about them. At startup the bot reads `~/.claude/settings.json` and, with `WORK_DIR` set, that directory's `.claude/settings.json` and `.claude/settings.local.json`. When one denies `ScheduleWakeup`, `SendMessage`, `Monitor` or `Workflow` outright, it tells you once which tool, why it needs it and which file to edit, and again only when that list changes.
+- An executor's run fires your hooks and reads your global rules and your CLI's memory, which you share with your executors.

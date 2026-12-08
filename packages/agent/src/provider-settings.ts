@@ -21,8 +21,12 @@ import type { ProviderId } from "./types";
  * it. Unset keeps the provider's own default.
  */
 
-/** An on/off setting. */
+/**
+ * An on/off setting. `default` is the value in force while unset, for a
+ * setting the bot owns rather than the CLI.
+ */
 interface Toggle {
+  readonly default?: boolean;
   readonly kind: "toggle";
 }
 
@@ -50,13 +54,29 @@ export type SettingValue = boolean | number | string;
 
 const TOGGLE = { kind: "toggle" } as const satisfies Toggle;
 
+/** A bot-owned switch of a full run's native setup, on until turned off. */
+const NATIVE_TOGGLE = {
+  default: true,
+  kind: "toggle",
+} as const satisfies Toggle;
+
 /**
- * Claude settings the bot forces on every child (`claude-sdk.ts`): no hooks,
- * connectors, bundled skills, remote control, artifacts or auto memory, its
- * own deny list and workflows, transcripts kept for years, the model and
- * effort from the chat's own defaults. `settingSources: []`,
- * `strictMcpConfig`, the skills filter, the MCP servers and the sandbox are
- * options, not settings, and are just as fixed.
+ * Whether a full run (the owner's or an executor's) loads the account's own
+ * setup as the CLI does in a terminal: settings, rules files, skills,
+ * extensions. Locked-down runs never do.
+ */
+export const NATIVE_SETUP = "nativeSetup";
+
+/** Whether a full run keeps the CLI's own memory on. */
+export const NATIVE_MEMORY = "nativeMemory";
+
+/**
+ * Claude settings the bot forces (`claude-sdk.ts`): no connectors, remote
+ * control or artifacts, its own deny list and workflows, transcripts kept
+ * for years, the model and effort from the chat's own defaults; no hooks,
+ * bundled skills or auto memory unless a full run's native switches allow
+ * them. `settingSources`, `strictMcpConfig`, the skills filter, the MCP
+ * servers and the sandbox are options, not settings, and are just as fixed.
  */
 const CLAUDE_LOCKED = [
   "autoDreamEnabled",
@@ -150,8 +170,9 @@ const CODEX_SETTINGS = {
 };
 
 /**
- * Each provider's allowlist, the `settings` row it is stored in, and the CLI
- * version it was typed against. `overridden` says when runs start another
+ * Each provider's allowlist, the bot's own switches of a full run's native
+ * setup (`native`, never handed to the CLI), the `settings` row both are
+ * stored in, and the CLI version it was typed against. `overridden` says when runs start another
  * binary than that one (`CLAUDE_BIN`, `claudeExecutable`), whose settings
  * may differ; Codex runs always start the vendored one (`vendoredCodex`).
  */
@@ -159,19 +180,24 @@ export const PROVIDER_SETTINGS = {
   claude: {
     fields: CLAUDE_SETTINGS,
     key: "claude_settings",
+    native: { [NATIVE_MEMORY]: NATIVE_TOGGLE, [NATIVE_SETUP]: NATIVE_TOGGLE },
     overridden: claudeBinOverridden,
     version: PINNED_VERSIONS.claudeCli,
   },
+  // Codex already loads the account's own setup in full runs, with no clean
+  // switch to drop it: only its memory is offered.
   codex: {
     fields: CODEX_SETTINGS,
     key: "codex_settings",
+    native: { [NATIVE_MEMORY]: NATIVE_TOGGLE },
     overridden: () => false,
     version: PINNED_VERSIONS.codex,
   },
-  // None offered yet: the menu leaves pi out.
+  // pi keeps no memory of its own.
   pi: {
     fields: {},
     key: "pi_settings",
+    native: { [NATIVE_SETUP]: NATIVE_TOGGLE },
     overridden: () => false,
     version: PI_PINNED_VERSION,
   },
@@ -180,6 +206,7 @@ export const PROVIDER_SETTINGS = {
   {
     readonly fields: Readonly<Record<string, SettingControl>>;
     readonly key: SettingKey;
+    readonly native: Readonly<Record<string, Toggle>>;
     readonly overridden: () => boolean;
     readonly version: string;
   }
@@ -187,17 +214,27 @@ export const PROVIDER_SETTINGS = {
 
 /**
  * The owner's values for one provider, keyed by setting. Only a value its
- * setting's control offers ever gets in (`decodeOwnerSettings`), so they
- * spread into `Settings` or Codex's config as they are.
+ * setting's control offers ever gets in (`decodeOwnerSettings`); the CLI's
+ * own (`cliSettings`) spread into `Settings` or Codex's config as they are.
  */
 export type OwnerSettings = Readonly<Record<string, SettingValue>>;
 
-/** One provider's settings as the menu lists them, in order. */
+/** One provider's settings as the menu lists them, in order: the bot's first. */
 export const settingFields = (provider: ProviderId) => {
   const fields: Readonly<Record<string, SettingControl>> =
     PROVIDER_SETTINGS[provider].fields;
-  return Object.entries(fields);
+  const native: Readonly<Record<string, SettingControl>> =
+    PROVIDER_SETTINGS[provider].native;
+  return [...Object.entries(native), ...Object.entries(fields)];
 };
+
+/** The owner's values the CLI itself reads: the bot's switches left out. */
+export const cliSettings = (owner: OwnerSettings = {}): OwnerSettings =>
+  Object.fromEntries(
+    Object.entries(owner).filter(
+      ([key]) => key !== NATIVE_MEMORY && key !== NATIVE_SETUP
+    )
+  );
 
 /** The control of `key` for `provider`, or undefined when it is not offered. */
 export const settingControl = (provider: ProviderId, key: string) =>

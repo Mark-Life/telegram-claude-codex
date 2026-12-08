@@ -9,7 +9,11 @@ import type { CodexSandbox } from "./codex-sandbox";
 import { mcpTokenEnv, toCodexMcpServers } from "./executor-mcp";
 import { groupMemoryCommand } from "./group-memory-server";
 import type { GroupMemoryChat } from "./group-memory-server";
+import { nativeSetupOf } from "./native-setup";
+import { cliSettings } from "./provider-settings";
 import type { OwnerSettings } from "./provider-settings";
+import { MEMORY_FILE } from "./rules-prompt";
+import type { NativeRules } from "./rules-prompt";
 import { runEnv } from "./run-env";
 import { buildRunPrompt } from "./run-prompt";
 import { codexHome } from "./state-roots";
@@ -75,6 +79,31 @@ export const COMPACT_SEED_OPENER =
   "This session continues an earlier conversation. Here is the handoff summary of it:";
 
 /**
+ * What a full run's Codex loads of the account's own setup, for the prompt:
+ * its `config.toml`, rules files, skills, hooks and plugins, as a terminal
+ * does. Its memories, when on, are drawn from past threads in the
+ * background, never written by the run on request: a rule the user asks to
+ * keep still goes into `AGENTS.md`. Codex reads both rules files as raw
+ * text, so the run is told the files their `@<path>` lines name.
+ */
+const codexRules = (
+  opts: RunOptions,
+  owner: OwnerSettings | undefined
+): NativeRules | undefined =>
+  nativeSetupOf(opts.access, owner ?? {}) === undefined
+    ? undefined
+    : {
+        memory: false,
+        setup: {
+          inline: "imports",
+          of: [
+            path.join(opts.projectDir, MEMORY_FILE),
+            path.join(codexHome(), MEMORY_FILE),
+          ],
+        },
+      };
+
+/**
  * Compose the Codex prompt. Codex has no system-prompt hook, so the run's
  * standing instructions are prepended to the message instead. File routing is
  * repeated on every eligible turn so an already-running session immediately
@@ -84,9 +113,10 @@ export const COMPACT_SEED_OPENER =
  */
 export const buildCodexPrompt = (
   opts: RunOptions,
-  ctx?: Pick<RunContext, "telegramAccount">
+  ctx?: Pick<RunContext, "ownerSettings" | "telegramAccount">
 ) => {
   const { routing, system, request } = buildRunPrompt(opts, ctx, {
+    native: codexRules(opts, ctx?.ownerSettings),
     planFile: CODEX_PLAN_FILE,
     skillsListed: true,
   });
@@ -169,6 +199,23 @@ const inheritedMcpServers = (): string[] => {
   });
 };
 
+/** Whether a full run's memory is off: the owner turned it off. */
+const codexForgets = (access: RunAccess, owner: OwnerSettings | undefined) =>
+  nativeSetupOf(access, owner ?? {})?.memory === false;
+
+/**
+ * Codex's features a run forces: apps, plugins and MCP installs with
+ * external tools only, and no memory when `forget`.
+ */
+const codexFeatures = (externalTools: boolean, forget: boolean) => {
+  const features = {
+    apps: externalTools,
+    plugins: externalTools,
+    skill_mcp_dependency_install: externalTools,
+  };
+  return forget ? { ...features, memories: false } : features;
+};
+
 /**
  * Build the Codex process options. Passing `env` means the SDK does not
  * additionally inherit `process.env`, so `access.env` is the whole secret
@@ -216,15 +263,15 @@ export const codexOptions = (input: {
   }
   // The owner's settings sit over the env's defaults and under everything
   // the bot forces, which is set after them.
+  const forget = codexForgets(input.access, input.owner);
   const config: NonNullable<CodexOptions["config"]> = {
     model_auto_compact_token_limit: autoCompactTokenLimit(),
-    ...input.owner,
-    features: {
-      apps: input.access.externalTools,
-      plugins: input.access.externalTools,
-      skill_mcp_dependency_install: input.access.externalTools,
-    },
+    ...cliSettings(input.owner),
+    features: codexFeatures(input.access.externalTools, forget),
   };
+  if (forget) {
+    config.memories = { generate_memories: false, use_memories: false };
+  }
   const hidden = codexHiddenSkills(input.access);
   if (hidden.length > 0) {
     config.skills = {

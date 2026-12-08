@@ -2,6 +2,7 @@ import {
   decodeOwnerSettings,
   PROVIDER_IDS,
   PROVIDER_SETTINGS,
+  settingControl,
   settingFields,
   settingValues,
 } from "@workspace/agent";
@@ -20,11 +21,14 @@ import { escapeHtml } from "../telegram/format";
 import { nameOf } from "./provider";
 
 /**
- * «Провайдеры» in the owner's `/settings`: Claude Code's and Codex's own
- * settings, from the allowlist in `@workspace/agent` (`provider-settings.ts`).
- * A provider's screen lists each setting with its value and what it does; a
- * row opens its picker in the same message: the provider's own default, then
- * every value the setting offers, each button carrying the value it sets.
+ * «Провайдеры» in the owner's `/settings`: each provider's own settings, from
+ * the allowlist in `@workspace/agent` (`provider-settings.ts`), after the
+ * bot's switches of a full run's native setup. A provider's screen lists
+ * each setting with its value and what it does; a row opens its picker in
+ * the same message: the provider's own default, then every value the setting
+ * offers, each button carrying the value it sets. A bot switch has a default
+ * of its own: its picker offers on and off, and the default is stored as
+ * unset.
  * Callback data is `pset:<provider>:<key>[:<value>]`, at most about 50
  * bytes; the screens themselves are `menu:prov[:<provider>]`.
  */
@@ -52,7 +56,8 @@ type CopyFor<C> = C extends { readonly kind: "toggle" }
         }
       : never;
 
-type Fields<P extends ProviderId> = (typeof PROVIDER_SETTINGS)[P]["fields"];
+type Fields<P extends ProviderId> = (typeof PROVIDER_SETTINGS)[P]["fields"] &
+  (typeof PROVIDER_SETTINGS)[P]["native"];
 
 /** A locale's copy of one provider's settings, a key for each it offers. */
 export type SettingsCopy<P extends ProviderId> = {
@@ -96,14 +101,22 @@ const readStored = async (provider: ProviderId) =>
     await getSetting(PROVIDER_SETTINGS[provider].key)
   );
 
-/** A value in the menu's words; unset is the provider's own default. */
+/** The value in force while a setting is unset: the bot's own, for its switches. */
+const defaultOf = (control: SettingControl | undefined) =>
+  control?.kind === "toggle" ? control.default : undefined;
+
+/**
+ * A value in the menu's words; unset is the provider's own default, or the
+ * bot's for its switches.
+ */
 const valueLabel = (input: {
   key: string;
   provider: ProviderId;
   value: SettingValue | undefined;
 }) => {
   const copy = t().settings;
-  const { value } = input;
+  const value =
+    input.value ?? defaultOf(settingControl(input.provider, input.key));
   if (value === undefined) {
     return copy.providers.usual;
   }
@@ -200,13 +213,17 @@ export const renderSettingPicker = async (input: {
   const copy = t().settings;
   const own = copyOf(provider, key);
   const stored = await readStored(provider);
-  const current = stored[key];
-  const keyboard = new InlineKeyboard()
-    .text(
-      `${mark(current === undefined)}${copy.providers.usualRow}`,
-      callbackOf(provider, key, UNSET)
-    )
-    .row();
+  const fallback = defaultOf(control);
+  const current = stored[key] ?? fallback;
+  const keyboard = new InlineKeyboard();
+  if (fallback === undefined) {
+    keyboard
+      .text(
+        `${mark(current === undefined)}${copy.providers.usualRow}`,
+        callbackOf(provider, key, UNSET)
+      )
+      .row();
+  }
   for (const value of settingValues(control)) {
     keyboard
       .text(
@@ -244,5 +261,6 @@ export const applyProviderSetting = async (input: {
   if (picked === undefined) {
     return false;
   }
-  return (await input.save({ [key]: picked.value })) === undefined;
+  const value = picked.value === defaultOf(input.control) ? null : picked.value;
+  return (await input.save({ [key]: value })) === undefined;
 };

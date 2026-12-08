@@ -1,14 +1,10 @@
-import path from "node:path";
-
 import { Effect, Option, Schema } from "effect";
 
 import { assertPosture } from "./access-narrow";
 import { trackStream } from "./agent-turns";
-import { piSkillFiles } from "./bot-skills";
 import { ProviderCrashed } from "./errors";
 import type { FollowUps } from "./follow-ups";
 import {
-  piAgentDir,
   piAvailability,
   piBin,
   piCheckEnv,
@@ -37,11 +33,12 @@ import {
   refreshPiModels,
 } from "./pi-models";
 import { piOneTurn } from "./pi-one-turn";
+import { piLoads, piNative, piPrompt, piSteered } from "./pi-prompt";
 import { decodeResponse, openPiRpc, piArgs } from "./pi-rpc";
 import type { PiRecord, PiRpc } from "./pi-rpc";
 import { openPiSandbox, piModelReach, piRefusalOf } from "./pi-sandbox";
+import type { OwnerSettings } from "./provider-settings";
 import { runEnv } from "./run-env";
-import { buildRunPrompt } from "./run-prompt";
 import { runKeyOf } from "./run-registry";
 import { credentialViewPostures } from "./sandbox/host";
 import { piStateRoots } from "./state-roots";
@@ -131,6 +128,7 @@ const startPi = async (input: {
   mcp?: Pick<RunContext, "mcpServers" | "telegramAccount">;
   model: { id: string; provider: string };
   opts: RunOptions;
+  owner: OwnerSettings;
   session: string | undefined;
   system?: string;
 }) => {
@@ -168,9 +166,13 @@ const startPi = async (input: {
           : undefined,
       mcp: mcp?.tools,
       model: input.model,
+      ...piLoads({
+        access: opts.access,
+        owner: input.owner,
+        projectDir: opts.projectDir,
+      }),
       sandbox: opts.access.sandbox,
       session: input.session,
-      skills: piSkillFiles(opts.access),
       system: input.system,
     });
     const base = {
@@ -254,6 +256,7 @@ const piTurn = async function* piTurn(input: {
   followUps: FollowUps;
   images: readonly RunImage[] | undefined;
   model: string;
+  native: boolean;
   prompt: string;
   rpc: PiRpc;
   sessionId: string;
@@ -277,7 +280,7 @@ const piTurn = async function* piTurn(input: {
       sent.push(followUp.id);
       rpc.send({
         id,
-        message: followUp.text,
+        message: piSteered(followUp.text, input.native),
         streamingBehavior: "steer",
         type: "prompt",
       });
@@ -412,45 +415,6 @@ const piTurn = async function* piTurn(input: {
   };
 };
 
-/** What pi expands to a loaded skill, when a message starts with it. */
-const SKILL_COMMAND = "/skill:";
-
-/** The prompt's non-empty parts, one paragraph each. */
-const blocks = (parts: readonly string[]) =>
-  parts.filter((part) => part.length > 0).join("\n\n");
-
-/**
- * The prompt of one run and the system text, which pi gets on every start
- * (`--append-system-prompt`), so a resumed session keeps it. The text goes
- * in as data: with no templates or extension commands loaded, a leading `/`
- * is just text, except `/skill:<name>` of a bot skill an operator run has,
- * which pi expands only at the very start of a message, taking the name up
- * to the first space. So such a request goes first, a space right after
- * the name, and the rest of it and the bot's blocks after that, which pi
- * passes on as the skill's arguments.
- */
-const piPrompt = (
-  opts: RunOptions,
-  ctx: Pick<RunContext, "telegramAccount">
-) => {
-  const skill = opts.prompt.startsWith(SKILL_COMMAND);
-  const { request, routing, system } = buildRunPrompt(
-    skill ? { ...opts, prompt: "" } : opts,
-    ctx,
-    { skillsListed: false, userRules: path.join(piAgentDir(), "AGENTS.md") }
-  );
-  if (!skill) {
-    return { prompt: blocks([routing, request]), system: system.join("\n\n") };
-  }
-  // pi takes the skill name up to the first space, so one follows it.
-  const { name = "", rest = "" } =
-    /^(?<name>\S*)\s*(?<rest>.*)$/su.exec(opts.prompt)?.groups ?? {};
-  return {
-    prompt: `${name} ${blocks([rest, routing, request])}`,
-    system: system.join("\n\n"),
-  };
-};
-
 /**
  * One run on pi: a `pi --mode rpc` child of its own, inside the run's view
  * unless it has full access, for exactly the life of the run. A stop asks
@@ -480,6 +444,7 @@ const run = async function* run(
         mcp: ctx,
         model,
         opts,
+        owner: ctx.ownerSettings,
         session,
         system,
       });
@@ -497,6 +462,7 @@ const run = async function* run(
           followUps: ctx.followUps,
           images: opts.images,
           model: `${model.provider}/${model.id}`,
+          native: piNative(opts.access, ctx.ownerSettings),
           prompt,
           rpc: child.rpc,
           sessionId: session ?? crypto.randomUUID(),
@@ -528,7 +494,7 @@ const run = async function* run(
  */
 const compact = async function* compact(
   opts: RunOptions,
-  _ctx: RunContext,
+  ctx: RunContext,
   signal: AbortSignal
 ): AsyncGenerator<AgentEvent> {
   assertPosture(PI_CAPABILITIES, opts.access);
@@ -547,7 +513,12 @@ const compact = async function* compact(
     },
     signal,
     async function* compacting() {
-      const child = await startPi({ model, opts, session: sessionId });
+      const child = await startPi({
+        model,
+        opts,
+        owner: ctx.ownerSettings,
+        session: sessionId,
+      });
       try {
         const data = await untilAborted(
           signal,

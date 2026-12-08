@@ -53,6 +53,7 @@ import { SettingsLive } from "./settings/live";
 import { drainOrStop, logShutdownStart } from "./shutdown";
 import { installAccessPipeline } from "./telegram/access-pipeline";
 import { warnBotFatherSettings } from "./telegram/botfather-check";
+import { warnClaudeDenies } from "./telegram/claude-deny-check";
 import { syncAllCommands } from "./telegram/commands";
 import { TelegramBot } from "./telegram/telegram-bot";
 import { watchAgentTurns } from "./turn-watch";
@@ -224,11 +225,17 @@ const kickStartupWork = (ownerId: number, pipeline: RunPipeline) => {
   // set a workspace, the notice goes to that chat and topic instead.
   // Conversations a restart cut while they waited on background work go on
   // first, so the notice can say how many did.
+  // A deny in the account's Claude settings that takes a tool from full runs
+  // is told after that notice, once.
   resumeParkedRuns({ ownerId, pipeline })
     .then(async (counts) => {
       await announce(ownerId, counts);
     })
-    .catch(logUnlessTelegram("Failed to send startup message"));
+    .catch(logUnlessTelegram("Failed to send startup message"))
+    .then(async () => {
+      await warnClaudeDenies(ownerId);
+    })
+    .catch(logUnlessTelegram("Failed to check Claude settings denies"));
 };
 
 /** Fails once polling ends: with its error, or because it stopped at all. */

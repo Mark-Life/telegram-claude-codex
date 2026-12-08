@@ -65,7 +65,7 @@ Send the key as `Authorization: Bearer <key>` or `x-api-key: <key>`. `GET /v1/he
 | GET `/v1/settings/voice` | `settings.getVoice` | owner: voice-reply model and voice |
 | PATCH `/v1/settings/voice` | `settings.updateVoice` | owner: change |
 | GET `/v1/settings/providers` | `settings.getProviders` | owner: per-provider settings |
-| PATCH `/v1/settings/providers/{provider}` | `settings.updateProvider` | owner: change; `null` restores default |
+| PATCH `/v1/settings/providers/{provider}` | `settings.updateProvider` | owner: change; `null` restores the default |
 
 Executor imports `GET /openapi.json` as typed tools named by the operationIds. `GET /docs` shows it as a page.
 
@@ -168,6 +168,7 @@ Same settings and rules as `/settings` in Telegram. `settings.getMine` and `sett
 
 - Every read has `options`: the values each field takes now. A write takes only those.
 - A write changes only the fields sent. If any field is refused, nothing is stored.
+- Provider settings come by the provider's own key, after the bot's switches `nativeSetup` and `nativeMemory` ([Your own CLI setup](usage.md#your-own-cli-setup)). Each has a `default`; the switches are on while unset.
 - Models are tiers: `luna`, `terra`, `sol`, `astra`, weakest first. pi takes a model name (`provider/id`) from `options.model`.
 
 Secrets, access, the bot's profile and linking a workspace are not in the API. Link a workspace with `/setworkspace` in the group.

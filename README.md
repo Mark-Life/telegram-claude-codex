@@ -77,7 +77,7 @@ journalctl --user -u bot -f
 systemctl --user restart bot   # after an .env change
 ```
 
-The user sees one plain sentence when a run fails. The details go to the journal, and every run is also logged in `.data/events.jsonl`. To update, pull and restart, or ask the bot to update itself.
+The user sees one plain sentence when a run fails. The details go to the journal, and every run is also logged in `.data/events.jsonl`. To update, pull and restart, or ask the bot to update itself. The owner or an executor can ask.
 
 ## Development
 

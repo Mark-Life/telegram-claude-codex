@@ -1,9 +1,12 @@
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { isOperatorRun, WORKSPACE_SKILLS } from "./bot-skills";
+import { isOperatorRun } from "./bot-skills";
+import { buildMemoryPrompt, MEMORY_OPENER } from "./rules-prompt";
+import type { RulesInput } from "./rules-prompt";
 import type { RunContext, RunOptions, RunPersona } from "./types";
-import { inlineRules } from "./workspace-rules";
+
+export { MEMORY_FILE } from "./rules-prompt";
 
 /**
  * `packages/agent/scripts`, resolved from this module rather than cwd. The path
@@ -42,7 +45,7 @@ const OPENERS = {
   fileSystem: "You can send files to the user's Telegram chat only when",
   groupMemory: "You have group_memory tools scoped to this Telegram chat only.",
   identity: "You are the assistant behind this Telegram bot.",
-  memory: "The user's standing rules live in ",
+  memory: MEMORY_OPENER,
   planMode:
     "When the user asks you to PLAN or DESIGN something WITHOUT implementing it,",
   silentTask: "This scheduled task is silent: nobody reads its answer.",
@@ -185,23 +188,23 @@ export const boundTaskPrompt = ({
  * What a run must know about the bot's skills beyond their listing, which
  * each provider renders natively (`bot-skills.ts`): the facts a skill cannot
  * hold, and the rules that must hold even when the run never opens one.
- * Executors manage the owner's recurring work on their behalf, and the
- * requester's id lets a task report to whoever set it up. Access, the bot's
- * identity and its code change what every other user sees, so only the
- * owner's runs are told of them. A change to the bot's code never stops at a
- * commit, since this machine is the only copy until it is pushed.
+ * The requester's id lets a task report to whoever set it up. Access, the
+ * bot's identity and its code change what every other user sees, so only
+ * runs that administer the bot, the owner's and executors', are told of
+ * them. A change to the bot's code never stops at a commit, since this
+ * machine is the only copy until it is pushed.
  */
 const buildSkillsPrompt = ({
-  owner,
+  admin,
   requesterId,
 }: {
-  owner: boolean;
+  admin: boolean;
   requesterId: number;
 }) =>
   [
     OPENERS.skills,
     `- bot-tasks: the requester's user id is ${requesterId}.`,
-    ...(owner
+    ...(admin
       ? [
           "- bot-access, bot-profile: change access or the bot's identity only when the user explicitly asks.",
           `- self-update: the bot's repo is ${REPO_ROOT}. Never stop at a commit: push to the tracking branch (\`git push\`) in the same run, before the restart is scheduled.`,
@@ -231,53 +234,6 @@ const buildIdentityPrompt = ({ callName, gender, ownerName }: RunPersona) => {
     "This holds in every chat and every reply, whoever you talk to.",
     "Answer in the language of the user's latest message, unless a rule you were given says otherwise.",
   ].join(" ");
-};
-
-/** Name of the user's own rules file, at the root of the directory a run works in. */
-export const MEMORY_FILE = "AGENTS.md";
-
-/**
- * Teach owner runs where the user's standing rules live and how to add one.
- *
- * A rule the user asks to be remembered is data, not code: it belongs in a file
- * in the user's own workspace that any later session reads, not in this prompt
- * — which would need a deploy, and a restart, to change. The path is absolute
- * because a run may `cd` anywhere before it gets there. With `userRules`, the
- * provider loads no rules file itself, so the workspace's file and the CLI's
- * own user-level one (`userRules`) are told inline, imports expanded
- * (`inlineRules`), read anew each time this block is built.
- *
- * A skill the run writes needs no line in the rules file when the provider
- * lists the workspace's skills itself, name and description: Claude through
- * the `workspace` plugin, Codex by its own discovery. pi, whose discovery is
- * off and which loads only the bot's skills by `--skill`, does not
- * (`skillsListed` false), so its runs still point at each skill from there
- * and look in the folder themselves.
- */
-const buildMemoryPrompt = (input: {
-  projectDir: string;
-  skillsListed: boolean;
-  userRules: string | undefined;
-}) => {
-  const memory = path.join(input.projectDir, MEMORY_FILE);
-  const skills = path.join(input.projectDir, WORKSPACE_SKILLS);
-  const inline =
-    input.userRules === undefined ? "" : inlineRules([memory, input.userRules]);
-  return [
-    inline.length === 0
-      ? `${OPENERS.memory}${memory}. Read it before you act on the first message of a session, and follow every rule in it.`
-      : `${OPENERS.memory}${memory}. Its current text is below, after these lines, with the user's global rules from ${input.userRules} when that file exists; @<path> lines in them are already replaced by the file they name. Follow every rule in them.`,
-    "When the user asks you to remember something, or states a lasting preference, shortcut or convention, write it into that file yourself: append a short rule under a fitting heading, create the file if it is missing, and say in one sentence that you saved it.",
-    "Never keep such a rule only in the conversation, and never edit the bot's own code to store one.",
-    `When what is worth remembering is a multi-step workflow for one service (an API, a dashboard, a recurring report), write a skill instead: ${skills}/<slug>/SKILL.md, starting with YAML frontmatter of \`name\` and a \`description\`, then the steps.`,
-    input.skillsListed
-      ? `The \`description\` is what later runs see of the skill in their skills list, so it must say when to use it; add a line about the skill to ${memory} only if the user asks.`
-      : `The \`description\` must say when to use the skill. Your skills list does not show the skills in ${skills}: add one line to ${memory} pointing at the new skill, and check that folder for a skill that fits before you start a task.`,
-    `Before doing work a skill in ${skills} covers, read that skill first.`,
-    "The rules and skills there are the user's own: do not rewrite or delete one unless the user asks.",
-  ]
-    .join(" ")
-    .concat(inline.length === 0 ? "" : `\n${inline}`);
 };
 
 /**
@@ -340,9 +296,9 @@ export interface RunPrompt {
 }
 
 /**
- * Assemble the prompt blocks one run is entitled to. File delivery and
- * recurring tasks are available to owner and executor runs; administrative
- * helpers stay owner-only; every run, a group's included, is told who it is;
+ * Assemble the prompt blocks one run is entitled to. File delivery,
+ * recurring tasks and the bot's administration are available to owner and
+ * executor runs; every run, a group's included, is told who it is;
  * workspace rules and user-created skills are shared with Executor runs
  * granted `workspaceMemory`. Whether `system` is sent on this turn is the
  * provider's choice, so the session id is not read here. `planFile` is where a
@@ -353,15 +309,21 @@ export interface RunPrompt {
  * `skillsListed` says whether the provider lists the workspace's skills
  * itself (Claude, Codex); a run on one that does not (pi) is told to point
  * at a new skill from the rules file and to look in the skills folder.
+ * `native` is what a full run's CLI loads of the user's own setup by itself
+ * (`rules-prompt.ts`); a locked-down run gets no rules block at all.
  */
 export const buildRunPrompt = (
   opts: RunOptions,
   ctx: Pick<RunContext, "telegramAccount"> | undefined,
   {
+    native,
     planFile,
     skillsListed,
     userRules,
-  }: { planFile?: string; skillsListed: boolean; userRules?: string }
+  }: Omit<RulesInput, "projectDir" | "userRules"> & {
+    planFile?: string;
+    userRules?: string;
+  }
 ): RunPrompt => {
   const groupMemoryPrompt =
     opts.access.groupMemory === "current" ? buildGroupMemoryPrompt() : "";
@@ -381,10 +343,11 @@ export const buildRunPrompt = (
     ...(operator
       ? [
           buildSkillsPrompt({
-            owner: opts.access.adminScripts,
+            admin: opts.access.adminScripts,
             requesterId: opts.userId,
           }),
           buildMemoryPrompt({
+            native,
             projectDir: opts.projectDir,
             skillsListed,
             userRules,
