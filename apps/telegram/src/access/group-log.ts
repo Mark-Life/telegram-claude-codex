@@ -1,3 +1,4 @@
+import { ALBUM_ITEM_KIND } from "../db";
 import type { GroupMemoryMessage } from "../db";
 import {
   listGroupFacts,
@@ -48,6 +49,20 @@ export const recordGroupMessage = async (
     messageId,
     ...metadata,
     text: message.text,
+  });
+};
+
+/**
+ * Persist an album item beside its album's message, for its file alone; the
+ * judge's ring never sees it.
+ */
+export const recordGroupAlbumItem = async (
+  message: Omit<GroupMemoryMessage, "createdAt" | "kind">
+) => {
+  await recordGroupMemory({
+    ...message,
+    createdAt: Date.now(),
+    kind: ALBUM_ITEM_KIND,
   });
 };
 

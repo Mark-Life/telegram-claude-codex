@@ -67,9 +67,11 @@ import { currentRenderPolicy } from "./verbosity";
 
 /**
  * Keep the bot's own answer in a group's memory, so a later question in that
- * chat can be answered from what was already said.
+ * chat can be answered from what was already said. It carries the bot's id
+ * and topic: a later request reaches back for files only to it.
  */
 const rememberGroupAnswer = async (
+  botId: number,
   access: AccessInfo,
   state: UserState,
   result: StreamResult
@@ -88,7 +90,9 @@ const rememberGroupAnswer = async (
     createdAt: Date.now(),
     from: callName,
     messageId: result.messageId,
+    senderId: botId,
     text: result.text,
+    threadId: state.threadId ?? undefined,
   });
 };
 
@@ -301,7 +305,7 @@ const steerQueued = async (state: UserState) => {
  * back into the runner without the two modules importing each other.
  */
 export const createRunPipeline = (
-  { ownerId, pendingWork, projectsDir }: HandlerDeps,
+  { botId, ownerId, pendingWork, projectsDir }: HandlerDeps,
   presentPlan: PresentPlan
 ): RunPipeline => {
   /**
@@ -321,7 +325,7 @@ export const createRunPipeline = (
     const { origin, persistSession, rec, result, runDir, runState, state } =
       input;
     const provider = runState.activeProvider;
-    await rememberGroupAnswer(origin.access, state, result);
+    await rememberGroupAnswer(botId, origin.access, state, result);
     if (
       result.sessionId !== undefined &&
       persistSession &&

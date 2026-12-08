@@ -146,6 +146,8 @@ Account writes still wait for your button under `TELEGRAM_ACCOUNT_WRITES=confirm
 | Guest, Business | No file or shell tools, no web search. Chat only. |
 | Member | `read`, `bash`, `edit`, `write`, `grep`, `find`, `ls` in the sandbox view. Refused without both `bwrap` and `socat`. |
 
+A group photo still reaches pi inside the message: one sent with the answered message, one it replies to, or one its sender posted just before asking. Other group files, such as GIFs and videos, reach pi only as a note that it cannot open them.
+
 The sandbox view holds pi's `auth.json`, `models.json`, `models-store.json`, `settings.json` and `.env.local`, read-only. A member's tools can read your keys.
 
 ## Set up pi
