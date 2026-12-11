@@ -6,7 +6,10 @@ import type { Message } from "grammy/types";
 
 import { accessOf } from "../access/context";
 import type { BotContext } from "../access/context";
-import { buildGroupMemoryContext } from "../access/group-log";
+import {
+  buildGroupMemoryContext,
+  currentMessageLine,
+} from "../access/group-log";
 import { runAccessFor } from "../access/run-access";
 import { canManageTasks } from "../access/tier";
 import { readToggle } from "../bot-settings";
@@ -20,6 +23,7 @@ import { t } from "../i18n";
 import { logError } from "../log";
 import { runtime } from "../runtime";
 import { tg } from "../telegram/bridge";
+import { threadIdOf } from "../telegram/route";
 import { TranscribeService, TranscriptionOff } from "../transcribe";
 import type { HandlerDeps, PromptRouting, RunPipeline } from "./deps";
 import { createForwardBursts } from "./forward-burst";
@@ -304,6 +308,36 @@ const INLINE_REPLIED_IMAGE = "[Its image is attached to this message]";
 /** What a run reads for a replied file this conversation cannot open. */
 const UNOPENABLE_REPLIED_FILE = "[An attachment this conversation cannot open]";
 
+type GroupChatOf = Exclude<
+  NonNullable<BotContext["chat"]>,
+  { type: "private" }
+>;
+
+/** A group run's request: the chat's memory, then the message it answers. */
+const groupPrompt = async (
+  ctx: BotContext,
+  chat: GroupChatOf,
+  request: string
+) => {
+  const runChat = {
+    chatId: chat.id,
+    chatType: chat.type,
+    isForum: "is_forum" in chat && chat.is_forum === true,
+    title: chat.title,
+    username: "username" in chat ? chat.username : undefined,
+  };
+  const messageId = ctx.msg?.message_id;
+  const current =
+    messageId === undefined
+      ? ""
+      : `${currentMessageLine({
+          chat: runChat,
+          messageId,
+          threadId: threadIdOf(ctx) ?? undefined,
+        })}\n`;
+  return `${await buildGroupMemoryContext(runChat)}\n\n${current}[Current request]\n${request}`;
+};
+
 export const registerMessageHandlers = (
   deps: HandlerDeps,
   pipeline: RunPipeline
@@ -503,7 +537,7 @@ export const registerMessageHandlers = (
         ? prompt
         : `${reminderContext}\n\n[Current request]\n${prompt}`;
     const fullPrompt = groupChat
-      ? `${await buildGroupMemoryContext(groupChat.id, groupChat.title)}\n\n[Current request]\n${requestWithReminderContext}`
+      ? await groupPrompt(ctx, groupChat, requestWithReminderContext)
       : requestWithReminderContext;
     await pipeline.handlePrompt(ctx, fullPrompt, routing);
   };
