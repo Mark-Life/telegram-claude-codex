@@ -55,6 +55,10 @@ Only Codex with `bwrap` opens all files: it gets each one saved by path. On Clau
 
 An address judge then checks the last ten messages to confirm the bot was spoken to.
 
+**Links.** In a supergroup or channel the run gets the chat's t.me link pattern once, and each message's id, so it can link to any message. A basic group has no message links.
+
+**Prompt.** Group runs hold no owner tools: no Executor, no Telegram account, no admin scripts. So their prompt carries no anti-injection rules. That rests on the sandbox view: without `bwrap`, a Codex group run's shell can read the whole disk.
+
 **Limits.** A group run sees the latest 30 messages of its own chat only. Voice is transcribed silently, so voice chatter gets no reply.
 
 | Limit                         | Default |
