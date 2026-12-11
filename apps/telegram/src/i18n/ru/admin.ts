@@ -204,6 +204,10 @@ export const admin = {
     changedOutside: "Доступ изменился не через меня:",
     granted: (input: { tier: string; userId: string }) =>
       `Доступ появился у ${input.userId}: ${input.tier}.`,
+    groupLowered: (chatId: string) =>
+      `Группа ${chatId} снова работает в обычном режиме.`,
+    groupRaised: (input: { access: string; chatId: string }) =>
+      `Группе ${input.chatId} подняли уровень: ${input.access}.`,
     groupTrusted: (id: string) => `Группа ${id} стала доверенной.`,
     groupUntrusted: (id: string) => `Группа ${id} больше не доверенная.`,
     noWorkspace: "не задана",

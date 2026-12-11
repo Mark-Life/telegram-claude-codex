@@ -9,6 +9,7 @@ import {
   getSetting,
   listAllApiKeys,
   listApiKeyFingerprints,
+  listRaisedGroups,
   listUsers,
 } from "../db/bridge";
 import { t } from "../i18n";
@@ -46,6 +47,11 @@ export interface AccessSnapshot {
    * they are; an entry without a fingerprint re-baselines it quietly.
    */
   apiKeys?: readonly string[];
+  /**
+   * One `<chatId>:<access>` entry per group the owner raised above the
+   * default. Absent in a snapshot an older build wrote: taken as it is.
+   */
+  raisedGroups?: readonly string[];
   /** Group ids from `trusted_group_ids`, trimmed, blanks dropped. */
   trustedGroupIds: readonly string[];
   /** One `<userId>:<tier>` entry per managed user. */
@@ -56,6 +62,7 @@ export interface AccessSnapshot {
 
 const SnapshotSchema = Schema.Struct({
   apiKeys: Schema.optional(Schema.Array(Schema.String)),
+  raisedGroups: Schema.optional(Schema.Array(Schema.String)),
   trustedGroupIds: Schema.Array(Schema.String),
   users: Schema.Array(Schema.String),
   workspace: Schema.String,
@@ -86,11 +93,13 @@ export const readAccessState = async (): Promise<AccessSnapshot> => {
   const keys = await listAllApiKeys();
   const hashes = await listApiKeyFingerprints();
   const fingerprints = new Map(hashes.map((row) => [row.id, row.fingerprint]));
+  const raised = await listRaisedGroups();
   return {
     apiKeys: keys.map(
       (key) =>
         `${key.id}:${key.userId}:${key.revokedAt === undefined ? "live" : "revoked"}:${fingerprints.get(key.id) ?? ""}`
     ),
+    raisedGroups: raised.map((group) => `${group.chatId}:${group.access}`),
     trustedGroupIds: trustedIds(await getSetting("trusted_group_ids")),
     users: users.map((entry) => `${entry.userId}:${entry.tier}`),
     workspace: await workspaceOf(),
@@ -161,6 +170,28 @@ const diffKeys = (
   return lines;
 };
 
+/** One line per group whose access level changed, either way. */
+const diffRaisedGroups = (
+  before: readonly string[],
+  after: readonly string[]
+): readonly string[] => {
+  const copy = t().audit;
+  const was = tiersOf(before);
+  const now = tiersOf(after);
+  const lines: string[] = [];
+  for (const [chatId, access] of now) {
+    if (was.get(chatId) !== access) {
+      lines.push(copy.groupRaised({ access, chatId }));
+    }
+  }
+  for (const chatId of was.keys()) {
+    if (!now.has(chatId)) {
+      lines.push(copy.groupLowered(chatId));
+    }
+  }
+  return lines;
+};
+
 /** Human name of a stored tier; an unknown one is shown as written. */
 const nameOfTier = (tier: string) => {
   const known = TIERS.find((name) => name === tier);
@@ -216,6 +247,11 @@ export const diffAccess = (
   // A snapshot from before keys were watched has none to compare.
   if (before.apiKeys !== undefined) {
     lines.push(...diffKeys(before.apiKeys, after.apiKeys ?? []));
+  }
+  if (before.raisedGroups !== undefined) {
+    lines.push(
+      ...diffRaisedGroups(before.raisedGroups, after.raisedGroups ?? [])
+    );
   }
   return lines;
 };

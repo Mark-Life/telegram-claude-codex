@@ -1,5 +1,6 @@
 import type { Types } from "effect";
 
+import { syncAccessSnapshot } from "../access/audit";
 import { heardCallName } from "../access/call-name";
 import { accessOf } from "../access/context";
 import type { BotContext } from "../access/context";
@@ -306,6 +307,7 @@ export const registerGroupHandlers = ({ bot }: HandlerDeps) => {
     const newStatus = ctx.myChatMember.new_chat_member.status;
     if (GONE_STATUSES.has(newStatus)) {
       await forgetGroup(ctx.chat.id);
+      await syncAccessSnapshot();
       clearGroupLog(ctx.chat.id);
       removeGroupDir(ctx.chat.id);
     } else if (becameActiveInGroup({ newStatus, oldStatus })) {

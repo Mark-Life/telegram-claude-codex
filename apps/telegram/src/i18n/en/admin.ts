@@ -204,6 +204,10 @@ export const admin = {
     changedOutside: "Access changed without me:",
     granted: (input: { tier: string; userId: string }) =>
       `${input.userId} got access: ${input.tier}.`,
+    groupLowered: (chatId: string) =>
+      `Group ${chatId} runs in the default mode again.`,
+    groupRaised: (input: { access: string; chatId: string }) =>
+      `Group ${input.chatId} was raised to: ${input.access}.`,
     groupTrusted: (id: string) => `Group ${id} is trusted now.`,
     groupUntrusted: (id: string) => `Group ${id} is no longer trusted.`,
     noWorkspace: "not set",

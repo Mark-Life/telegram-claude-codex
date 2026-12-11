@@ -64,4 +64,40 @@ describe("group runs", () => {
     expect(decision.agent.sandbox).toBe("danger-full-access");
     expect(decision.agent.externalTools).toBe(false);
   });
+
+  test("a guest group is unchanged when its level is stated", () => {
+    expect(
+      runAccessFor({ groupAccess: "guest", surface: "group", tier: "guest" })
+    ).toEqual(decide("guest", "group"));
+  });
+
+  test("an executor group gives every sender the executor's machine, not its owner tools", () => {
+    for (const tier of ["owner", "executor", "member", "guest"] as const) {
+      const decision = runAccessFor({
+        groupAccess: "executor",
+        surface: "group",
+        tier,
+      });
+      expect(decision.agent).toEqual({
+        ...decide("executor", "private").agent,
+        adminScripts: false,
+        externalTools: false,
+        groupMemory: "current",
+        persistSession: false,
+        telegramAccount: false,
+      });
+      expect(decision.scratch).toBe(false);
+      expect(decision.forceQuiet).toBe(true);
+    }
+  });
+
+  test("a group level never reaches a private chat", () => {
+    expect(
+      runAccessFor({
+        groupAccess: "executor",
+        surface: "private",
+        tier: "guest",
+      })
+    ).toEqual(decide("guest", "private"));
+  });
 });

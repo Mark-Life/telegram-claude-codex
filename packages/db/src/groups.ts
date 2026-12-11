@@ -1,4 +1,4 @@
-import { Clock, Context, Effect, Layer, Schema } from "effect";
+import { Clock, Context, Effect, Layer, Option, Schema } from "effect";
 import * as SqlClient from "effect/sql/SqlClient";
 import * as SqlSchema from "effect/sql/SqlSchema";
 
@@ -28,6 +28,18 @@ const GroupRow = GroupEntrySchema.pipe(
   })
 );
 
+/**
+ * How much a group's runs may do. `guest` is the default light run, stored
+ * as NULL; `executor` gives every run there the executor's profile.
+ */
+export const GROUP_ACCESS = ["guest", "executor"] as const;
+
+export type GroupAccess = (typeof GROUP_ACCESS)[number];
+
+/** A stored level this build does not know reads as the default. */
+const accessOfStored = (stored: string | null | undefined): GroupAccess =>
+  stored === "executor" ? "executor" : "guest";
+
 /** True when a cached check is old enough to be worth repeating. */
 export const isStale = (entry: GroupEntry, now: number) =>
   now - entry.checkedAt >= PRESENCE_TTL_MS;
@@ -56,6 +68,61 @@ const make = Effect.gen(function* makeGroupsRepo() {
     execute: (chatId) => sql`DELETE FROM groups WHERE chat_id = ${chatId}`,
   });
 
+  const selectAccess = SqlSchema.findOneOption({
+    Request: Schema.Int,
+    Result: Schema.Struct({ access: Schema.NullOr(Schema.String) }),
+    execute: (chatId) =>
+      sql`SELECT access FROM groups WHERE chat_id = ${chatId}`,
+  });
+  const selectRaised = SqlSchema.findAll({
+    Request: Schema.Void,
+    Result: Schema.Struct({ access: Schema.String, chat_id: Schema.Int }),
+    execute: () =>
+      sql`SELECT chat_id, access FROM groups WHERE access IS NOT NULL
+          ORDER BY chat_id`,
+  });
+  const upsertAccess = SqlSchema.void({
+    Request: Schema.Struct({
+      access: Schema.NullOr(Schema.String),
+      chat_id: Schema.Int,
+      checked_at: Schema.Number,
+    }),
+    execute: (row) =>
+      sql`INSERT INTO groups (chat_id, owner_present, checked_at, access)
+          VALUES (${row.chat_id}, 1, ${row.checked_at}, ${row.access})
+          ON CONFLICT(chat_id) DO UPDATE SET access = excluded.access`,
+  });
+
+  /** A group's access level; the default when it has no row or none set. */
+  const accessOf = Effect.fn("GroupsRepo.accessOf")(function* accessOf(
+    chatId: number
+  ) {
+    const row = yield* selectAccess(chatId);
+    return accessOfStored(Option.getOrUndefined(row)?.access);
+  }, persistence("GroupsRepo.accessOf"));
+
+  /**
+   * Set a group's access level. Only the owner sets it, from inside the
+   * group, so a missing row is created as owner-present.
+   */
+  const setAccess = Effect.fn("GroupsRepo.setAccess")(
+    function* setAccess(input: { access: GroupAccess; chatId: number }) {
+      const checkedAt = yield* Clock.currentTimeMillis;
+      yield* upsertAccess({
+        access: input.access === "guest" ? null : input.access,
+        chat_id: input.chatId,
+        checked_at: checkedAt,
+      });
+    },
+    persistence("GroupsRepo.setAccess")
+  );
+
+  /** Every group with a level set, as stored, for the access watcher. */
+  const listRaised = Effect.fn("GroupsRepo.listRaised")(function* listRaised() {
+    const rows = yield* selectRaised();
+    return rows.map((row) => ({ access: row.access, chatId: row.chat_id }));
+  }, persistence("GroupsRepo.listRaised"));
+
   /** The cached check for a group, none when it was never checked. */
   const get = Effect.fn("GroupsRepo.get")(function* get(chatId: number) {
     return yield* selectOne(chatId);
@@ -80,7 +147,7 @@ const make = Effect.gen(function* makeGroupsRepo() {
     yield* remove(chatId);
   }, persistence("GroupsRepo.forget"));
 
-  return { forget, get, remember } as const;
+  return { accessOf, forget, get, listRaised, remember, setAccess } as const;
 });
 
 /**

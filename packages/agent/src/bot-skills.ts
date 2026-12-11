@@ -55,6 +55,16 @@ export const BOT_SKILLS = [
 
 type BotSkill = (typeof BOT_SKILLS)[number];
 
+/**
+ * What an operator run without `adminScripts` (an executor group) is
+ * offered: sending into its chat. Reminders and tasks are the owner's own
+ * lists, and the rest administers the bot.
+ */
+const DELIVERY_SKILLS: ReadonlySet<BotSkill> = new Set([
+  "bot-send-file",
+  "bot-send-voice",
+]);
+
 /** A skill's file, through the link when the skill lives in `.agents/skills`. */
 export const botSkillFile = (skill: BotSkill) =>
   path.join(BOT_SKILLS_DIR, skill, "SKILL.md");
@@ -69,7 +79,8 @@ export const isOperatorRun = (access: RunAccess) =>
 
 /**
  * The bot's skills a run is offered: all of them for the owner's and an
- * executor's runs, none for any other. `bot-api-keys` only with the Telegram
+ * executor's runs, only the delivery ones without `adminScripts` (an
+ * executor group), none for any other. `bot-api-keys` only with the Telegram
  * account: only such a run is told whom it works for (`BOT_TASK_AUTHOR_ID`,
  * `run-env.ts`), which the apikeys CLI needs. The workspace forum and a task
  * without the account use `/apikeys` in the private chat instead.
@@ -78,9 +89,11 @@ export const botSkillsFor = (access: RunAccess): readonly BotSkill[] => {
   if (!isOperatorRun(access)) {
     return [];
   }
-  return access.telegramAccount
-    ? BOT_SKILLS
-    : BOT_SKILLS.filter((skill) => skill !== "bot-api-keys");
+  return BOT_SKILLS.filter(
+    (skill) =>
+      (access.adminScripts || DELIVERY_SKILLS.has(skill)) &&
+      (access.telegramAccount || skill !== "bot-api-keys")
+  );
 };
 
 /** The skill directories under `dir`: each one holding a `SKILL.md`. */

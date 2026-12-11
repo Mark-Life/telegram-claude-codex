@@ -9,6 +9,7 @@ import type { BotContext } from "../access/context";
 import {
   buildGroupMemoryContext,
   currentMessageLine,
+  unmarked,
 } from "../access/group-log";
 import { runAccessFor } from "../access/run-access";
 import { canManageTasks } from "../access/tier";
@@ -316,9 +317,9 @@ type GroupChatOf = Exclude<
 /** A group run's request: the chat's memory, then the message it answers. */
 const groupPrompt = async (
   ctx: BotContext,
-  chat: GroupChatOf,
-  request: string
+  input: { chat: GroupChatOf; ownerId: number; request: string }
 ) => {
+  const { chat, ownerId, request } = input;
   const runChat = {
     chatId: chat.id,
     chatType: chat.type,
@@ -332,10 +333,11 @@ const groupPrompt = async (
       ? ""
       : `${currentMessageLine({
           chat: runChat,
+          fromOwner: ctx.from?.id === ownerId,
           messageId,
           threadId: threadIdOf(ctx) ?? undefined,
         })}\n`;
-  return `${await buildGroupMemoryContext(runChat)}\n\n${current}[Current request]\n${request}`;
+  return `${await buildGroupMemoryContext({ chat: runChat, ownerId })}\n\n${current}[Current request]\n${unmarked(request)}`;
 };
 
 export const registerMessageHandlers = (
@@ -537,7 +539,11 @@ export const registerMessageHandlers = (
         ? prompt
         : `${reminderContext}\n\n[Current request]\n${prompt}`;
     const fullPrompt = groupChat
-      ? await groupPrompt(ctx, groupChat, requestWithReminderContext)
+      ? await groupPrompt(ctx, {
+          chat: groupChat,
+          ownerId,
+          request: requestWithReminderContext,
+        })
       : requestWithReminderContext;
     await pipeline.handlePrompt(ctx, fullPrompt, routing);
   };
