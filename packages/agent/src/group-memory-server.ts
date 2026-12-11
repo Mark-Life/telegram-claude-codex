@@ -20,12 +20,19 @@ export interface StdioCommand {
   command: string;
 }
 
+/** The bot's `DEFAULT_TZ`, which an agent CLI does not pass to the server. */
+const defaultTzArgs = () => {
+  const zone = process.env.DEFAULT_TZ;
+  return zone === undefined || zone.length === 0 ? [] : ["--default-tz", zone];
+};
+
 const scriptArgs = (memory: GroupMemoryChat) => [
   GROUP_MEMORY_MCP_SCRIPT,
   "--chat",
   String(memory.chatId),
   "--actor",
   String(memory.userId),
+  ...defaultTzArgs(),
 ];
 
 /**

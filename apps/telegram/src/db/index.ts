@@ -18,7 +18,6 @@ export type {
   GroupFileKind,
   GroupMemoryMessage,
   GroupMessageFile,
-  GroupMessageSearch,
   QuotaRequest,
   QuotaVerdict,
   ReminderDraft,

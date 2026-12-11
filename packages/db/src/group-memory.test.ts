@@ -102,4 +102,37 @@ describe("GroupMemoryRepo", () => {
       db.cleanup();
     }
   });
+
+  test("counts a chat's stored messages and finds its first", async () => {
+    const db = makeTestDb();
+    try {
+      const span = await db.run(
+        Effect.gen(function* span() {
+          const memory = yield* GroupMemoryRepo;
+          const empty = yield* memory.messageSpan(-100);
+          for (const [messageId, sentAt] of [
+            [1, 30],
+            [2, 10],
+          ] as const) {
+            yield* memory.record({
+              chatId: -100,
+              createdAt: 50,
+              from: "Ivan",
+              messageId,
+              sentAt,
+              text: "hi",
+            });
+          }
+          const filled = yield* memory.messageSpan(-100);
+          return { empty, filled };
+        }).pipe(Effect.provide(GroupMemoryRepo.layer))
+      );
+      expect(span).toEqual({
+        empty: { count: 0, firstAt: undefined },
+        filled: { count: 2, firstAt: 10 },
+      });
+    } finally {
+      db.cleanup();
+    }
+  });
 });

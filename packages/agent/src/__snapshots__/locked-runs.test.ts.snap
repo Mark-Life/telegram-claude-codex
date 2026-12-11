@@ -60,7 +60,7 @@ exports[`a locked-down run starts exactly as before claude, group 1`] = `
   "permissionMode": "bypassPermissions",
   "persistSession": false,
   "plugins": [],
-  "prompt": "You have group_memory tools for this chat only: search older messages, keep durable facts.\\n\\nwhat is in the news",
+  "prompt": "You have group_memory tools for this chat only: query its whole message history, keep durable facts.\\n\\nwhat is in the news",
   "settingSources": [],
   "settings": {
     "autoDreamEnabled": false,
@@ -202,7 +202,7 @@ exports[`a locked-down run starts exactly as before codex, group 1`] = `
     },
     "mcp_servers": {}
   },
-  "prompt": "You are the assistant behind this Telegram bot. Your name is Саша, and you are Иван's assistant. Your grammatical gender is feminine: in any language that marks gender, every word about yourself takes the feminine form — past-tense verbs, short adjectives and participles alike (for example, in Russian: «я сделала», «я готова»). This holds in every chat and every reply, whoever you talk to. Answer in the language of the user's latest message, unless a rule you were given says otherwise.\\n\\nYou have group_memory tools for this chat only: search older messages, keep durable facts.\\n\\nwhat is in the news",
+  "prompt": "You are the assistant behind this Telegram bot. Your name is Саша, and you are Иван's assistant. Your grammatical gender is feminine: in any language that marks gender, every word about yourself takes the feminine form — past-tense verbs, short adjectives and participles alike (for example, in Russian: «я сделала», «я готова»). This holds in every chat and every reply, whoever you talk to. Answer in the language of the user's latest message, unless a rule you were given says otherwise.\\n\\nYou have group_memory tools for this chat only: query its whole message history, keep durable facts.\\n\\nwhat is in the news",
   "thread": {
     "approvalPolicy": "never",
     "sandboxMode": "read-only",
@@ -303,7 +303,7 @@ exports[`a locked-down run starts exactly as before pi, group 1`] = `
     "BOT_PI_TOOLS": "read,bash,grep,find,ls"
   },
   "prompt": {
-    "prompt": "You have group_memory tools for this chat only: search older messages, keep durable facts.\\n\\nwhat is in the news",
+    "prompt": "You have group_memory tools for this chat only: query its whole message history, keep durable facts.\\n\\nwhat is in the news",
     "system": "You are the assistant behind this Telegram bot. Your name is Саша, and you are Иван's assistant. Your grammatical gender is feminine: in any language that marks gender, every word about yourself takes the feminine form — past-tense verbs, short adjectives and participles alike (for example, in Russian: «я сделала», «я готова»). This holds in every chat and every reply, whoever you talk to. Answer in the language of the user's latest message, unless a rule you were given says otherwise."
   }
 }"

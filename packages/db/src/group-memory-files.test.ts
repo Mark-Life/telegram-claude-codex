@@ -73,7 +73,7 @@ const pick = async (
   );
 
 describe("group message files", () => {
-  test("a file round-trips through list and search", async () => {
+  test("a file round-trips through list and the chat export", async () => {
     const document = {
       fileId: "doc-1",
       fileSize: 2048,
@@ -87,7 +87,7 @@ describe("group message files", () => {
         yield* memory.record(message(1, { file: document }));
         yield* memory.record(message(2, { text: "no file" }));
         const listed = yield* memory.list(CHAT, 10);
-        const found = yield* memory.searchMessages({ chatId: CHAT, limit: 5 });
+        const found = yield* memory.chatMessages(CHAT);
         return { found, listed };
       }).pipe(Effect.provide(GroupMemoryRepo.layer))
     );
@@ -124,7 +124,7 @@ describe("group message files", () => {
     expect(read.files).toEqual([{ ...video, messageId: 1 }]);
   });
 
-  test("an album item keeps its file but stays out of list and search", async () => {
+  test("an album item keeps its file and stays out of the list, not the export", async () => {
     const read = await db.run(
       Effect.gen(function* albumItems() {
         const memory = yield* GroupMemoryRepo;
@@ -135,11 +135,7 @@ describe("group message files", () => {
           message(2, { file: photo(2), kind: ALBUM_ITEM_KIND })
         );
         const listed = yield* memory.list(CHAT, 10);
-        const found = yield* memory.searchMessages({
-          chatId: CHAT,
-          limit: 5,
-          query: "photo",
-        });
+        const found = yield* memory.chatMessages(CHAT);
         const files = yield* memory.recentFiles(query());
         return {
           files: files.map((file) => file.messageId),
@@ -148,7 +144,7 @@ describe("group message files", () => {
         };
       }).pipe(Effect.provide(GroupMemoryRepo.layer))
     );
-    expect(read).toEqual({ files: [1, 2], found: [1], listed: [1] });
+    expect(read).toEqual({ files: [1, 2], found: [1, 2], listed: [1] });
   });
 
   test("picks the sender's own files, oldest first", async () => {

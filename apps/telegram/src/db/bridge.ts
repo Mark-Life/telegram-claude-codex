@@ -352,6 +352,10 @@ export const listRecentGroupFiles = async (query: GroupRecentFilesQuery) =>
 export const listGroupMemory = async (chatId: number, limit: number) =>
   await runDb(GroupMemoryRepo.use((repo) => repo.list(chatId, limit)));
 
+/** How many messages a group has stored, and when the first was sent. */
+export const groupMessageSpan = async (chatId: number) =>
+  await runDb(GroupMemoryRepo.use((repo) => repo.messageSpan(chatId)));
+
 /** Curated facts for one group, most recently changed first. */
 export const listGroupFacts = async (chatId: number) =>
   await runDb(GroupMemoryRepo.use((repo) => repo.listFacts(chatId)));

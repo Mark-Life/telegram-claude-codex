@@ -59,7 +59,9 @@ An address judge then checks the last ten messages to confirm the bot was spoken
 
 **Prompt.** Group runs hold no owner tools: no Executor, no Telegram account, no admin scripts. So their prompt carries no anti-injection rules. That rests on the sandbox view: without `bwrap`, a Codex group run's shell can read the whole disk.
 
-**Limits.** A group run sees the latest 30 messages of its own chat only. Voice is transcribed silently, so voice chatter gets no reply.
+**History.** A group run sees the latest 30 messages of its own chat and how many are stored in all. To see more, it runs read-only SQL over a copy of this chat's messages only: time, sender, text, reply, topic, file. So it can ask for a whole day, a time gap or every file, and never read another chat. Times are kept in UTC, and the run is told your time zone, so "today" is your day. Its fact tools are locked to the same chat.
+
+**Limits.** Voice is transcribed silently, so voice chatter gets no reply.
 
 | Limit                         | Default |
 | ----------------------------- | ------- |

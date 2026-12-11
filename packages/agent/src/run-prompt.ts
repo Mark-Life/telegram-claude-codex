@@ -44,7 +44,7 @@ const OPENERS = {
   boundTask: 'Scheduled task "',
   fileSystem: "You can send files to the user's Telegram chat only when",
   groupMemory:
-    "You have group_memory tools for this chat only: search older messages, keep durable facts.",
+    "You have group_memory tools for this chat only: query its whole message history, keep durable facts.",
   identity: "You are the assistant behind this Telegram bot.",
   memory: MEMORY_OPENER,
   planMode:
