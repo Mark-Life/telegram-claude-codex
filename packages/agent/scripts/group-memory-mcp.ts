@@ -10,23 +10,14 @@ import {
   CallToolRequestSchema,
   ListToolsRequestSchema,
 } from "@modelcontextprotocol/sdk/types.js";
-import { GroupMemoryRepo, isValidTimeZone, SettingsRepo } from "@workspace/db";
+import { GroupMemoryRepo, SettingsRepo } from "@workspace/db";
 import type { GroupFact, PersistenceError } from "@workspace/db";
-import { parseDefaultTz } from "@workspace/env/bot";
-import {
-  Cause,
-  Effect,
-  Layer,
-  ManagedRuntime,
-  Option,
-  Result,
-  Schema,
-} from "effect";
+import { Cause, Effect, Layer, ManagedRuntime, Option, Schema } from "effect";
 
 import { QUERY_LIMITS, runChatQuery } from "./lib/chat-query";
 import { buildSnapshot, CHAT_SCHEMA } from "./lib/chat-snapshot";
 import { DbCliLive, quietLogger } from "./lib/db-cli";
-import { ownerZoneText } from "./lib/owner-zone";
+import { ownerZone, ownerZoneText } from "./lib/owner-zone";
 
 const option = (name: string): string | undefined => {
   const index = process.argv.indexOf(name);
@@ -113,20 +104,6 @@ const chatSnapshot = async () => {
     snapshot = undefined;
     throw error;
   }
-};
-
-/**
- * The owner's zone: `/settings` first, else the bot's `DEFAULT_TZ` (passed as
- * `--default-tz`, since an agent CLI starts this server with its own env).
- */
-const ownerZone = async () => {
-  const stored = await runtime.runPromise(
-    SettingsRepo.use((settings) => settings.get("default_tz"))
-  );
-  const fallback = parseDefaultTz(option("--default-tz"));
-  return Option.getOrElse(Option.filter(stored, isValidTimeZone), () =>
-    Result.isSuccess(fallback) ? fallback.success : "UTC"
-  );
 };
 
 const errorResult = (error: Error) => ({
@@ -236,7 +213,17 @@ const server = new Server(
 
 server.setRequestHandler(ListToolsRequestSchema, async () => ({
   tools: [
-    queryTool(ownerZoneText(await ownerZone(), new Date())),
+    queryTool(
+      ownerZoneText(
+        await runtime.runPromise(
+          ownerZone({
+            defaultTz: option("--default-tz"),
+            stored: SettingsRepo.use((settings) => settings.get("default_tz")),
+          })
+        ),
+        new Date()
+      )
+    ),
     ...factTools,
   ],
 }));
