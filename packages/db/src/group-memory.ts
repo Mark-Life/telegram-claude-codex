@@ -1,7 +1,6 @@
 import { Clock, Context, Effect, Layer, Option, Schema } from "effect";
 import * as SqlClient from "effect/sql/SqlClient";
 import * as SqlSchema from "effect/sql/SqlSchema";
-import type { Fragment } from "effect/sql/Statement";
 
 import { persistence } from "./errors";
 import {
@@ -59,23 +58,9 @@ export const GroupFactSchema = Schema.Struct({
   createdByUserId: OptionalFromNull(Schema.Int),
   id: RowId,
   kind: Schema.String,
-  sourceMessageId: OptionalFromNull(Schema.Int),
   updatedAt: Millis,
 });
 export type GroupFact = typeof GroupFactSchema.Type;
-
-/**
- * A message search: full text when `query` has a non-blank trimmed form,
- * otherwise the newest messages matching the chat and time bounds.
- */
-export const GroupMessageSearchSchema = Schema.Struct({
-  chatId: Schema.optional(Schema.Int),
-  from: Schema.optional(Millis),
-  limit: Schema.Int,
-  query: Schema.optional(Schema.String),
-  to: Schema.optional(Millis),
-});
-export type GroupMessageSearch = typeof GroupMessageSearchSchema.Type;
 
 const DEFAULT_CHAT_LIST_LIMIT = 20;
 
@@ -120,7 +105,6 @@ const FactRecord = GroupFactSchema.pipe(
     chatId: "chat_id",
     createdAt: "created_at",
     createdByUserId: "created_by_user_id",
-    sourceMessageId: "source_message_id",
     updatedAt: "updated_at",
   })
 );
@@ -136,6 +120,11 @@ const ChatIdRecord = Schema.Struct({ chatId: Schema.Int }).pipe(
 );
 const FactIdRecord = Schema.Struct({ id: RowId });
 
+const MessageSpanRecord = Schema.Struct({
+  count: Schema.Int,
+  firstAt: OptionalFromNull(Millis),
+}).pipe(Schema.encodeKeys({ firstAt: "first_at" }));
+
 const MessagePage = Schema.Struct({ chatId: Schema.Int, limit: Schema.Int });
 const ChatPage = Schema.Struct({ limit: Schema.Int });
 const ChatSearch = Schema.Struct({ limit: Schema.Int, pattern: Schema.String });
@@ -146,7 +135,6 @@ const FactInsert = Schema.Struct({
   content: Schema.String,
   createdByUserId: Schema.optional(Schema.Int),
   kind: Schema.String,
-  sourceMessageId: Schema.optional(Schema.Int),
 });
 export type GroupFactInsert = Schema.Schema.Type<typeof FactInsert>;
 const FactInsertRow = Schema.Struct({ ...FactInsert.fields, now: Millis });
@@ -186,7 +174,7 @@ const make = Effect.gen(function* makeGroupMemoryRepo() {
      gm.file_name, gm.file_mime_type, gm.file_size`
   );
   const factColumns = sql.literal(
-    `id, chat_id, kind, content, source_message_id, created_by_user_id,
+    `id, chat_id, kind, content, created_by_user_id,
      created_at, updated_at`
   );
 
@@ -244,9 +232,9 @@ const make = Effect.gen(function* makeGroupMemoryRepo() {
     Result: FactRecord,
     execute: (fact) =>
       sql`INSERT INTO group_facts
-            (chat_id, kind, content, source_message_id, created_by_user_id, created_at, updated_at)
+            (chat_id, kind, content, created_by_user_id, created_at, updated_at)
           VALUES (${fact.chatId}, ${fact.kind}, ${fact.content},
-            ${fact.sourceMessageId ?? null}, ${fact.createdByUserId ?? null},
+            ${fact.createdByUserId ?? null},
             ${fact.now}, ${fact.now})
           RETURNING ${factColumns}`,
   });
@@ -274,39 +262,20 @@ const make = Effect.gen(function* makeGroupMemoryRepo() {
           FROM group_fact_sheets WHERE chat_id = ${chatId}`,
   });
 
-  /** The chat and time bounds of a search, each present only when asked for. */
-  const messageFilters = (search: GroupMessageSearch) => {
-    const filters: Fragment[] = [sql`gm.message_kind <> ${ALBUM_ITEM_KIND}`];
-    if (search.chatId !== undefined) {
-      filters.push(sql`gm.chat_id = ${search.chatId}`);
-    }
-    if (search.from !== undefined) {
-      filters.push(sql`gm.sent_at >= ${search.from}`);
-    }
-    if (search.to !== undefined) {
-      filters.push(sql`gm.sent_at < ${search.to}`);
-    }
-    return filters;
-  };
-  const findMessages = SqlSchema.findAll({
-    Request: GroupMessageSearchSchema,
+  const selectChatMessages = SqlSchema.findAll({
+    Request: Schema.Int,
     Result: MessageRecord,
-    execute: (search) => {
-      const query = search.query?.trim() ?? "";
-      const filters = messageFilters(search);
-      // The trimmed text is bound as the MATCH operand as typed, unescaped:
-      // the MCP server hands the agent's FTS syntax through on purpose.
-      return query.length > 0
-        ? sql`SELECT ${messageColumns}
-              FROM group_messages_fts
-              JOIN group_messages gm ON gm.rowid = group_messages_fts.rowid
-              WHERE ${sql.and([sql`group_messages_fts MATCH ${query}`, ...filters])}
-              ORDER BY rank, gm.sent_at DESC LIMIT ${search.limit}`
-        : sql`SELECT ${messageColumns}
-              FROM group_messages gm
-              WHERE ${sql.and(filters)}
-              ORDER BY gm.sent_at DESC, gm.message_id DESC LIMIT ${search.limit}`;
-    },
+    execute: (chatId) =>
+      sql`SELECT ${messageColumns} FROM group_messages gm
+          WHERE gm.chat_id = ${chatId}
+          ORDER BY gm.sent_at, gm.message_id`,
+  });
+  const selectSpan = SqlSchema.findOne({
+    Request: Schema.Int,
+    Result: MessageSpanRecord,
+    execute: (chatId) =>
+      sql`SELECT count(*) AS count, min(sent_at) AS first_at FROM group_messages
+          WHERE chat_id = ${chatId} AND message_kind <> ${ALBUM_ITEM_KIND}`,
   });
 
   /**
@@ -467,22 +436,30 @@ const make = Effect.gen(function* makeGroupMemoryRepo() {
     persistence("GroupMemoryRepo.deleteFact")
   );
 
-  /**
-   * Messages matching a search: full-text ranked when it has a query, else
-   * the newest within the bounds. Both honour the chat and time bounds.
-   */
-  const searchMessages = Effect.fn("GroupMemoryRepo.searchMessages")(
-    function* searchMessages(search: GroupMessageSearch) {
-      const rows = yield* findMessages(search);
+  /** Every stored message of one chat, album items included, oldest first. */
+  const chatMessages = Effect.fn("GroupMemoryRepo.chatMessages")(
+    function* chatMessages(chatId: number) {
+      const rows = yield* selectChatMessages(chatId);
       return rows.map(withFile);
     },
-    persistence("GroupMemoryRepo.searchMessages")
+    persistence("GroupMemoryRepo.chatMessages")
+  );
+
+  /** How many messages a chat has stored, and when the first was sent. */
+  const messageSpan = Effect.fn("GroupMemoryRepo.messageSpan")(
+    function* messageSpan(chatId: number) {
+      return yield* selectSpan(chatId).pipe(
+        Effect.catchTag("NoSuchElementError", (cause) => Effect.die(cause))
+      );
+    },
+    persistence("GroupMemoryRepo.messageSpan")
   );
 
   const recentFiles = recentFilesWith(sql);
 
   return {
     addFact,
+    chatMessages,
     deleteFact,
     getFact,
     getFactSheet,
@@ -490,18 +467,18 @@ const make = Effect.gen(function* makeGroupMemoryRepo() {
     listChats,
     listFacts,
     listKnownChatIds,
+    messageSpan,
     recentFiles,
     record,
     rememberChat,
-    searchMessages,
     setFactSheet,
     updateFact,
   } as const;
 });
 
 /**
- * Durable per-group conversation memory: messages with full-text search
- * (`group_messages`, `group_messages_fts`), the chats they belong to
+ * Durable per-group conversation memory: messages (`group_messages`, with
+ * the `group_messages_fts` index the triggers keep), the chats they belong to
  * (`group_chats`), curated facts (`group_facts`) and the legacy fact sheets
  * (`group_fact_sheets`).
  *

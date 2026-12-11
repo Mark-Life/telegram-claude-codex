@@ -1,6 +1,7 @@
 import { ALBUM_ITEM_KIND } from "../db";
 import type { GroupMemoryMessage } from "../db";
 import {
+  groupMessageSpan,
   listGroupFacts,
   listGroupMemory,
   recordGroupMemory,
@@ -123,13 +124,20 @@ export const currentMessageLine = (input: {
 /** The chat's recent messages and saved facts, for a group agent run. */
 export const buildGroupMemoryContext = async (chat: GroupRunChat) => {
   const facts = await listGroupFacts(chat.chatId);
-  const stored = await listGroupMemory(chat.chatId, GROUP_MEMORY_MESSAGES);
+  const [stored, span] = await Promise.all([
+    listGroupMemory(chat.chatId, GROUP_MEMORY_MESSAGES),
+    groupMessageSpan(chat.chatId),
+  ]);
   const lines = stored.map(renderMessage(chat));
   while (lines.length > 0 && lines.join("\n").length > GROUP_MEMORY_MAX_CHARS) {
     lines.shift();
   }
+  const kept =
+    span.firstAt === undefined
+      ? ""
+      : ` (the newest ${lines.length} of ${span.count} since ${new Date(span.firstAt).toISOString().slice(0, "YYYY-MM-DD".length)})`;
   const parts = [
-    `Recent messages of this group, kept between sessions.\n${describeChat(chat)}`,
+    `Recent messages of this group, kept between sessions${kept}.\n${describeChat(chat)}`,
   ];
   if (lines.length > 0) {
     parts.push(lines.join("\n"));

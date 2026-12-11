@@ -98,7 +98,6 @@ export type {
   GroupFactSheet,
   GroupFactSheetWrite,
   GroupMemoryMessage,
-  GroupMessageSearch,
 } from "./group-memory";
 export { ALBUM_ITEM_KIND, GROUP_FILE_KINDS } from "./group-memory-files";
 export type {
@@ -113,7 +112,6 @@ export {
   GroupFactSheetSchema,
   GroupMemoryMessageSchema,
   GroupMemoryRepo,
-  GroupMessageSearchSchema,
 } from "./group-memory";
 export type { QuotaKey, QuotaRequest, QuotaVerdict } from "./quota";
 export { dayKey, GLOBAL_QUOTA_USER_ID, QuotaRepo } from "./quota";
