@@ -20,6 +20,16 @@ export interface GroupMessage {
   text: string;
 }
 
+/** What follows the owner's name and current message, so a run tells them apart. */
+export const OWNER_MARK = "★";
+
+const ownerMarkLine = `${OWNER_MARK} marks the bot owner's messages.`;
+
+const markOf = (owner: boolean) => (owner ? ` ${OWNER_MARK}` : "");
+
+/** Words a member wrote, with any mark taken out: only the bot adds it. */
+export const unmarked = (text: string) => text.replaceAll(OWNER_MARK, "");
+
 /** How many messages of context the judge is given. */
 export const GROUP_CONTEXT_SIZE = 10;
 
@@ -48,10 +58,10 @@ export const recordGroupMessage = async (
   await recordGroupMemory({
     chatId,
     createdAt: Date.now(),
-    from: message.from,
+    from: unmarked(message.from),
     messageId,
     ...metadata,
-    text: message.text,
+    text: unmarked(message.text),
   });
 };
 
@@ -65,6 +75,7 @@ export const recordGroupAlbumItem = async (
   await recordGroupMemory({
     ...message,
     createdAt: Date.now(),
+    from: unmarked(message.from),
     kind: ALBUM_ITEM_KIND,
   });
 };
@@ -89,14 +100,21 @@ export type GroupRunChat = LinkableChat & { readonly title: string };
 const topicPart = (chat: GroupRunChat, threadId: number | undefined) =>
   chat.isForum && threadId !== undefined ? ` topic_id=${threadId}` : "";
 
-const renderMessage = (chat: GroupRunChat) => (message: GroupMemoryMessage) => {
-  const timestamp = new Date(message.sentAt ?? message.createdAt).toISOString();
-  const text =
-    message.text.length <= GROUP_MEMORY_MESSAGE_MAX_CHARS
-      ? message.text
-      : `${message.text.slice(0, GROUP_MEMORY_MESSAGE_MAX_CHARS)}…`;
-  return `[message_id=${message.messageId} at=${timestamp}${topicPart(chat, message.threadId)}] ${message.from}: ${text}`;
-};
+/** One stored message as a run reads it, the owner's marked. */
+export const renderGroupMessage =
+  (input: { chat: GroupRunChat; ownerId: number }) =>
+  (message: GroupMemoryMessage) => {
+    const timestamp = new Date(
+      message.sentAt ?? message.createdAt
+    ).toISOString();
+    const full = unmarked(message.text).trim();
+    const text =
+      full.length <= GROUP_MEMORY_MESSAGE_MAX_CHARS
+        ? full
+        : `${full.slice(0, GROUP_MEMORY_MESSAGE_MAX_CHARS)}…`;
+    const mark = markOf(message.senderId === input.ownerId);
+    return `[message_id=${message.messageId} at=${timestamp}${topicPart(input.chat, message.threadId)}] ${unmarked(message.from).trim()}${mark}: ${text}`;
+  };
 
 /** The chat's link pattern, once; a forum message outside a topic has none. */
 const linksLine = (chat: GroupRunChat) => {
@@ -116,19 +134,24 @@ const describeChat = (chat: GroupRunChat) =>
 /** The line that names the message a run answers. */
 export const currentMessageLine = (input: {
   chat: GroupRunChat;
+  fromOwner: boolean;
   messageId: number;
   threadId?: number;
 }) =>
-  `[Current message: message_id=${input.messageId}${topicPart(input.chat, input.threadId)}]`;
+  `[Current message: message_id=${input.messageId}${topicPart(input.chat, input.threadId)}${markOf(input.fromOwner)}]`;
 
 /** The chat's recent messages and saved facts, for a group agent run. */
-export const buildGroupMemoryContext = async (chat: GroupRunChat) => {
+export const buildGroupMemoryContext = async (input: {
+  chat: GroupRunChat;
+  ownerId: number;
+}) => {
+  const { chat } = input;
   const facts = await listGroupFacts(chat.chatId);
   const [stored, span] = await Promise.all([
     listGroupMemory(chat.chatId, GROUP_MEMORY_MESSAGES),
     groupMessageSpan(chat.chatId),
   ]);
-  const lines = stored.map(renderMessage(chat));
+  const lines = stored.map(renderGroupMessage(input));
   while (lines.length > 0 && lines.join("\n").length > GROUP_MEMORY_MAX_CHARS) {
     lines.shift();
   }
@@ -137,7 +160,7 @@ export const buildGroupMemoryContext = async (chat: GroupRunChat) => {
       ? ""
       : ` (the newest ${lines.length} of ${span.count} since ${new Date(span.firstAt).toISOString().slice(0, "YYYY-MM-DD".length)})`;
   const parts = [
-    `Recent messages of this group, kept between sessions${kept}.\n${describeChat(chat)}`,
+    `Recent messages of this group, kept between sessions${kept}.\n${describeChat(chat)}\n${ownerMarkLine}`,
   ];
   if (lines.length > 0) {
     parts.push(lines.join("\n"));

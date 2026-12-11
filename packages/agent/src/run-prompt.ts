@@ -205,9 +205,9 @@ const buildSkillsPrompt = ({
 }) =>
   [
     OPENERS.skills,
-    `- bot-tasks: the requester's user id is ${requesterId}.`,
     ...(admin
       ? [
+          `- bot-tasks: the requester's user id is ${requesterId}.`,
           "- bot-access, bot-profile: change access or the bot's identity only when the user explicitly asks.",
           `- self-update: the bot's repo is ${REPO_ROOT}. Never stop at a commit: push to the tracking branch (\`git push\`) in the same run, before the restart is scheduled.`,
           '- upstream-sync: only when the user asks to take updates from the shared version ("update yourself", "обновись").',

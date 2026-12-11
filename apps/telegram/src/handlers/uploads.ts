@@ -78,6 +78,7 @@ const filesUnreadableText = () => t().uploads.unreadable;
  * path in the prompt would only lead to a refusal or a guess. A group run
  * opens files only inside the bwrap view: there it sees its own group's
  * directory alone, while a provider's own read-only sandbox reads the disk.
+ * A group the owner raised to full access reads the disk anyway.
  */
 export const canOpenFiles = async (ctx: Context) => {
   const state = await getState(ctx);
@@ -87,7 +88,11 @@ export const canOpenFiles = async (ctx: Context) => {
   if (sandbox === "none") {
     return false;
   }
-  return accessOf(ctx).surface !== "group" || runsInView(sandbox);
+  return (
+    accessOf(ctx).surface !== "group" ||
+    sandbox === "danger-full-access" ||
+    runsInView(sandbox)
+  );
 };
 
 /** How long an album's refusal is remembered; its photos arrive together. */
@@ -233,7 +238,8 @@ export const inlineImage = async (
 /**
  * Download a Telegram file into the `user-sent-files` directory of the place
  * the sender's own runs work in: their scratch directory when access says
- * sandboxed (the group's in a group), the conversation's project otherwise.
+ * sandboxed, the group's in any group (a raised one too, so its files are
+ * pruned and go with the group), the conversation's project otherwise.
  * A sandboxed sender's files never land in the owner's working directory,
  * which every owner run reads.
  */
@@ -242,8 +248,10 @@ export const saveUploadedFile = async (
   input: SaveUploadInput
 ): Promise<SavedUpload> => {
   const state = await getState(input.ctx);
-  const decision = runAccessFor(accessOf(input.ctx));
-  if (!(decision.scratch !== false || state.activeProject)) {
+  const access = accessOf(input.ctx);
+  const scope =
+    access.surface === "group" ? "chat" : runAccessFor(access).scratch;
+  if (!(scope !== false || state.activeProject)) {
     const { provider } = await routeProvider({
       access: accessOf(input.ctx),
       state,
@@ -254,9 +262,7 @@ export const saveUploadedFile = async (
   const buffer = await downloadAttachment(token, input);
 
   const base =
-    decision.scratch === false
-      ? state.activeProject
-      : scratchDirOf(decision.scratch, state);
+    scope === false ? state.activeProject : scratchDirOf(scope, state);
   const messageId = input.messageId ?? input.ctx.message?.message_id;
   if (messageId === undefined) {
     throw new Error("No Telegram message id for uploaded file");

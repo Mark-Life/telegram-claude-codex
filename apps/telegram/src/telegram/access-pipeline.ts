@@ -5,7 +5,13 @@ import { isTrustedGroup, createOwnerPresence } from "../access/group-gate";
 import { createAccessMiddleware } from "../access/middleware";
 import { readToggle } from "../bot-settings";
 import type { GroupEntry } from "../db";
-import { getGroup, getSetting, getUser, rememberGroup } from "../db/bridge";
+import {
+  getGroup,
+  getGroupAccess,
+  getSetting,
+  getUser,
+  rememberGroup,
+} from "../db/bridge";
 import { logRejection } from "../handlers/helpers";
 import { workspaceChatId } from "../handlers/workspace";
 import { logInfo } from "../log";
@@ -77,6 +83,14 @@ const tierOrGuest = async (userId: number) =>
     },
   });
 
+/** A group's level, or the default light run when it cannot be read. */
+const groupAccessOrGuest = async (chatId: number) =>
+  await failClosed({
+    fallback: "guest" as const,
+    label: "Group access read failed, running it as a guest group",
+    read: async () => await getGroupAccess(chatId),
+  });
+
 /** A cached presence check, or a miss that sends the gate to Telegram. */
 const cachedPresence = async (chatId: number) =>
   await failClosed<GroupEntry | undefined>({
@@ -141,6 +155,7 @@ export const installAccessPipeline = (
   bot.use(
     createAccessMiddleware({
       botId: config.botId,
+      groupAccess: groupAccessOrGuest,
       guestsAllowed,
       leaveChat: async (chatId) => {
         logInfo(`Leaving ${chatId}: owner is not a member`);

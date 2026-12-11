@@ -55,6 +55,7 @@ The bot's name in Telegram does not change with the language. `profile-cli.ts se
 | `/tasks`, `/task add` | owner and executor: recurring tasks |
 | `/users`, `/grant`, `/revoke` | owner only: who may use the bot |
 | `/callname` | owner only: the name it answers to in groups |
+| `/groupaccess` | owner only, in a group: show or change its level (`executor` or `guest`), see [Executor groups](access.md#executor-groups) |
 | `/login` | owner only, private chat only: sign in to and out of the owner's Telegram account and Codex, see [Telegram account](telegram-account.md) and [Providers](providers.md) |
 | `/provider` | owner only: answer through Codex, Claude or pi in this conversation |
 | `/settings` | private chat only: see [Settings](#settings) |

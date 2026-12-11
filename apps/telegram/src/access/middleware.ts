@@ -1,4 +1,4 @@
-import type { StoredTier } from "../db";
+import type { GroupAccess, StoredTier } from "../db";
 import type { AccessInfo } from "./context";
 import type { Presence } from "./group-gate";
 import { resolveTier, surfaceOf } from "./tier";
@@ -59,6 +59,8 @@ export interface AccessContext {
 /** Everything the middleware needs from the outside world. */
 export interface AccessDeps {
   botId: number;
+  /** The level the owner gave a group; asked only about a group. */
+  groupAccess: (chatId: number) => Promise<GroupAccess>;
   /** The owner's `/settings` switch for guests; asked only about a guest. */
   guestsAllowed: (userId: number) => Promise<boolean>;
   leaveChat: (chatId: number) => Promise<boolean>;
@@ -125,6 +127,9 @@ export const createAccessMiddleware =
     }
     if (action !== "proceed") {
       return;
+    }
+    if (info.surface === "group") {
+      ctx.access = { ...info, groupAccess: await deps.groupAccess(chat.id) };
     }
     await proceed();
   };

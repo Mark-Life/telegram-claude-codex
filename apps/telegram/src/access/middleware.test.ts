@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import type { StoredTier } from "../db";
+import type { GroupAccess, StoredTier } from "../db";
 import type { Presence } from "./group-gate";
 import { createAccessMiddleware, decideAccess } from "./middleware";
 import type { AccessContext } from "./middleware";
@@ -62,6 +62,7 @@ const makeCtx = (input: {
 
 /** Middleware deps with no db and no Telegram behind them. */
 const makeDeps = (input: {
+  groupAccess?: GroupAccess;
   presence?: Presence;
   tiers?: Map<number, StoredTier>;
   workspaceChatId?: number;
@@ -69,6 +70,8 @@ const makeDeps = (input: {
   const left: number[] = [];
   const deps = {
     botId: 9,
+    groupAccess: async () =>
+      await Promise.resolve(input.groupAccess ?? "guest"),
     guestsAllowed: async () => await Promise.resolve(true),
     leaveChat: async (chatId: number) => {
       left.push(chatId);
@@ -186,5 +189,27 @@ describe("createAccessMiddleware", () => {
 
     expect(proceeded).toBe(false);
     expect(ctx.access).toBeUndefined();
+  });
+
+  test("a group carries the level the owner gave it", async () => {
+    for (const groupAccess of ["guest", "executor"] as const) {
+      const { ctx } = makeCtx({
+        chatId: GROUP_ID,
+        chatType: "supergroup",
+        userId: GUEST_ID,
+      });
+      // oxlint-disable-next-line no-await-in-loop -- one level at a time
+      await createAccessMiddleware(makeDeps({ groupAccess }).deps)(
+        ctx,
+        async () => {
+          await Promise.resolve();
+        }
+      );
+      expect(ctx.access).toEqual({
+        groupAccess,
+        surface: "group",
+        tier: "guest",
+      });
+    }
   });
 });

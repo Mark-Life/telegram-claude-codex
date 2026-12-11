@@ -1,9 +1,12 @@
 import type { Context } from "grammy";
 
+import type { GroupAccess } from "../db";
 import type { Surface, Tier } from "./tier";
 
 /** Who is talking and where, as resolved once per update by the middleware. */
 export interface AccessInfo {
+  /** The level the owner gave this group; absent is the default `guest`. */
+  groupAccess?: GroupAccess;
   surface: Surface;
   tier: Tier;
 }

@@ -36,7 +36,7 @@ The owner and executors make [HTTP API](http-api.md) keys with `/apikeys`. Demot
 
 ### Groups
 
-The bot silently leaves any group where the owner is not a member. In a group with the owner, everyone is equal, the owner too. Group runs are light: web search, no file edits, no account apps or plugins.
+The bot silently leaves any group where the owner is not a member. In a group with the owner, everyone is equal, the owner too. By default group runs are light: web search, no file edits, no account apps or plugins.
 
 **Recording.** The bot stores group messages with their files: photos, documents, GIFs, videos, video notes, audio and voice notes. It downloads a file only when it answers:
 
@@ -69,6 +69,26 @@ An address judge then checks the last ten messages to confirm the bot was spoken
 | Group runs per day, total     | 100     |
 
 The owner is exempt, and changes all four daily budgets, group and private, in `/settings` (see [Settings](usage.md#settings)).
+
+### Executor groups
+
+The owner can raise one group so its runs can run code and handle files. Owner only, in the group:
+
+| Command | Does |
+| --- | --- |
+| `/groupaccess` | Shows the level. |
+| `/groupaccess executor` | Shows a warning with a button. Only the owner's press in that group raises it. |
+| `/groupaccess guest` | Goes back to the default at once. |
+
+The level lives in the `access` column of the `groups` table (empty is the default). It goes when the bot leaves the group. The access watcher reports a change made outside the bot.
+
+In such a group every run, whoever sent it, gets the executor's machine: full server access, the default provider, the main model and the workspace rules, in the projects directory. It can send files and voice back. Group files still land in `.data/groups/<chat id>`.
+
+The run gets no account apps, plugins or MCP servers, no Telegram account, no bot administration, no reminders or tasks, and keeps no session. Rendering stays quiet, and the daily group budgets still apply.
+
+Those are tool gates, not walls: with the whole machine, any member can reach the account and the bot's settings through the shell. Raise only groups where you trust every member with the server.
+
+In every group the run sees `★` after the owner's name and on the owner's current message, so it can tell the owner's words from the others'.
 
 ## Sandbox view
 

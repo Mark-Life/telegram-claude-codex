@@ -11,6 +11,7 @@ import { registerComposeHandlers } from "./compose";
 import { registerContextHandlers } from "./context";
 import type { HandlerDeps } from "./deps";
 import { registerGroupHandlers } from "./group";
+import { registerGroupAccessHandlers } from "./group-access";
 import { registerHistoryHandlers } from "./history";
 import { registerLoginHandlers } from "./login";
 import { registerMessageHandlers } from "./messages";
@@ -70,6 +71,7 @@ export const registerHandlers = Effect.fnUntraced(function* (
   // taken here.
   registerApiKeyHandlers(deps);
   registerWorkspaceHandlers(deps);
+  registerGroupAccessHandlers(deps);
   registerBusinessHandlers(deps);
   registerGroupHandlers(deps);
   registerTopicTitleHandlers(deps);

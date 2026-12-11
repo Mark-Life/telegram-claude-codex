@@ -82,8 +82,9 @@ export {
   scheduleIssue,
   validateSchedule,
 } from "./cron";
-export type { GroupEntry } from "./groups";
+export type { GroupAccess, GroupEntry } from "./groups";
 export {
+  GROUP_ACCESS,
   GroupEntrySchema,
   GroupsRepo,
   isStale,

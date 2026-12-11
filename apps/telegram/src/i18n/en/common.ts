@@ -58,6 +58,21 @@ export const common = {
         : `My name is ${callName}. ${assistant} and ready to work. To get an answer from me, call me by my name: ${callName}. You can also mention me or reply to my message.`;
     },
   },
+  groupAccess: {
+    confirm: "Turn on",
+    current: {
+      executor:
+        "This group runs at the executor level. Back to the default: /groupaccess guest.",
+      guest:
+        "This group runs in the default mode: no files, no code. Raise it to executor: /groupaccess executor.",
+    },
+    lowered: "Done: the group runs in the default mode again.",
+    raised:
+      "Done: the group runs at the executor level. To undo: /groupaccess guest.",
+    usage: "Usage: /groupaccess executor or /groupaccess guest.",
+    warning:
+      "Warning. At the executor level I get full access to the server here: I can run code and change and send files. Any member of the group can ask for that, not only you. Through the server one can reach everything on it, your Telegram account and the bot's settings included. Turn it on only where you trust every member. Turn it on?",
+  },
   languageName: "English",
   login: {
     cancelled: "Sign-in cancelled.",
