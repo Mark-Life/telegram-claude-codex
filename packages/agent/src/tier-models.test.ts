@@ -12,7 +12,7 @@ import {
 } from "./codex-models";
 import { clampTier } from "./tier-models";
 
-/** What three real accounts' `models_cache.json` offered under Codex 0.171. */
+/** What three real accounts' `models_cache.json` offered under Codex 0.171 (GPT-6.3 Astra added for 0.177). */
 const GO_PLAN = new Set([
   "gpt-reserve",
   "gpt-6-luna",
@@ -21,6 +21,7 @@ const GO_PLAN = new Set([
   "codex-auto-review",
 ]);
 const NEWEST = new Set([
+  "gpt-6.3-astra",
   "gpt-6.2-sol",
   "gpt-6.2-astra",
   "gpt-6.1-terra",
@@ -46,7 +47,7 @@ const NO_GPT_6_2 = new Set([
 describe("defaultTierModels", () => {
   test("with no list, each tier runs its newest candidate", () => {
     expect(defaultTierModels()).toEqual({
-      astra: "gpt-6.2-astra",
+      astra: "gpt-6.3-astra",
       luna: "gpt-6-luna",
       sol: "gpt-6.2-sol",
       terra: "gpt-6.1-terra",
@@ -55,7 +56,7 @@ describe("defaultTierModels", () => {
 
   test("a list with the newest models runs each tier on them", () => {
     expect(defaultTierModels(NEWEST)).toEqual({
-      astra: "gpt-6.2-astra",
+      astra: "gpt-6.3-astra",
       luna: "gpt-6-luna",
       sol: "gpt-6.2-sol",
       terra: "gpt-6.1-terra",
@@ -165,7 +166,7 @@ describe("clampTier", () => {
     expect(clampTier(DEFAULT_TIER_MODELS, "luna")).toBe("gpt-6-luna");
     expect(clampTier(DEFAULT_TIER_MODELS, "terra")).toBe("gpt-6.1-terra");
     expect(clampTier(DEFAULT_TIER_MODELS, "sol")).toBe("gpt-6.2-sol");
-    expect(clampTier(DEFAULT_TIER_MODELS, "astra")).toBe("gpt-6.2-astra");
+    expect(clampTier(DEFAULT_TIER_MODELS, "astra")).toBe("gpt-6.3-astra");
   });
 
   test("a missing tier ties to the stronger neighbour", () => {

@@ -3,14 +3,14 @@
 
 /** The provider versions this file was generated from. */
 export const PINNED_VERSIONS = {
-  claudeCli: "2.1.330",
-  claudeSdk: "0.3.330",
-  codex: "0.171.0",
+  claudeCli: "2.1.341",
+  claudeSdk: "0.3.341",
+  codex: "0.177.1",
 } as const;
 
 /**
  * Codex's `config.toml` keys that hold one scalar value, from
- * `codex-rs/core/config.schema.json` at `rust-v0.171.0`.
+ * `codex-rs/core/config.schema.json` at `rust-v0.177.1`.
  */
 export interface CodexConfig {
   /** Whether the model may request a login shell for shell-based tools. */
@@ -77,8 +77,8 @@ export interface CodexConfig {
   readonly mcp_oauth_callback_port?: number;
   /** Optional redirect URI to use during MCP OAuth login. */
   readonly mcp_oauth_callback_url?: string;
-  /** Preferred backend for storing MCP OAuth credentials. */
-  readonly mcp_oauth_credentials_store?: "auto" | "file" | "keyring";
+  /** Local MCP OAuth credential storage policy. */
+  readonly mcp_oauth_credentials_store?: "auto" | "file" | "keyring" | "disabled";
   /** Milliseconds to wait for optional MCP servers while building the initial tool catalog. */
   readonly mcp_optional_startup_grace_ms?: number;
   /** Optional override of model selection. */

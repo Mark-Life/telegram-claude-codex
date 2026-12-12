@@ -98,7 +98,7 @@ When your default model is Auto, the bot picks a model on the first message of e
 | Luna | chat and read-only lookups | `gpt-6-luna` |
 | Terra | everyday work | `gpt-6.1-terra`, else `gpt-5.6-terra` |
 | Sol | deep work; anything that touches the Ozma database or changes code | `gpt-6.2-sol`, else `gpt-6.1-sol`, else `gpt-6-sol` |
-| Astra | prose the owner will sign | `gpt-6.2-astra`, else `gpt-6-astra` |
+| Astra | prose the owner will sign | `gpt-6.3-astra`, else `gpt-6.2-astra`, else `gpt-6-astra` |
 
 A ChatGPT Go login offers only Terra and Luna. `/model` and `/effort` override the choice in one conversation.
 

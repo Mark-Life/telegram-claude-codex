@@ -42,6 +42,6 @@
   },
   "packageManager": "bun@1.4.0",
   "patchedDependencies": {
-    "@openai/codex-sdk@0.171.0": "patches/@openai%2Fcodex-sdk@0.171.0.patch"
+    "@openai/codex-sdk@0.177.1": "patches/@openai%2Fcodex-sdk@0.177.1.patch"
   }
 }
