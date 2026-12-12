@@ -71,7 +71,7 @@ const INTERNAL_SECRETS = new Set([
 ]);
 
 /**
- * The names pi 1.6 (pi-ai and the SDKs under it) reads at request time to
+ * The names pi 1.9 (pi-ai and the SDKs under it) reads at request time to
  * send a model's requests somewhere other than the `baseUrl` pi lists for
  * it, which is all the local-model check sees: Azure's base URL and
  * endpoint, the OpenAI, Anthropic and Google SDKs' own base URL (read when

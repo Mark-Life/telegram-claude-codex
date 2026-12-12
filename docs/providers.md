@@ -166,24 +166,24 @@ pi runs models from OpenRouter, any OpenAI-compatible endpoint, or a provider pi
 
 ### Install
 
-Install pi as the service account with pi's managed installer. Keep it at 1.6.x; the bot warns at boot about any other minor. The installer and `pi update --self` take the latest release and delete older ones.
+Install pi as the service account with pi's managed installer. Keep it at 1.9.x; the bot warns at boot about any other minor. The installer and `pi update --self` take the latest release and delete older ones.
 
-To install exactly 1.6.0 next to what you have, run this as the service account:
+To install exactly 1.9.1 next to what you have, run this as the service account:
 
 ```sh
 N=${XDG_DATA_HOME:-$HOME/.local/share}/pi-node/current/bin; [ -x "$N/node" ] && export PATH="$N:$PATH"
-R=~/.pi/agent/install/releases/1.6.0
+R=~/.pi/agent/install/releases/1.9.1
 mkdir -p "$R" && cd "$R" &&
-  curl -fsSL https://pi.dev/api/installer/releases/1.6.0/package.json -o package.json &&
-  curl -fsSL https://pi.dev/api/installer/releases/1.6.0/package-lock.json -o package-lock.json &&
+  curl -fsSL https://pi.dev/api/installer/releases/1.9.1/package.json -o package.json &&
+  curl -fsSL https://pi.dev/api/installer/releases/1.9.1/package-lock.json -o package-lock.json &&
   npm ci --ignore-scripts --min-release-age=0 --omit=dev --include=optional --no-fund --no-audit &&
-  [ "$(./node_modules/.bin/pi --version)" = 1.6.0 ] &&
-  printf '1.6.0\n' > ~/.pi/agent/install/current-version.tmp &&
+  [ "$(./node_modules/.bin/pi --version)" = 1.9.1 ] &&
+  printf '1.9.1\n' > ~/.pi/agent/install/current-version.tmp &&
   mv ~/.pi/agent/install/current-version.tmp ~/.pi/agent/install/current-version &&
-  echo 'pi 1.6.0 is current' || echo 'pi 1.6.0 did not install; current-version is unchanged'
+  echo 'pi 1.9.1 is current' || echo 'pi 1.9.1 did not install; current-version is unchanged'
 ```
 
-A failed step leaves pi on its old release. Then check `~/.pi/agent/bin/pi --version` and restart the bot. To roll back, write the old version (`1.4.0`) to `current-version` the same way and restart.
+A failed step leaves pi on its old release. Then check `~/.pi/agent/bin/pi --version` and restart the bot. To roll back, write the old version (`1.6.0`) to `current-version` the same way and restart.
 
 ### Key and model
 

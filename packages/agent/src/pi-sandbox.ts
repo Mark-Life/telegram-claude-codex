@@ -252,7 +252,7 @@ const enterpriseDomain = (enterpriseUrl: string) => {
 /**
  * The URL a GitHub Copilot OAuth credential sends every request to, in
  * place of the listed `baseUrl`, as pi-ai's `getGitHubCopilotBaseUrl`
- * builds it in pi 1.2 to 1.6 (`toAuth`): the token's `proxy-ep=` host with
+ * builds it in pi 1.2 to 1.9 (`toAuth`): the token's `proxy-ep=` host with
  * a leading `proxy.` made `api.`, else `https://copilot-api.<enterprise>`,
  * else the individual API. No other OAuth provider of pi-ai sets one. A
  * refresh stores a new token; the next run start reads it.

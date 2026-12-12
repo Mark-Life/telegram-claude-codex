@@ -89,7 +89,7 @@ const knownRow = (live: typeof LiveRow.Type) => {
 
 const ALL_EFFORTS = [...EFFORTS];
 
-/** The aliases as CLI 2.1.330 lists them; used until a live list arrives. */
+/** The aliases as CLI 2.1.341 lists them; used until a live list arrives. */
 const STATIC_MODELS: readonly ClaudeModel[] = [
   ["default", "claude-opus-5-5", "Default (recommended)"],
   ["opus", "claude-opus-5-5", "Opus 5.5"],

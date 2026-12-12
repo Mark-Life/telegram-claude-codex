@@ -14,7 +14,7 @@ It also handles voice messages, forum topics, recurring tasks, reminders, group 
 
 - A Linux server with systemd
 - [Bun](https://bun.sh) 1.4+, Node 24+ and git
-- At least one agent CLI, logged in as the service account: `codex`, `claude`, or `pi` 1.6.x
+- At least one agent CLI, logged in as the service account: `codex`, `claude`, or `pi` 1.9.x
 - `sudo apt install bubblewrap socat sqlite3`, for the sandbox and backups
 - A bot token from [@BotFather](https://t.me/BotFather), and your numeric Telegram user id
 - Optional: a [Groq](https://console.groq.com) key for voice messages. Without it the bot works and answers a voice note with a notice that voice is off

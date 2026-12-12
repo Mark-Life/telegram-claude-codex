@@ -1,5 +1,5 @@
 /**
- * The part of pi's extension API `mcp.ts` uses (pi 1.6). pi resolves this
+ * The part of pi's extension API `mcp.ts` uses (pi 1.9). pi resolves this
  * module to its own copy when it loads an extension; the bot does not
  * depend on it.
  */

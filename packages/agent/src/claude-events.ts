@@ -33,6 +33,7 @@ const ALLOWED_SKILLS = new Map<string, readonly string[]>([
   ["2.1.299", ["design", "doctor", "plugin-authoring"]],
   ["2.1.308", ["design", "doctor", "plugin-authoring"]],
   ["2.1.330", ["design", "doctor", "plugin-authoring"]],
+  ["2.1.341", ["design", "doctor", "plugin-authoring"]],
 ]);
 
 /** CLI versions already warned about, so the warning shows once each. */
