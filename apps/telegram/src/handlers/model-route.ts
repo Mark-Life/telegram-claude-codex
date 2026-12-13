@@ -1,9 +1,11 @@
 import {
   DEFAULT_MODEL,
   getProvider,
+  parseMinTier,
   routeModel,
   ROUTER_FALLBACK,
   tierModel,
+  withMinTier,
 } from "@workspace/agent";
 import type {
   ModelPick,
@@ -16,6 +18,7 @@ import type {
 } from "@workspace/agent";
 import { Duration, Effect, Option } from "effect";
 
+import { readCached } from "../bot-settings";
 import { runtime } from "../runtime";
 import { AUTO, PROVIDER_DEFAULT, startPickFor } from "./chat-defaults";
 import type { StartPick } from "./chat-defaults";
@@ -61,15 +64,28 @@ export interface RoutedRun {
 const slugFor = (provider: ProviderId, tier: ModelTier) =>
   tierModel(provider, tier) ?? tierModel(provider, ROUTER_FALLBACK.tier);
 
+/** The owner's `min_model`, read now; a failed read is the default floor. */
+const minTier = Effect.tryPromise(
+  async () => await readCached("min_model")
+).pipe(
+  Effect.tapError((error) =>
+    Effect.logError("Minimum model read failed", error)
+  ),
+  Effect.option,
+  Effect.map((stored) => parseMinTier(Option.getOrUndefined(stored)))
+);
+
 /**
- * Ask the router for a tier and an effort, and write its ledger line. A
- * router that cannot answer gives `ROUTER_FALLBACK`.
+ * Ask the router for a tier and an effort, never below the owner's
+ * `min_model`, and write its ledger line. A router that cannot answer gives
+ * `ROUTER_FALLBACK`, raised to the same floor.
  */
 const judge = ({ input, userId }: RouteRequest) =>
   Effect.gen(function* judgeRun() {
-    const [elapsed, picked] = yield* Effect.timed(routeModel(input));
+    const floor = yield* minTier;
+    const [elapsed, picked] = yield* Effect.timed(routeModel(input, floor));
     if (Option.isNone(picked)) {
-      return ROUTER_FALLBACK;
+      return withMinTier(ROUTER_FALLBACK, floor);
     }
     const pick = picked.value;
     yield* recordJudgment({

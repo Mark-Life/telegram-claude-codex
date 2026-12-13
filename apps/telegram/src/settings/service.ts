@@ -3,6 +3,8 @@ import {
   decodeProviderId,
   findPiModel,
   isRunnable,
+  MIN_TIERS,
+  parseMinTier,
   pickVoice,
   piLightList,
   PROVIDER_IDS,
@@ -206,6 +208,16 @@ const LIMIT_FIELDS = {
 
 export type LimitField = keyof typeof LIMIT_FIELDS;
 
+/** The bot settings that take one of a fixed list, by the setting each writes. */
+const CHOICE_FIELDS = {
+  language: { key: "bot_language", offered: LANGUAGES },
+  minModel: { key: "min_model", offered: MIN_TIERS },
+  verbosity: { key: "verbosity", offered: VERBOSITY_LEVELS },
+} as const satisfies Record<
+  string,
+  { key: SettingKey; offered: readonly string[] }
+>;
+
 /** A daily budget: a count, or `off` for none. */
 export type LimitValue = number | "off";
 
@@ -218,6 +230,8 @@ export interface BotPatch {
   readonly limits?: Partial<Record<LimitField, LimitValue>>;
   readonly markRead?: boolean;
   readonly maxConcurrentRuns?: number;
+  /** The weakest tier the model router picks, one of `MIN_TIERS`. */
+  readonly minModel?: string;
   readonly steer?: boolean;
   /** An IANA zone or a city only one zone ends in. */
   readonly timeZone?: string;
@@ -499,16 +513,25 @@ const make = Effect.gen(function* makeSettingsService() {
         Effect.map(stored(key), (raw) => limitValueOf(parseLimit(key, raw)))
       )
     );
-    const [language, verbosity, runLimit, zone, writes, workspace, account] =
-      yield* Effect.all([
-        stored("bot_language"),
-        stored("verbosity"),
-        stored("max_concurrent_runs"),
-        stored("default_tz"),
-        stored("account_writes"),
-        repo.workspace(),
-        ports.account,
-      ]);
+    const [
+      language,
+      verbosity,
+      minModel,
+      runLimit,
+      zone,
+      writes,
+      workspace,
+      account,
+    ] = yield* Effect.all([
+      stored("bot_language"),
+      stored("verbosity"),
+      stored("min_model"),
+      stored("max_concurrent_runs"),
+      stored("default_tz"),
+      stored("account_writes"),
+      repo.workspace(),
+      ports.account,
+    ]);
     const accountWrites: AccountWriteMode | undefined = accountFeature
       ? writesModeOf(writes, envWritesMode(cfg.telegramAccount))
       : undefined;
@@ -518,6 +541,7 @@ const make = Effect.gen(function* makeSettingsService() {
       language: parseLanguage(language),
       limits,
       maxConcurrentRuns: parseRunLimit(runLimit) ?? cfg.maxConcurrentRuns,
+      minModel: parseMinTier(minModel),
       options: {
         limits: Rec.map(LIMIT_FIELDS, (key) =>
           limitLadder(key).map(limitValueOf)
@@ -544,25 +568,11 @@ const make = Effect.gen(function* makeSettingsService() {
         changes.set(key, on ? "on" : "off");
       }
     }
-    if (patch.language !== undefined) {
-      changes.set(
-        "bot_language",
-        yield* offeredOr({
-          field: "language",
-          offered: LANGUAGES,
-          value: patch.language,
-        })
-      );
-    }
-    if (patch.verbosity !== undefined) {
-      changes.set(
-        "verbosity",
-        yield* offeredOr({
-          field: "verbosity",
-          offered: VERBOSITY_LEVELS,
-          value: patch.verbosity,
-        })
-      );
+    for (const [field, { key, offered }] of Rec.toEntries(CHOICE_FIELDS)) {
+      const value = patch[field];
+      if (value !== undefined) {
+        changes.set(key, yield* offeredOr({ field, offered, value }));
+      }
     }
     for (const [field, key] of Rec.toEntries(LIMIT_FIELDS)) {
       const limit = patch.limits?.[field];

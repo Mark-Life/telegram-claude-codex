@@ -60,6 +60,7 @@ export {
   ProviderSettingsUpdate,
   SETTING_ACCOUNT_WRITES,
   SETTING_LANGUAGES,
+  SETTING_MIN_MODELS,
   SETTING_VERBOSITIES,
   SettingsGroup,
   VoiceSettingsSchema,

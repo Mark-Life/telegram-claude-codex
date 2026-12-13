@@ -53,6 +53,7 @@ export const CACHED_KEYS = [
   "light_pi_model",
   "light_provider",
   "max_concurrent_runs",
+  "min_model",
   "private_runs_per_day",
   "private_runs_per_user",
 ] as const satisfies readonly SettingKey[];

@@ -1,4 +1,5 @@
-import type { ProviderId, TtsVoice } from "@workspace/agent";
+import { MIN_TIERS } from "@workspace/agent";
+import type { MinTier, ProviderId, TtsVoice } from "@workspace/agent";
 import {
   BotApi,
   Conflict,
@@ -7,6 +8,7 @@ import {
   InvalidInput,
   SETTING_ACCOUNT_WRITES,
   SETTING_LANGUAGES,
+  SETTING_MIN_MODELS,
   SETTING_VERBOSITIES,
   Unavailable,
 } from "@workspace/api";
@@ -45,6 +47,8 @@ import { field } from "./views";
 SETTING_LANGUAGES satisfies readonly Language[];
 SETTING_VERBOSITIES satisfies readonly Verbosity[];
 SETTING_ACCOUNT_WRITES satisfies readonly AccountWriteMode[];
+SETTING_MIN_MODELS satisfies readonly MinTier[];
+MIN_TIERS satisfies readonly (typeof SETTING_MIN_MODELS)[number][];
 LANGUAGES satisfies readonly (typeof SETTING_LANGUAGES)[number][];
 VERBOSITY_LEVELS satisfies readonly (typeof SETTING_VERBOSITIES)[number][];
 ACCOUNT_WRITE_MODES satisfies readonly (typeof SETTING_ACCOUNT_WRITES)[number][];
@@ -183,6 +187,7 @@ export const SettingsLive = HttpApiBuilder.group(
         limits: bot.limits,
         markRead: bot.toggles.markRead,
         maxConcurrentRuns: bot.maxConcurrentRuns,
+        minModel: bot.minModel,
         options: bot.options,
         steer: bot.toggles.steer,
         timeZone: bot.timeZone,

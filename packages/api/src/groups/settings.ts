@@ -21,6 +21,9 @@ export const SETTING_LANGUAGES = ["ru", "en"] as const;
 /** How much of a run the chat shows. */
 export const SETTING_VERBOSITIES = ["full", "quiet"] as const;
 
+/** The tiers the owner may set as the weakest the model router picks. */
+export const SETTING_MIN_MODELS = ["luna", "terra", "sol"] as const;
+
 /** The owner's Telegram account write modes. */
 export const SETTING_ACCOUNT_WRITES = ["confirm", "direct"] as const;
 
@@ -158,6 +161,10 @@ export const BotSettingsSchema = Schema.Struct({
   maxConcurrentRuns: Schema.Int.annotate({
     description: "Agent runs allowed at once.",
   }),
+  minModel: Schema.Literals(SETTING_MIN_MODELS).annotate({
+    description:
+      "The weakest tier the model router picks (`luna`, `terra`, `sol`, weakest first); the default is `terra`. A model a person picks (`/model`, a new-chat default, a task's own) is never raised.",
+  }),
   options: Schema.Struct({
     limits: limitsOf(Schema.Array(Limit)),
     maxConcurrentRuns: Schema.Array(Schema.Int),
@@ -206,6 +213,7 @@ export const BotSettingsUpdate = Schema.Struct({
   maxConcurrentRuns: Schema.optionalKey(
     Schema.Int.annotate({ description: "One of `options.maxConcurrentRuns`." })
   ),
+  minModel: Schema.optionalKey(Schema.Literals(SETTING_MIN_MODELS)),
   steer: Schema.optionalKey(Schema.Boolean),
   timeZone: Schema.optionalKey(
     Schema.String.annotate({
@@ -448,7 +456,7 @@ export const SettingsGroup = HttpApiGroup.make("settings")
       success: BotSettingsSchema,
     }).annotateMerge(
       OpenApi.annotations({
-        description: `Read the bot's own settings.\n\nThe switches, language, verbosity, daily budgets, run limit, home time zone, account write mode and workspace («Настройки бота» in /settings). ${OWNER_ONLY}`,
+        description: `Read the bot's own settings.\n\nThe switches, language, verbosity, minimum model, daily budgets, run limit, home time zone, account write mode and workspace («Настройки бота» in /settings). ${OWNER_ONLY}`,
         identifier: "settings.getBot",
         summary: "Read the bot's settings",
       })

@@ -100,6 +100,11 @@ export const settings = {
           : `${name}: settings changed: ${changed}`,
       title: "Settings",
     },
+    minModel: {
+      hint: "Minimum model: the weakest one the automatic model choice takes. Luna is Haiku on Claude and GPT Luna on Codex, Terra is Sonnet and GPT Terra, Sol is Opus and GPT Sol. A model a person picks (/model, My settings, a task's own model) is never raised. Does not apply on pi: it has no automatic choice.",
+      label: "Minimum model",
+      values: { luna: "Luna", sol: "Sol", terra: "Terra" },
+    },
     notOwner: "Only the owner and executors can change the settings.",
     off: "off",
     on: "on",
