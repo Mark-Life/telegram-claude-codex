@@ -266,13 +266,14 @@ The address check gives up after 30 seconds and a title after 15. A deeper setti
 
 ### Provider settings
 
-Providers lists Claude, Codex and pi. Each screen starts with the bot's own switches for how your and executors' runs start the CLI ([Your own CLI setup](#your-own-cli-setup)), on until you turn them off. A provider's own row opens a list: «Provider default» and every value the setting offers. Values apply from the next answer on, to every run of that provider. Claude's Answer style and Git rules apply from `/new` or the next `/compact`.
+Providers lists Claude, Codex and pi. Each screen starts with the bot's own switches for how your and executors' runs start the CLI ([Your own CLI setup](#your-own-cli-setup)), on until you turn them off. Skill descriptions (Codex only) sets whether the model sees each skill's description or only its name and path, in every Codex run, groups' and guests' too. Codex 0.177 hides them by default (`features.omit_skill_descriptions`). Claude and pi always list them. A provider's own row opens a list: «Provider default» and every value the setting offers. Values apply from the next answer on, to every run of that provider. Claude's Answer style and Git rules apply from `/new` or the next `/compact`.
 
 | Provider | Row | Key | Values |
 | --- | --- | --- | --- |
 | Claude | Own Claude setup | `nativeSetup` | on (unset), off |
 | Claude | Claude memory | `nativeMemory` | on (unset), off |
 | Codex | Codex memory | `nativeMemory` | on (unset), off |
+| Codex | Skill descriptions | `skillDescriptions` | on (unset), off |
 | pi | Own pi setup | `nativeSetup` | on (unset), off |
 | Claude | Claude attribution | `attribution` | on, off |
 | Claude | Window before compaction | `autoCompactWindow` | `100000`, `200000`, `400000`, `1000000` |

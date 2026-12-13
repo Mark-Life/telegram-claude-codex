@@ -20,6 +20,7 @@ import {
   turnOn,
 } from "./codex-turns";
 import type { OneTurnClient } from "./codex-turns";
+import { SKILL_DESCRIPTIONS } from "./provider-settings";
 import { LIGHT_ACCESS } from "./types";
 
 const root = mkdtempSync(path.join(tmpdir(), "helper-turn-"));
@@ -34,6 +35,12 @@ const previousCodexHome = process.env.CODEX_HOME;
 process.env.CODEX_HOME = home;
 const OWNER_RULE = "The owner's name is Testy McTestface.";
 const CONFIG_RULE = "Always answer in Georgian.";
+const SKILL_DESCRIPTION = "Use when drafting a reply to a supplier email.";
+mkdirSync(path.join(home, "skills", "supplier-mail"), { recursive: true });
+writeFileSync(
+  path.join(home, "skills", "supplier-mail", "SKILL.md"),
+  `---\nname: supplier-mail\ndescription: ${SKILL_DESCRIPTION}\n---\n\nBody.\n`
+);
 writeFileSync(path.join(workspace, "AGENTS.md"), `# Rules\n\n${OWNER_RULE}\n`);
 writeFileSync(
   path.join(home, "config.toml"),
@@ -74,6 +81,19 @@ describe("helper turn context", () => {
     expect(input).toContain(OWNER_RULE);
     expect(input).toContain(CONFIG_RULE);
     expect(input).toContain("<environment_context>");
+  });
+
+  test("a run's skills list carries each skill's description until the owner hides them", () => {
+    const shown = promptInput(codexOptions({ access: LIGHT_ACCESS }));
+    expect(shown).toContain(SKILL_DESCRIPTION);
+    const hidden = promptInput(
+      codexOptions({
+        access: LIGHT_ACCESS,
+        owner: { [SKILL_DESCRIPTIONS]: false },
+      })
+    );
+    expect(hidden).toContain("supplier-mail");
+    expect(hidden).not.toContain(SKILL_DESCRIPTION);
   });
 
   test("a helper turn's context carries none of it", () => {

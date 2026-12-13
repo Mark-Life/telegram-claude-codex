@@ -23,7 +23,7 @@ import { nameOf } from "./provider";
 /**
  * «Провайдеры» in the owner's `/settings`: each provider's own settings, from
  * the allowlist in `@workspace/agent` (`provider-settings.ts`), after the
- * bot's switches of a full run's native setup. A provider's screen lists
+ * bot's own switches. A provider's screen lists
  * each setting with its value and what it does; a row opens its picker in
  * the same message: the provider's own default, then every value the setting
  * offers, each button carrying the value it sets. A bot switch has a default
@@ -57,7 +57,7 @@ type CopyFor<C> = C extends { readonly kind: "toggle" }
       : never;
 
 type Fields<P extends ProviderId> = (typeof PROVIDER_SETTINGS)[P]["fields"] &
-  (typeof PROVIDER_SETTINGS)[P]["native"];
+  (typeof PROVIDER_SETTINGS)[P]["bot"];
 
 /** A locale's copy of one provider's settings, a key for each it offers. */
 export type SettingsCopy<P extends ProviderId> = {
