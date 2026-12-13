@@ -500,6 +500,19 @@ describe("settings.getProviders / updateProvider", () => {
       key: "nativeMemory",
       value: false,
     });
+    const codex = await call((client) =>
+      client.settings.updateProvider({
+        params: { provider: "codex" },
+        payload: { skillDescriptions: false },
+      })
+    );
+    expect(codex.settings).toContainEqual({
+      default: true,
+      key: "skillDescriptions",
+      kind: "toggle",
+      options: [true, false],
+      value: false,
+    });
   });
 
   test("sets and unsets a value it offers", async () => {

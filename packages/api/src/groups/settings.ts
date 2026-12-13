@@ -372,11 +372,11 @@ export const ProviderSettingsSchema = Schema.Struct({
     Schema.Struct({
       default: Schema.NullOr(ProviderSettingValue).annotate({
         description:
-          "The value in force while unset, for a switch the bot owns (`nativeSetup`, `nativeMemory`: a full run's own CLI setup and memory); null for the provider's own settings, whose unset value is the provider's default.",
+          "The value in force while unset, for a switch the bot owns (`nativeSetup`, `nativeMemory`: a full run's own CLI setup and memory; `skillDescriptions`: Codex shows skill descriptions); null for the provider's own settings, whose unset value is the provider's default.",
       }),
       key: Schema.String.annotate({
         description:
-          "The provider's own setting name, or the bot's switch (`nativeSetup`, `nativeMemory`).",
+          "The provider's own setting name, or the bot's switch (`nativeSetup`, `nativeMemory`, `skillDescriptions`).",
       }),
       kind: Schema.Literals(["toggle", "choice", "ladder"]),
       options: Schema.Array(ProviderSettingValue).annotate({

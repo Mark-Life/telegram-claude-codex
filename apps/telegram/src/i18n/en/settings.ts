@@ -177,6 +177,10 @@ export const settings = {
           hint: "Codex memory: Codex's built-in memory, which draws what matters from past conversations and uses it in new ones, when ~/.codex/config.toml turns it on (features.memories). Shared by you and executors. When off, the bot turns it off for your and executors' conversations even if it is on there. A rule you ask me to remember goes into AGENTS.md on Codex either way.",
           label: "Codex memory",
         },
+        skillDescriptions: {
+          hint: "Skill descriptions: whether the Codex model sees what each skill is for, or only its name. With descriptions it picks skills more accurately, at a slightly larger context. Codex only: Claude and pi always show descriptions. Applies to every conversation, groups and guests too.",
+          label: "Skill descriptions",
+        },
       },
       hint: "How Claude Code, Codex and pi work. Own setup and memory apply only to you and executors; the rest to groups and guests as well. A change applies from the next answer. The model and depth are set in My settings, /model and /effort.",
       locked:
