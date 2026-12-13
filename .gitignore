@@ -46,3 +46,6 @@ backups/
 
 # Worktrees Claude Code's EnterWorktree creates
 .claude/worktrees/
+
+# Prompts document (bun run prompts:html)
+.prompts/

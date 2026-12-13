@@ -140,18 +140,19 @@ export const currentMessageLine = (input: {
 }) =>
   `[Current message: message_id=${input.messageId}${topicPart(input.chat, input.threadId)}${markOf(input.fromOwner)}]`;
 
-/** The chat's recent messages and saved facts, for a group agent run. */
-export const buildGroupMemoryContext = async (input: {
-  chat: GroupRunChat;
-  ownerId: number;
-}) => {
-  const { chat } = input;
-  const facts = await listGroupFacts(chat.chatId);
-  const [stored, span] = await Promise.all([
-    listGroupMemory(chat.chatId, GROUP_MEMORY_MESSAGES),
-    groupMessageSpan(chat.chatId),
-  ]);
-  const lines = stored.map(renderGroupMessage(input));
+/** What a group run's memory block is built from, as the db returns it. */
+export interface GroupMemoryRows {
+  readonly facts: readonly { content: string; id: number; kind: string }[];
+  readonly span: { count: number; firstAt?: number };
+  readonly stored: readonly GroupMemoryMessage[];
+}
+
+/** The chat's recent messages and saved facts, as a group run reads them. */
+export const groupMemoryText = (
+  input: { chat: GroupRunChat; ownerId: number } & GroupMemoryRows
+) => {
+  const { chat, facts, span } = input;
+  const lines = input.stored.map(renderGroupMessage(input));
   while (lines.length > 0 && lines.join("\n").length > GROUP_MEMORY_MAX_CHARS) {
     lines.shift();
   }
@@ -173,4 +174,18 @@ export const buildGroupMemoryContext = async (input: {
     );
   }
   return parts.join("\n\n");
+};
+
+/** The chat's recent messages and saved facts, for a group agent run. */
+export const buildGroupMemoryContext = async (input: {
+  chat: GroupRunChat;
+  ownerId: number;
+}) => {
+  const { chatId } = input.chat;
+  const [facts, stored, span] = await Promise.all([
+    listGroupFacts(chatId),
+    listGroupMemory(chatId, GROUP_MEMORY_MESSAGES),
+    groupMessageSpan(chatId),
+  ]);
+  return groupMemoryText({ ...input, facts, span, stored });
 };

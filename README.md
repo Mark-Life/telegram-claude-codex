@@ -86,7 +86,10 @@ bunx turbo dev --filter=telegram
 bun run typecheck
 bun run check   # bun run fix to auto-fix
 bun test
+bun run prompts:html               # every prompt the bot sends, as one HTML page
 ```
+
+`bun run prompts:html` writes `.prompts/prompts.html` and prints its path: every text a model can receive, per run kind, provider and setting, with editable placeholder values. Open it in a browser.
 
 Every check must pass before a commit. The code layout is in `AGENTS.md`.
 

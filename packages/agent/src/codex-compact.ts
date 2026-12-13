@@ -18,7 +18,7 @@ import { runKeyOf } from "./run-registry";
 import type { AgentEvent, CompactEvent, RunContext, RunOptions } from "./types";
 
 /** What the resumed session is asked to write before it is left behind. */
-const SUMMARY_PROMPT = [
+export const SUMMARY_PROMPT = [
   "Write a handoff summary of this conversation for a fresh agent that has no",
   "history of it. Do not use any tools and do not change any files — reply with",
   "the summary only, no preamble. Cover, in order: what the user is trying to",
@@ -30,7 +30,7 @@ const SUMMARY_PROMPT = [
 ].join(" ");
 
 /** First input of the new session: context in, no work started. */
-const seedInput = (summary: string) =>
+export const seedInput = (summary: string) =>
   [
     COMPACT_SEED_OPENER,
     "",

@@ -61,6 +61,7 @@ import {
   notifyQueuedProcessing,
   sendOrUpdateQueueStatus,
 } from "./status";
+import { carriedPrompt, planFeedbackPrompt } from "./turn-blocks";
 import { activePendingPlan, getState } from "./user-state";
 import type { QueuedMessage, UserState } from "./user-state";
 import { currentRenderPolicy } from "./verbosity";
@@ -410,9 +411,7 @@ export const createRunPipeline = (
       }
     }
     const runPrompt =
-      carried === undefined
-        ? prompt
-        : `${carried}\n\nThen handle the new message:\n\n${prompt}`;
+      carried === undefined ? prompt : carriedPrompt({ carried, prompt });
     // What this run is handed while it works, and how many of those it took.
     state.steered = [];
     let unread: (() => number) | undefined;
@@ -708,7 +707,7 @@ export const createRunPipeline = (
         );
       }
       state.pendingPlan = undefined;
-      const feedbackPrompt = `Plan feedback from user: ${prompt}\n\nRevise the plan based on this feedback. Do not execute yet — present the updated plan.`;
+      const feedbackPrompt = planFeedbackPrompt(prompt);
       await runAndDrain(ctx, feedbackPrompt, state, routing);
       return;
     }
