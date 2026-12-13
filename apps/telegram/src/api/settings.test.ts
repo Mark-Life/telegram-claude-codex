@@ -257,6 +257,7 @@ describe("settings.getBot / updateBot", () => {
     expect(bot.verbosity).toBe("quiet");
     expect(bot.timeZone).toBe("Europe/Sofia");
     expect(bot.maxConcurrentRuns).toBe(4);
+    expect(bot.minModel).toBe("terra");
     expect(bot.workspace).toBeNull();
     // The account feature is off here: no write mode to show.
     expect(bot.accountWrites).toBeUndefined();
@@ -287,6 +288,21 @@ describe("settings.getBot / updateBot", () => {
     // The cache hears of every row written.
     expect(written).toContainEqual({ key: "steer", value: "off" });
     expect(written).toContainEqual({ key: "keep_session", value: "off" });
+  });
+
+  test("sets the minimum model and refuses a tier it does not offer", async () => {
+    const bot = await call((client) =>
+      client.settings.updateBot({ payload: { minModel: "luna" } })
+    );
+    expect(bot.minModel).toBe("luna");
+    expect(written).toContainEqual({ key: "min_model", value: "luna" });
+    const refused = await runtime.runPromise(
+      Effect.gen(function* () {
+        const settings = yield* SettingsService;
+        return yield* Effect.flip(settings.updateBot({ minModel: "astra" }));
+      })
+    );
+    expect(refused).toMatchObject({ field: "minModel", reason: "notOffered" });
   });
 
   test("never reads a count that is not one as no limit", async () => {

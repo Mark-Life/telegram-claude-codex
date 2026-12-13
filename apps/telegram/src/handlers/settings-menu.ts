@@ -1,5 +1,5 @@
-import { decodeProviderId } from "@workspace/agent";
-import type { OneTurnUse, ProviderId } from "@workspace/agent";
+import { decodeProviderId, MIN_TIERS, parseMinTier } from "@workspace/agent";
+import type { MinTier, OneTurnUse, ProviderId } from "@workspace/agent";
 import type { AccountWriteMode } from "@workspace/env/bot";
 import { Option } from "effect";
 import { InlineKeyboard } from "grammy";
@@ -11,7 +11,7 @@ import {
   limitLadder,
   readLimit,
 } from "../access/rate-limit";
-import { readToggle, TOGGLE_KEYS } from "../bot-settings";
+import { readCached, readToggle, TOGGLE_KEYS } from "../bot-settings";
 import { currentLanguage, LANGUAGES, t } from "../i18n";
 import { readHomeTz } from "../reminders/home-tz";
 import { readRunLimit, RUN_LIMIT_PRESETS } from "../run-limit";
@@ -161,6 +161,17 @@ const nextVerbosity = (current: Verbosity) => {
   return VERBOSITY_LEVELS[(index + 1) % VERBOSITY_LEVELS.length] ?? current;
 };
 
+const nextMinModel = (current: MinTier) =>
+  MIN_TIERS[(MIN_TIERS.indexOf(current) + 1) % MIN_TIERS.length] ?? current;
+
+/** The stored `min_model`; a failed read rejects, like a toggle's. */
+const readMinModel = async () => parseMinTier(await readCached("min_model"));
+
+const minModelLine = (tier: MinTier) => {
+  const copy = t().settings.minModel;
+  return `${copy.label}: ${copy.values[tier]}`;
+};
+
 const limitText = (limit: number) =>
   isLimited(limit) ? String(limit) : t().settings.limits.none;
 
@@ -190,21 +201,39 @@ const title = (text: string) => `<b>${escapeHtml(text)}</b>`;
 
 /** Everything the bot screen shows, read at once. */
 const readState = async (sources: MenuSources) => {
-  const [toggles, verbosity, limits, account, workspace, tz, runLimit] =
-    await Promise.all([
-      Promise.all(
-        TOGGLE_KEYS.map(async (key) => ({ key, on: await readToggle(key) }))
-      ),
-      currentVerbosity(),
-      Promise.all(
-        LIMIT_KEYS.map(async (key) => ({ key, limit: await readLimit(key) }))
-      ),
-      sources.account(),
-      workspaceLabel(),
-      readHomeTz(sources.envTz),
-      readRunLimit(sources.envRunLimit),
-    ]);
-  return { account, limits, runLimit, toggles, tz, verbosity, workspace };
+  const [
+    toggles,
+    verbosity,
+    minModel,
+    limits,
+    account,
+    workspace,
+    tz,
+    runLimit,
+  ] = await Promise.all([
+    Promise.all(
+      TOGGLE_KEYS.map(async (key) => ({ key, on: await readToggle(key) }))
+    ),
+    currentVerbosity(),
+    readMinModel(),
+    Promise.all(
+      LIMIT_KEYS.map(async (key) => ({ key, limit: await readLimit(key) }))
+    ),
+    sources.account(),
+    workspaceLabel(),
+    readHomeTz(sources.envTz),
+    readRunLimit(sources.envRunLimit),
+  ]);
+  return {
+    account,
+    limits,
+    minModel,
+    runLimit,
+    toggles,
+    tz,
+    verbosity,
+    workspace,
+  };
 };
 
 type MenuState = Awaited<ReturnType<typeof readState>>;
@@ -230,6 +259,7 @@ const botKeyboard = (state: MenuState) => {
     "verbosity",
     nextVerbosity(state.verbosity)
   );
+  row(minModelLine(state.minModel), "min_model", nextMinModel(state.minModel));
   for (const { key, limit } of state.limits) {
     row(
       `${copy.limits.labels[key]}: ${limitText(limit)}`,
@@ -281,6 +311,7 @@ const botText = (state: MenuState) => {
       `${copy.verbosity.label}: ${copy.verbosity.values[state.verbosity]}`,
       [copy.verbosity.hint]
     ),
+    block(minModelLine(state.minModel), [copy.minModel.hint]),
     block(copy.sections.limits, [
       ...state.limits.map(
         ({ key, limit }) => `${copy.limits.labels[key]}: ${limitText(limit)}`
@@ -395,8 +426,9 @@ const renderHome = async (sources: MenuSources, viewer: Viewer) => {
       .row()
       .text(copy.menu.open(copy.providers.title), "menu:prov")
       .row();
-    const [verbosity, tz, runLimit, providers] = await Promise.all([
+    const [verbosity, minModel, tz, runLimit, providers] = await Promise.all([
       currentVerbosity(),
+      readMinModel(),
       readHomeTz(sources.envTz),
       readRunLimit(sources.envRunLimit),
       providerLines(),
@@ -405,6 +437,7 @@ const renderHome = async (sources: MenuSources, viewer: Viewer) => {
       block(copy.title, [
         `${copy.language.label}: ${t().languageName}`,
         `${copy.verbosity.label}: ${copy.verbosity.values[verbosity]}`,
+        minModelLine(minModel),
         `${copy.timeZone.label}: ${tz}`,
         `${copy.runLimit.label}: ${runLimit}`,
       ]),

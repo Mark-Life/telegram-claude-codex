@@ -87,6 +87,11 @@ export const SETTING_KEYS = [
   // Agent runs allowed at once; unset means `MAX_CONCURRENT_RUNS`. Owner-only,
   // from `/settings`.
   "max_concurrent_runs",
+  // The weakest tier the model router picks: `luna`, `terra` or `sol`; unset
+  // or anything else means `terra` (`parseMinTier`). A model a person picks
+  // (`/model`, a default, a task's own) is never raised. Owner-only, from
+  // `/settings`.
+  "min_model",
   // `off` starts new conversations on the provider's default model instead of
   // asking the model router; unset or anything else means `auto`. Owner-only,
   // from the `/model` menu.

@@ -263,6 +263,38 @@ const stepUp = <T>(order: readonly T[], value: T) =>
 const atLeast = (tier: ModelTier, floor: ModelTier) =>
   MODEL_TIERS.indexOf(tier) >= MODEL_TIERS.indexOf(floor) ? tier : floor;
 
+/**
+ * The tiers the owner may set as the weakest the router picks («Минимальная
+ * модель», `min_model`). Astra is left out: it is the prose model, not a
+ * stronger Sol.
+ */
+export const MIN_TIERS = [
+  "luna",
+  "terra",
+  "sol",
+] as const satisfies readonly ModelTier[];
+
+export type MinTier = (typeof MIN_TIERS)[number];
+
+/**
+ * The weakest tier the router picks while the owner set none. Luna at low
+ * effort guessed at real work instead of doing it.
+ */
+export const DEFAULT_MIN_TIER: MinTier = "terra";
+
+/** A stored `min_model`; anything else is `DEFAULT_MIN_TIER`. */
+export const parseMinTier = (raw?: string): MinTier =>
+  MIN_TIERS.find((tier) => tier === raw) ?? DEFAULT_MIN_TIER;
+
+/** A routed pick raised to `minTier`; the effort is left as it was. */
+export const withMinTier = (
+  pick: ModelPick,
+  minTier: ModelTier
+): ModelPick => ({
+  effort: pick.effort,
+  tier: atLeast(pick.tier, minTier),
+});
+
 /** What the ledger keeps about one routing decision. */
 export interface RouteScores {
   costOfError: number;
@@ -294,7 +326,8 @@ const scoresOf = (answers: RouteAnswers["answers"]): RouteScores => ({
 });
 
 /**
- * The tier difficulty alone asks for: chat and read-only lookups on Luna,
+ * The tier difficulty alone asks for, before the owner's floor (`min_model`):
+ * chat and read-only lookups on Luna,
  * everything everyday on Terra, work past the second level of depth on Sol.
  * A lookup is depth and consequence together — "what is the weather" and "move
  * this meeting" are both one step, and only the second one can be got wrong.
@@ -345,7 +378,7 @@ const effortFor = (scores: RouteScores): RoutedEffort => {
  * model the owner picked for prose, and uncertainty about how hard a job is is
  * no reason to send it there.
  */
-export const pickFor = (scores: RouteScores): ModelPick => {
+const policyPick = (scores: RouteScores): ModelPick => {
   if (
     scores.isSmallTalk >= SMALL_TALK_YES &&
     scores.reasoningDepth < LEVEL_1 &&
@@ -370,6 +403,12 @@ export const pickFor = (scores: RouteScores): ModelPick => {
   return { effort: effortFor(scores), tier };
 };
 
+/** The policy table's pick, raised to `minTier`, the owner's floor. */
+export const pickFor = (
+  scores: RouteScores,
+  minTier: ModelTier = DEFAULT_MIN_TIER
+): ModelPick => withMinTier(policyPick(scores), minTier);
+
 /**
  * The weakest tier that reads a sent document: Luna, Haiku on Claude, gives
  * up on a file it could read. A short or missing caption judges as chat, so
@@ -377,9 +416,13 @@ export const pickFor = (scores: RouteScores): ModelPick => {
  */
 const DOCUMENT_FLOOR: ModelTier = "terra";
 
-const pickOf = (result: RouteAnswers, input: RouteInput): RoutePick => {
+const pickOf = (
+  result: RouteAnswers,
+  input: RouteInput,
+  minTier: ModelTier
+): RoutePick => {
   const scores = scoresOf(result.answers);
-  const pick = pickFor(scores);
+  const pick = pickFor(scores, minTier);
   return {
     effort: pick.effort,
     inputTokens: result.usage.input_tokens,
@@ -393,10 +436,14 @@ const pickOf = (result: RouteAnswers, input: RouteInput): RoutePick => {
 };
 
 /**
- * Route one message. `Option.none` means the router could not answer — no key,
- * no budget, a bad call — and the caller uses `ROUTER_FALLBACK`.
+ * Route one message, never below `minTier`. `Option.none` means the router
+ * could not answer — no key, no budget, a bad call — and the caller uses
+ * `ROUTER_FALLBACK`.
  */
-export const routeModel = (input: RouteInput) =>
+export const routeModel = (
+  input: RouteInput,
+  minTier: ModelTier = DEFAULT_MIN_TIER
+) =>
   input.message.trim().length === 0
     ? Effect.succeedNone
     : Effect.map(
@@ -406,5 +453,5 @@ export const routeModel = (input: RouteInput) =>
           span: "judge.model-route",
           timeoutMs: ROUTE_TIMEOUT_MS,
         }),
-        Option.map((result) => pickOf(result, input))
+        Option.map((result) => pickOf(result, input, minTier))
       );

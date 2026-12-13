@@ -1,4 +1,9 @@
-import type { OneTurnUse, ProviderId, TtsModel } from "@workspace/agent";
+import type {
+  MinTier,
+  OneTurnUse,
+  ProviderId,
+  TtsModel,
+} from "@workspace/agent";
 
 import type { LimitKey } from "../../access/rate-limit";
 import type { ToggleKey } from "../../bot-settings";
@@ -110,6 +115,14 @@ export const settings = {
           ? `${name}: как у провайдера`
           : `${name}: изменено настроек — ${changed}`,
       title: "Настройки",
+    },
+    minModel: {
+      hint: "Минимальная модель — самая слабая, которую берёт автовыбор модели. Luna — это Haiku в Claude и GPT Luna в Codex, Terra — Sonnet и GPT Terra, Sol — Opus и GPT Sol. Модель, которую человек выбрал сам (/model, «Мои настройки», модель задачи), не поднимается. На pi не действует: там нет автовыбора.",
+      label: "Минимальная модель",
+      values: { luna: "Luna", sol: "Sol", terra: "Terra" } satisfies Record<
+        MinTier,
+        string
+      >,
     },
     notOwner: "Настройки могут менять только владелец и исполнители.",
     off: "выкл",

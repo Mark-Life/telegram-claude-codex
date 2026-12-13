@@ -178,7 +178,7 @@ curl -s -H "Authorization: Bearer $KEY" https://bot.example.com/v1/settings/mine
 curl -s -X PATCH -H "Authorization: Bearer $KEY" -H 'content-type: application/json' \
   -d '{"provider":"claude","model":"sol","effort":"high"}' https://bot.example.com/v1/settings/mine
 curl -s -X PATCH -H "Authorization: Bearer $KEY" -H 'content-type: application/json' \
-  -d '{"timeZone":"Europe/Berlin","verbosity":"full","limits":{"groupRunsPerDay":"off"}}' \
+  -d '{"timeZone":"Europe/Berlin","verbosity":"full","minModel":"sol","limits":{"groupRunsPerDay":"off"}}' \
   https://bot.example.com/v1/settings/bot
 curl -s -X PATCH -H "Authorization: Bearer $KEY" -H 'content-type: application/json' \
   -d '{"provider":"claude","effort":"low"}' https://bot.example.com/v1/settings/helpers/title

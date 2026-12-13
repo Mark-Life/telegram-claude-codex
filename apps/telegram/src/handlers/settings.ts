@@ -151,6 +151,9 @@ const patchOf = (key: string, value: string): BotPatch | undefined => {
     case "verbosity": {
       return { verbosity: value };
     }
+    case "min_model": {
+      return { minModel: value };
+    }
     case "account_writes": {
       return { accountWrites: value };
     }

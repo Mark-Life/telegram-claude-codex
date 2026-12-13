@@ -100,6 +100,8 @@ When your default model is Auto, the bot picks a model on the first message of e
 | Sol | deep work; anything that touches the Ozma database or changes code | `gpt-6.2-sol`, else `gpt-6.1-sol`, else `gpt-6-sol` |
 | Astra | prose the owner will sign | `gpt-6.3-astra`, else `gpt-6.2-astra`, else `gpt-6-astra` |
 
+The router never picks below Minimum model in `/settings` (`min_model`, Terra unless changed). With the default, chat and lookups run on Terra at the same low effort. A model a person picks (`/model`, a New chats default, a task's own `--model`) is never raised. pi is never routed.
+
 A ChatGPT Go login offers only Terra and Luna. `/model` and `/effort` override the choice in one conversation.
 
 ### What a new conversation starts on
@@ -187,6 +189,7 @@ Members and guests cannot open `/settings`. Each Bot settings value is one row o
 | Voice transcripts | `voice_transcript` | `on`, `off` | on |
 | Language | `bot_language` | `ru`, `en` | `en` |
 | Detail | `verbosity` | `quiet` (only the answer), `full` (steps, drafts, time and cost) | `quiet` |
+| Minimum model | `min_model` | `luna`, `terra`, `sol`: the weakest tier the router picks | `terra` |
 | Private, per person | `private_runs_per_user` | `10`, `30`, `100`, `off` | `30` |
 | Private, total | `private_runs_per_day` | `100`, `500`, `2000`, `off` | `500` |
 | Groups, per person | `group_runs_per_user` | `10`, `30`, `100`, `off` | `30` |
