@@ -23,6 +23,7 @@ import {
   routeView,
   setRouteProject,
 } from "./session-routing";
+import { PLAN_APPROVED_PROMPT, planExecutePrompt } from "./turn-blocks";
 import { activePendingPlan, cancelPendingStart, getState } from "./user-state";
 import type { UserState } from "./user-state";
 
@@ -104,7 +105,7 @@ export const registerPlanHandlers = (
     await ctx.answerCallbackQuery({ text: t().plan.runningToast });
     await ctx.editMessageText(t().plan.runningFresh);
 
-    const prompt = `Execute the following plan. Do not re-enter plan mode.\n\n${planContent}`;
+    const prompt = planExecutePrompt(planContent);
     // The plan, not the bot's instruction, is what the new session is about.
     pipeline
       .runAndDrain(ctx, prompt, state, { kind: "text", message: planContent })
@@ -127,8 +128,7 @@ export const registerPlanHandlers = (
     await ctx.answerCallbackQuery({ text: t().plan.runningToast });
     await ctx.editMessageText(t().plan.runningResume);
 
-    const prompt =
-      "The plan has been approved. Proceed with execution. Do not re-enter plan mode.";
+    const prompt = PLAN_APPROVED_PROMPT;
     pipeline
       .runAndDrain(ctx, prompt, state)
       .catch(logRejection("plan_resume error"));

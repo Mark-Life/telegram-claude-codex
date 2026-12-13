@@ -19,6 +19,7 @@
     "format": "bun run fix",
     "lint": "bun run check",
     "prepare": "husky",
+    "prompts:html": "bun run apps/telegram/src/prompts-doc/main.ts",
     "provider-settings:sync": "bun run packages/agent/scripts/provider-settings-sync.ts",
     "typecheck": "turbo typecheck",
     "upgrade": "bun run scripts/upgrade.ts"

@@ -554,13 +554,13 @@ export const resumesPark = async (
  * for an `own` task, after the rules a silent task and one that may wait on
  * background work (`waits`) need. A resumed fire's session holds them.
  */
-const freshPrompt = ({
+export const freshPrompt = ({
   prompt,
   task,
   waits,
 }: {
   prompt: string;
-  task: TaskEntry;
+  task: Pick<TaskEntry, "chatId" | "sessionMode" | "title">;
   waits: boolean;
 }) =>
   [

@@ -82,7 +82,7 @@ export const claudeWaits = (opts: RunOptions) =>
  * to this conversation, so it is for the run's own work, never the user's
  * reminder.
  */
-const WAKEUP_PROMPT =
+export const WAKEUP_PROMPT =
   "ScheduleWakeup is only for checking back on your own work in this conversation. Anything the user wants to be reminded of goes through the bot's reminders.";
 
 /**

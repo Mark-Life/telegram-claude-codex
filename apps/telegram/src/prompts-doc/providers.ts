@@ -1,0 +1,248 @@
+import {
+  buildCodexPrompt,
+  CLAUDE_CAPABILITIES,
+  CODEX_CAPABILITIES,
+  claudePrompt,
+  isNativeRun,
+  narrowAccess,
+  PI_CAPABILITIES,
+  piPrompt,
+} from "@workspace/agent/prompts";
+import type { RunAccess, RunOptions } from "@workspace/agent/types";
+
+import { BASE_PERSONA } from "./fixtures";
+import type { Fixtures } from "./fixtures";
+import type { KindId } from "./kinds";
+import { mergeCombos } from "./merge";
+import { segment } from "./segment";
+import type { Built, Piece } from "./segment";
+import type { DocSwitch, SwitchValues } from "./types";
+import { NUMBER_SAMPLES, tokenize } from "./vars";
+
+export const PROVIDERS = ["claude", "codex", "pi"] as const;
+export type Provider = (typeof PROVIDERS)[number];
+
+/** What one run kind hands a provider: its access and its request. */
+export interface Scenario {
+  /** Account writes forced to one mode (an API run's always wait). */
+  readonly accountModes?: readonly ("confirm" | "direct")[];
+  readonly access: RunAccess;
+  readonly glue?: KindId;
+  /** The request, built per provider (a task fire differs by provider). */
+  readonly prompt: (provider: Provider) => {
+    pieces: readonly Piece[];
+    text: string;
+  };
+  readonly providers?: readonly Provider[];
+  readonly threadId?: number;
+  /** Show only the turn: the system text is a chat run's, shown elsewhere. */
+  readonly turnOnly?: boolean;
+  readonly waitForBackground: boolean;
+}
+
+const CAPS = {
+  claude: CLAUDE_CAPABILITIES,
+  codex: CODEX_CAPABILITIES,
+  pi: PI_CAPABILITIES,
+} as const;
+
+interface Toggles {
+  readonly account: "confirm" | "direct" | "out" | undefined;
+  readonly claudeMd: boolean;
+  readonly memory: boolean;
+  readonly resumed: boolean;
+  readonly setup: boolean;
+}
+
+/** Page switches for settings that change one block, defaults first. */
+export const SETTING_SWITCHES: readonly DocSwitch[] = [
+  {
+    key: "account",
+    label: "Telegram account",
+    options: [
+      { label: "Logged in, writes confirmed", value: "confirm" },
+      { label: "Logged in, writes direct", value: "direct" },
+      { label: "Logged out", value: "out" },
+    ],
+  },
+  {
+    key: "setup",
+    label: "Own setup (Claude, pi)",
+    options: [
+      { label: "On", value: "on" },
+      { label: "Off", value: "off" },
+    ],
+  },
+  {
+    key: "memory",
+    label: "Claude auto memory",
+    options: [
+      { label: "On", value: "on" },
+      { label: "Off", value: "off" },
+    ],
+  },
+  {
+    key: "claudeMd",
+    label: "Workspace has CLAUDE.md",
+    options: [
+      { label: "No", value: "no" },
+      { label: "Yes, without @AGENTS.md", value: "yes" },
+    ],
+  },
+  {
+    key: "codexTurn",
+    label: "Codex turn",
+    options: [
+      { label: "First", value: "first" },
+      { label: "Resumed", value: "resumed" },
+    ],
+  },
+];
+
+const both = (on: boolean, first: boolean) => (on ? [first, !first] : [first]);
+
+/** Every setting that can change this provider's text for this access. */
+const togglesFor = (
+  provider: Provider,
+  scenario: Scenario,
+  access: RunAccess
+): Toggles[] => {
+  const native = isNativeRun(access);
+  const accounts: Toggles["account"][] = access.telegramAccount
+    ? [...(scenario.accountModes ?? ["confirm", "direct"]), "out"]
+    : [undefined];
+  return accounts.flatMap((account) =>
+    both(provider === "claude" && native, false).flatMap((claudeMd) =>
+      both(provider === "claude" && native, true).flatMap((memory) =>
+        both(provider === "codex", false).flatMap((resumed) =>
+          both(provider !== "codex" && native, true).map((setup) => ({
+            account,
+            claudeMd,
+            memory,
+            resumed,
+            setup,
+          }))
+        )
+      )
+    )
+  );
+};
+
+/** The switch values one combination of settings stands for. */
+const whenOf = (
+  provider: Provider,
+  toggles: Toggles,
+  access: RunAccess
+): SwitchValues => {
+  const native = isNativeRun(access);
+  const when = new Map<string, string>();
+  if (toggles.account !== undefined) {
+    when.set("account", toggles.account);
+  }
+  if (native && provider !== "codex") {
+    when.set("setup", toggles.setup ? "on" : "off");
+  }
+  if (native && provider === "claude") {
+    when.set("memory", toggles.memory ? "on" : "off");
+    when.set("claudeMd", toggles.claudeMd ? "yes" : "no");
+  }
+  if (provider === "codex") {
+    when.set("codexTurn", toggles.resumed ? "resumed" : "first");
+  }
+  return Object.fromEntries(when);
+};
+
+const CHANNELS = {
+  claude: {
+    system: "System prompt (appended to Claude Code's own)",
+    turn: "User turn",
+  },
+  codex: {
+    system: "",
+    turn: "User turn (Codex has no system hook: standing blocks open the first turn)",
+  },
+  pi: { system: "System prompt (--append-system-prompt)", turn: "User turn" },
+} as const;
+
+const textsOf = (provider: Provider, opts: RunOptions, toggles: Toggles) => {
+  const ownerSettings = {
+    nativeMemory: toggles.memory,
+    nativeSetup: toggles.setup,
+  };
+  const ctx =
+    toggles.account === undefined || toggles.account === "out"
+      ? { ownerSettings }
+      : {
+          ownerSettings,
+          telegramAccount: { token: "", url: "", writes: toggles.account },
+        };
+  if (provider === "codex") {
+    return {
+      system: "",
+      turn: buildCodexPrompt(
+        toggles.resumed ? { ...opts, sessionId: "resumed" } : opts,
+        ctx
+      ),
+    };
+  }
+  const built =
+    provider === "claude" ? claudePrompt(opts, ctx) : piPrompt(opts, ctx);
+  return { system: built.system, turn: built.prompt };
+};
+
+/** Build one scenario on every provider; settings become block alternatives. */
+export const buildScenario = (
+  scenario: Scenario,
+  fixtures: Fixtures
+): Built[] =>
+  (scenario.providers ?? PROVIDERS).map((provider) => {
+    const access = narrowAccess(scenario.access, CAPS[provider]);
+    const request = scenario.prompt(provider);
+    const pieces = request.pieces.map((piece) => ({
+      ...piece,
+      text: tokenize(piece.text, fixtures.literals),
+    }));
+    const combos = togglesFor(provider, scenario, access).map((toggles) => {
+      const opts: RunOptions = {
+        access,
+        chatId: NUMBER_SAMPLES.chatId,
+        persona: BASE_PERSONA,
+        projectDir: toggles.claudeMd
+          ? fixtures.workDirWithClaudeMd
+          : fixtures.workDir,
+        prompt: request.text,
+        threadId: scenario.threadId ?? null,
+        userId: NUMBER_SAMPLES.userId,
+        waitForBackground: scenario.waitForBackground,
+      };
+      const texts = textsOf(provider, opts, toggles);
+      const cut = (text: string) =>
+        segment({
+          glue: scenario.glue,
+          pieces,
+          text: tokenize(text, fixtures.literals),
+        });
+      return {
+        parts: {
+          system:
+            scenario.turnOnly === true || texts.system.length === 0
+              ? []
+              : cut(texts.system),
+          turn: cut(texts.turn),
+        },
+        when: whenOf(provider, toggles, access),
+      };
+    });
+    const parts = (["system", "turn"] as const).flatMap((channel) => {
+      const blocks = mergeCombos(
+        combos.map((combo) => ({
+          blocks: combo.parts[channel],
+          when: combo.when,
+        }))
+      );
+      return blocks.length === 0 || CHANNELS[provider][channel].length === 0
+        ? []
+        : [{ blocks, channel: CHANNELS[provider][channel] }];
+    });
+    return { parts, when: { provider } };
+  });

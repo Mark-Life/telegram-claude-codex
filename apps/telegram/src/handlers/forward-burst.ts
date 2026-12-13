@@ -54,11 +54,29 @@ type Readers = Pick<HandlerDeps, "projectsDir" | "token"> & {
 const keyOf = (ctx: BotContext) =>
   `${getUserId(ctx)}:${routeKey(requireRoute(ctx))}`;
 
+/** The line above a forward's body: who sent it first, and when. */
+export const forwardHeader = (input: { from: string; sentAt: string }) =>
+  `[Forwarded from ${input.from}, ${input.sentAt}]`;
+
 /** Who the message came from, and when it was first sent. */
-const headerOf = (origin: NonNullable<Message["forward_origin"]>) => {
-  const sentAt = new Date(origin.date * MS_PER_SECOND).toISOString();
-  return `[Forwarded from ${forwardSenderName(origin)}, ${sentAt}]`;
-};
+const headerOf = (origin: NonNullable<Message["forward_origin"]>) =>
+  forwardHeader({
+    from: forwardSenderName(origin),
+    sentAt: new Date(origin.date * MS_PER_SECOND).toISOString(),
+  });
+
+/** A transcribed voice forward's body. */
+export const voiceForwardBody = (transcript: string) =>
+  `[Voice message transcript]\n${transcript}`;
+
+/** One prompt from a burst: its parts, under a count when there are several. */
+export const burstPrompt = (input: {
+  forwards: number;
+  parts: readonly string[];
+}) =>
+  input.forwards > 1
+    ? [`[${input.forwards} forwarded messages]`, ...input.parts].join("\n\n")
+    : input.parts.join("\n\n");
 
 /** What a forward the bot does not download says in its place. */
 const labelOf = (message: Message) => {
@@ -137,7 +155,7 @@ const bodyOf = async (readers: Readers, ctx: BotContext, message: Message) => {
   const withWords = (part: string) =>
     words === undefined ? part : `${words}\n${part}`;
   if (message.voice !== undefined) {
-    return `[Voice message transcript]\n${await readers.transcribe(ctx)}`;
+    return voiceForwardBody(await readers.transcribe(ctx));
   }
   if (message.document === undefined && message.photo === undefined) {
     return message.text ?? withWords(labelOf(message));
@@ -255,10 +273,7 @@ export const createForwardBursts = (
           item.kind === "words" ? [item.text] : []
         )
       : bodies;
-    const prompt =
-      forwards.length > 1
-        ? [`[${forwards.length} forwarded messages]`, ...parts].join("\n\n")
-        : parts.join("\n\n");
+    const prompt = burstPrompt({ forwards: forwards.length, parts });
     input.pendingWork
       .track(
         input.send({ ctx: burst.ctx, ownWords: ownWords.join("\n\n"), prompt })

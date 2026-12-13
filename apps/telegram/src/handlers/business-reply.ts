@@ -112,7 +112,7 @@ const renderContextMessage = (message: BusinessMemoryMessage) => {
   return `[${new Date(message.sentAt).toISOString()}] ${message.senderName}: ${clipped}`;
 };
 
-const buildBusinessPrompt = (input: {
+export const buildBusinessPrompt = (input: {
   callName: string;
   context: readonly BusinessMemoryMessage[];
   request: string;

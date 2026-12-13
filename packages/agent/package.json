@@ -9,7 +9,9 @@
     "./registry": "./src/registry.ts",
     "./providers": "./src/providers.ts",
     "./sandbox": "./src/sandbox/host.ts",
-    "./protected-files": "./src/protected-files.ts"
+    "./protected-files": "./src/protected-files.ts",
+    "./prompts": "./src/prompts.ts",
+    "./group-memory-tools": "./scripts/lib/group-memory-tools.ts"
   },
   "scripts": {
     "test": "bun test",

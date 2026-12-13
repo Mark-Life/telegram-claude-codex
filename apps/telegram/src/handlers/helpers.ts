@@ -161,6 +161,23 @@ export const repinMessage = async (
 /** Remove the legacy persistent command keyboard from the chat. */
 export const removedKeyboard = { remove_keyboard: true } as const;
 
+/** The replied message as a run reads it: its text, clipped, and its file. */
+export const replyContextBlock = (input: {
+  repliedAttachment: string | undefined;
+  replyText: string;
+}) => {
+  const truncated =
+    input.replyText.length > REPLY_QUOTE_MAX_CHARS
+      ? `${input.replyText.slice(0, REPLY_QUOTE_MAX_CHARS)}...`
+      : input.replyText;
+  return [
+    "[Telegram message being replied to]",
+    ...(truncated.length === 0 ? [] : [`text=${JSON.stringify(truncated)}`]),
+    ...(input.repliedAttachment === undefined ? [] : [input.repliedAttachment]),
+    "[/Telegram message being replied to]",
+  ].join("\n");
+};
+
 /** Prepend the replied-to message as context (skipping the bot's own). */
 export const buildPromptWithReplyContext = (
   ctx: Context,
@@ -180,15 +197,5 @@ export const buildPromptWithReplyContext = (
   ) {
     return userText;
   }
-  const truncated =
-    replyText.length > REPLY_QUOTE_MAX_CHARS
-      ? `${replyText.slice(0, REPLY_QUOTE_MAX_CHARS)}...`
-      : replyText;
-  const parts = [
-    "[Telegram message being replied to]",
-    ...(truncated.length === 0 ? [] : [`text=${JSON.stringify(truncated)}`]),
-    ...(repliedAttachment === undefined ? [] : [repliedAttachment]),
-    "[/Telegram message being replied to]",
-  ];
-  return `${parts.join("\n")}\n\n${userText}`;
+  return `${replyContextBlock({ repliedAttachment, replyText })}\n\n${userText}`;
 };

@@ -1,4 +1,3 @@
-import { REMINDERS_CLI } from "@workspace/agent";
 import type { RunImage } from "@workspace/agent/types";
 import { Effect } from "effect";
 import type { Context } from "grammy";
@@ -54,6 +53,12 @@ import {
   titleImplicitTopic,
 } from "./topic-titles";
 import {
+  groupRequest,
+  reminderBlock,
+  reminderPageLine,
+  withCurrentRequest,
+} from "./turn-blocks";
+import {
   assertWithinUploadCap,
   canOpenFiles,
   describeSavedUpload,
@@ -77,21 +82,15 @@ const REMINDER_RE = /(?:напомин|remind|reminder)/iu;
 /** Shorter than this, or a mistyped command, cannot be a reminder request. */
 const MIN_JUDGED_CHARS = 3;
 
-const describeReminderContext = (reminder: ReminderEntry) =>
-  `#${reminder.id}: ${reminder.text}; due=${reminder.dueAt === undefined ? "none" : new Date(reminder.dueAt).toISOString()}; timezone=${reminder.timezone}`;
-
 /**
  * The last visible /reminders page as the agent should read it: one line per
  * ordinal, so "the second one" resolves to a stable id.
  */
 const describeReminderPage = async (ids: readonly number[] = []) => {
   const lines = await Promise.all(
-    ids.map(async (id, index) => {
-      const reminder = await getReminder(id);
-      return reminder
-        ? `${index + 1} -> ${describeReminderContext(reminder)}`
-        : `${index + 1} -> #${id} (already completed)`;
-    })
+    ids.map(async (id, index) =>
+      reminderPageLine({ id, index, reminder: await getReminder(id) })
+    )
   );
   return lines.join("\n");
 };
@@ -137,32 +136,10 @@ const reminderContextFor = async (ctx: BotContext, userText: string) => {
     });
   }
   const page = await describeReminderPage(state.lastReminderPage?.ids);
-  const hasPage = page.length > 0;
   // The verdict gates the skill line, so Jev is asked whenever the word misses.
   const reminderIntent =
     REMINDER_RE.test(userText) || (await judgeReminderIntentFor(ctx, userText));
-  if (linked === undefined && !hasPage && !reminderIntent) {
-    return "";
-  }
-  const lines = ["[Private reminder context]"];
-  if (reminderIntent) {
-    lines.push("Before acting, use your bot-reminders skill.");
-  }
-  if (linked !== undefined) {
-    lines.push(
-      `This conversation is linked to ${describeReminderContext(linked)}.`
-    );
-  }
-  if (hasPage) {
-    lines.push(
-      `The last visible /reminders page had this stable order:\n${page}`
-    );
-  }
-  lines.push(
-    "Use stable ids and this CLI for any requested reminder operation:",
-    `bun ${REMINDERS_CLI} <list|show|add|update|done> [args]`
-  );
-  return lines.join("\n");
+  return reminderBlock({ intent: reminderIntent, linked, page });
 };
 
 /**
@@ -328,16 +305,19 @@ const groupPrompt = async (
     username: "username" in chat ? chat.username : undefined,
   };
   const messageId = ctx.msg?.message_id;
-  const current =
-    messageId === undefined
-      ? ""
-      : `${currentMessageLine({
-          chat: runChat,
-          fromOwner: ctx.from?.id === ownerId,
-          messageId,
-          threadId: threadIdOf(ctx) ?? undefined,
-        })}\n`;
-  return `${await buildGroupMemoryContext({ chat: runChat, ownerId })}\n\n${current}[Current request]\n${unmarked(request)}`;
+  return groupRequest({
+    current:
+      messageId === undefined
+        ? undefined
+        : currentMessageLine({
+            chat: runChat,
+            fromOwner: ctx.from?.id === ownerId,
+            messageId,
+            threadId: threadIdOf(ctx) ?? undefined,
+          }),
+    memory: await buildGroupMemoryContext({ chat: runChat, ownerId }),
+    request: unmarked(request),
+  });
 };
 
 export const registerMessageHandlers = (
@@ -534,10 +514,10 @@ export const registerMessageHandlers = (
       ctx.chat.type !== "private"
         ? ctx.chat
         : undefined;
-    const requestWithReminderContext =
-      reminderContext.length === 0
-        ? prompt
-        : `${reminderContext}\n\n[Current request]\n${prompt}`;
+    const requestWithReminderContext = withCurrentRequest(
+      reminderContext,
+      prompt
+    );
     const fullPrompt = groupChat
       ? await groupPrompt(ctx, {
           chat: groupChat,

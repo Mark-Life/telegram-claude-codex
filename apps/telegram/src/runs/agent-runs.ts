@@ -192,7 +192,10 @@ const keptResult = (text: string) =>
     : { text, truncated: false };
 
 /** What a run is told: the API frame, the prompt, and the fenced input. */
-const promptOf = (request: RunRequest, keyName: string) =>
+export const promptOf = (
+  request: Pick<RunRequest, "deliver" | "input" | "prompt">,
+  keyName: string
+) =>
   [
     apiRunPrompt({ deliver: request.deliver, keyName }),
     request.prompt,
@@ -214,7 +217,10 @@ const delivers = (deliver: ApiRunDelivery, text: string) => {
  * for `guest`), low priority, no session kept, and scratch where the
  * decision says so. Never more than that decision.
  */
-const accessOf = (request: RunRequest, tier: Tier) => {
+export const apiRunAccess = (
+  request: Pick<RunRequest, "profile">,
+  tier: Tier
+) => {
   const asTier: Tier = request.profile === "guest" ? "guest" : tier;
   const decision = runAccessFor({ surface: "private", tier: asTier });
   const access: RunAccess = {
@@ -376,7 +382,10 @@ const make = (deps: {
       Effect.gen(function* () {
         const { request, requester, row, run } = input;
         const { userId } = requester;
-        const { access, asTier, scratch } = accessOf(request, requester.tier);
+        const { access, asTier, scratch } = apiRunAccess(
+          request,
+          requester.tier
+        );
         const ran: RunFacts = {};
         const ends: RunEnding = {};
         // A guest-profile run gets an empty directory of its own: the
