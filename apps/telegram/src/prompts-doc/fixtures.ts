@@ -2,7 +2,13 @@ import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
-import type { RunPersona } from "@workspace/agent/types";
+import type {
+  PromptLanguage,
+  RunPerson,
+  RunPersona,
+  RunUser,
+  RunUserTier,
+} from "@workspace/agent/types";
 
 import { REPO_ROOT } from "./sources";
 import { FIXTURE_TIME, NUMBER_SAMPLES, token } from "./vars";
@@ -69,28 +75,31 @@ export const writeFixtures = (): Fixtures => {
   };
 };
 
-export const BASE_PERSONA: RunPersona = {
-  callName: token("callName"),
-  gender: "male",
-  ownerName: token("ownerName"),
+/** The bot's owner, as every run names them. */
+const OWNER: RunPerson = {
+  id: NUMBER_SAMPLES.ownerId,
+  name: token("ownerName"),
+  username: token("ownerUsername"),
 };
 
-/** The persona switches and the persona each value pair stands for. */
-export const PERSONAS = [
-  { persona: BASE_PERSONA, when: { gender: "male", owner: "set" } },
-  {
-    persona: { ...BASE_PERSONA, gender: "female" },
-    when: { gender: "female", owner: "set" },
-  },
-  {
-    persona: { ...BASE_PERSONA, ownerName: undefined },
-    when: { gender: "male", owner: "unset" },
-  },
-  {
-    persona: { ...BASE_PERSONA, gender: "female", ownerName: undefined },
-    when: { gender: "female", owner: "unset" },
-  },
-] as const satisfies readonly {
-  persona: RunPersona;
-  when: Record<string, string>;
-}[];
+/** The persona of one language and gender. */
+export const personaFor = (input: {
+  gender: RunPersona["gender"];
+  language: PromptLanguage;
+}): RunPersona => ({
+  callName: token("callName"),
+  gender: input.gender,
+  language: input.language,
+  owner: OWNER,
+});
+
+/** The user a run works for: the owner, or another person of `tier`. */
+export const userOf = (tier: RunUserTier): RunUser =>
+  tier === "owner"
+    ? { ...OWNER, tier }
+    : {
+        id: NUMBER_SAMPLES.userId,
+        name: token("userName"),
+        tier,
+        username: token("userUsername"),
+      };

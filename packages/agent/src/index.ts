@@ -23,7 +23,6 @@ export {
   apiInputPrompt,
   apiRunPrompt,
   boundTaskPrompt,
-  REMINDERS_CLI,
   silentTaskPrompt,
   SKIP_OUTPUT,
   TASK_FAILED_PREFIX,

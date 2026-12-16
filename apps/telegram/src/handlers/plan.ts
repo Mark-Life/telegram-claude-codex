@@ -23,7 +23,7 @@ import {
   routeView,
   setRouteProject,
 } from "./session-routing";
-import { PLAN_APPROVED_PROMPT, planExecutePrompt } from "./turn-blocks";
+import { planApprovedPrompt, planExecutePrompt } from "./turn-blocks";
 import { activePendingPlan, cancelPendingStart, getState } from "./user-state";
 import type { UserState } from "./user-state";
 
@@ -128,7 +128,7 @@ export const registerPlanHandlers = (
     await ctx.answerCallbackQuery({ text: t().plan.runningToast });
     await ctx.editMessageText(t().plan.runningResume);
 
-    const prompt = PLAN_APPROVED_PROMPT;
+    const prompt = planApprovedPrompt();
     pipeline
       .runAndDrain(ctx, prompt, state)
       .catch(logRejection("plan_resume error"));

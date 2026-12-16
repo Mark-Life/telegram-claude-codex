@@ -1,6 +1,5 @@
-import { REMINDERS_CLI } from "@workspace/agent";
-
 import type { ReminderEntry } from "../db";
+import { promptCopy } from "../i18n";
 
 /** One reminder as a run reads it. */
 export const describeReminderContext = (
@@ -15,13 +14,13 @@ export const reminderPageLine = (input: {
   reminder: Parameters<typeof describeReminderContext>[0] | undefined;
 }) =>
   input.reminder === undefined
-    ? `${input.index + 1} -> #${input.id} (already completed)`
+    ? `${input.index + 1} -> #${input.id} ${promptCopy().reminders.done}`
     : `${input.index + 1} -> ${describeReminderContext(input.reminder)}`;
 
 /**
  * The per-turn reminder block: the skill line on a reminder request, the
- * reminder this conversation is linked to, the last `/reminders` page, and
- * the CLI. Empty when none of the three applies.
+ * reminder this conversation is linked to and the last `/reminders` page.
+ * The CLI's path is in the skill. Empty when none of the three applies.
  */
 export const reminderBlock = (input: {
   intent: boolean;
@@ -31,27 +30,22 @@ export const reminderBlock = (input: {
   if (input.linked === undefined && input.page.length === 0 && !input.intent) {
     return "";
   }
+  const copy = promptCopy().reminders;
   return [
-    "[Private reminder context]",
-    ...(input.intent ? ["Before acting, use your bot-reminders skill."] : []),
+    copy.header,
+    ...(input.intent ? [copy.useSkill] : []),
     ...(input.linked === undefined
       ? []
-      : [
-          `This conversation is linked to ${describeReminderContext(input.linked)}.`,
-        ]),
-    ...(input.page.length > 0
-      ? [
-          `The last visible /reminders page had this stable order:\n${input.page}`,
-        ]
-      : []),
-    "Use stable ids and this CLI for any requested reminder operation:",
-    `bun ${REMINDERS_CLI} <list|show|add|update|done> [args]`,
+      : [copy.linked(describeReminderContext(input.linked))]),
+    ...(input.page.length > 0 ? [copy.page(input.page)] : []),
   ].join("\n");
 };
 
 /** A per-turn block, then the request it came with. */
 export const withCurrentRequest = (block: string, request: string) =>
-  block.length === 0 ? request : `${block}\n\n[Current request]\n${request}`;
+  block.length === 0
+    ? request
+    : `${block}\n\n${promptCopy().currentRequest}\n${request}`;
 
 /** A group run's request: the chat's memory, the message it answers, the request. */
 export const groupRequest = (input: {
@@ -59,20 +53,19 @@ export const groupRequest = (input: {
   memory: string;
   request: string;
 }) =>
-  `${input.memory}\n\n${input.current === undefined ? "" : `${input.current}\n`}[Current request]\n${input.request}`;
+  `${input.memory}\n\n${input.current === undefined ? "" : `${input.current}\n`}${promptCopy().currentRequest}\n${input.request}`;
 
 /** Work a parked run left behind, then the message that came after it. */
 export const carriedPrompt = (input: { carried: string; prompt: string }) =>
-  `${input.carried}\n\nThen handle the new message:\n\n${input.prompt}`;
+  `${input.carried}\n\n${promptCopy().carried}\n\n${input.prompt}`;
 
 /** The owner's answer to a plan, which asks for a revised plan. */
 export const planFeedbackPrompt = (feedback: string) =>
-  `Plan feedback from user: ${feedback}\n\nRevise the plan based on this feedback. Do not execute yet — present the updated plan.`;
+  promptCopy().plan.feedback(feedback);
 
 /** A plan run in a new session. */
 export const planExecutePrompt = (plan: string) =>
-  `Execute the following plan. Do not re-enter plan mode.\n\n${plan}`;
+  promptCopy().plan.execute(plan);
 
 /** A plan run in the session that wrote it. */
-export const PLAN_APPROVED_PROMPT =
-  "The plan has been approved. Proceed with execution. Do not re-enter plan mode.";
+export const planApprovedPrompt = () => promptCopy().plan.approved;

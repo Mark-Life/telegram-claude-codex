@@ -118,7 +118,6 @@ export const buildCodexPrompt = (
   const { routing, system, request } = buildRunPrompt(opts, ctx, {
     native: codexRules(opts, ctx?.ownerSettings),
     planFile: CODEX_PLAN_FILE,
-    skillsListed: true,
   });
   if (isSet(opts.sessionId)) {
     return routing.length === 0 ? request : `${routing}\n\n${request}`;

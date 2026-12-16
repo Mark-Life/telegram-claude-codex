@@ -1,5 +1,6 @@
 import type { Context } from "grammy";
 
+import { promptCopy } from "../i18n";
 import { logError } from "../log";
 import { TelegramBotError, tgBestEffort } from "../telegram/bridge";
 
@@ -170,11 +171,12 @@ export const replyContextBlock = (input: {
     input.replyText.length > REPLY_QUOTE_MAX_CHARS
       ? `${input.replyText.slice(0, REPLY_QUOTE_MAX_CHARS)}...`
       : input.replyText;
+  const tag = promptCopy().reply;
   return [
-    "[Telegram message being replied to]",
+    `[${tag}]`,
     ...(truncated.length === 0 ? [] : [`text=${JSON.stringify(truncated)}`]),
     ...(input.repliedAttachment === undefined ? [] : [input.repliedAttachment]),
-    "[/Telegram message being replied to]",
+    `[/${tag}]`,
   ].join("\n");
 };
 

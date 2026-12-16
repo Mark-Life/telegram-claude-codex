@@ -12,7 +12,8 @@ import {
 } from "../db/bridge";
 import { t } from "../i18n";
 import { logError } from "../log";
-import { loadPersona } from "../persona";
+import { runUserOf } from "../people";
+import { loadRunPersona } from "../persona";
 import { forgetPark } from "../runs/continuation";
 import { AGENTS_STOP_RE, isLiveAgentStatus } from "../telegram/agent-status";
 import { tgBestEffort } from "../telegram/bridge";
@@ -327,12 +328,13 @@ export const registerSessionCommands = (
           chatId: state.chatId,
           effort: pick.effort,
           model: pick.model,
-          persona: await loadPersona(),
+          persona: await loadRunPersona(),
           projectDir: project,
           // Compaction carries no user turn; the provider supplies its own input.
           prompt: "",
           sessionId,
           threadId: state.threadId,
+          user: runUserOf({ id: state.userId, tier: accessOf(ctx).tier }),
           userId: state.userId,
         });
       } catch (error) {

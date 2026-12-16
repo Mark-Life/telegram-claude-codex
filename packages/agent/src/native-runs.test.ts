@@ -77,9 +77,15 @@ const MEMORY_OFF = { nativeMemory: false };
 const optsWith = (access: RunAccess, projectDir = PROJECT_DIR): RunOptions => ({
   access,
   chatId: 111,
-  persona: { callName: "Саша", gender: "female", ownerName: undefined },
+  persona: {
+    callName: "Assistant",
+    gender: "female",
+    language: "en",
+    owner: { name: "Owner" },
+  },
   projectDir,
   prompt: "hello",
+  user: { tier: "owner" },
   userId: 111,
 });
 

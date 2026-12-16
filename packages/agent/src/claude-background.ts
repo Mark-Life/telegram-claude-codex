@@ -6,7 +6,8 @@ import type {
 import { Option, Schema } from "effect";
 
 import type { FollowUps } from "./follow-ups";
-import type { BackgroundPending, RunContext } from "./types";
+import { continuationText } from "./prompt-copy/run";
+import type { BackgroundPending, PromptLanguage, RunContext } from "./types";
 
 const MS_PER_MINUTE = 60_000;
 const IDLE_CAP_MINUTES = 70;
@@ -212,33 +213,31 @@ export const backgroundWait = (
  * its own prompt, the turn the CLI would have run; one still ahead is set
  * again for the time it had left.
  */
-export const continuationPrompt = (pending: BackgroundPending, now: number) => {
-  const work = [
-    ...pending.workflows.map(
-      (workflow) =>
-        `- Workflow ${JSON.stringify(workflow.name)}: relaunch it with Workflow({scriptPath: ${JSON.stringify(workflow.scriptPath)}, resumeFromRunId: ${JSON.stringify(workflow.runId)}}).`
-    ),
-    ...pending.tasks.map(
-      (task) =>
-        `- ${task.type}: ${task.description}. Start it again only if it is still needed.`
-    ),
-  ];
-  const parts = [
-    "The bot restarted while this conversation waited on its background work, and that work stopped with it.",
-  ];
-  if (work.length > 0) {
-    parts.push(
-      `Pick it up again:\n${work.join("\n")}\nThen carry on as you would have once it reported.`
-    );
-  }
-  const { wakeup } = pending;
-  if (wakeup !== undefined) {
-    const left = Math.ceil((wakeup.scheduledFor - now) / MS_PER_MINUTE);
-    parts.push(
-      left <= 0
-        ? `Your ScheduleWakeup could not fire in the old session. It was due ${-left} minute(s) ago; check that what it was for still holds before acting on it. Its prompt was:\n\n${wakeup.prompt}`
-        : `Your ScheduleWakeup was lost too. It was due in ${left} minute(s); set it again for that time if you still need it. Its prompt was:\n\n${wakeup.prompt}`
-    );
-  }
-  return parts.join("\n\n");
-};
+export const continuationPrompt = (
+  pending: BackgroundPending,
+  now: number,
+  language: PromptLanguage
+) =>
+  continuationText(language, {
+    wakeup:
+      pending.wakeup === undefined
+        ? undefined
+        : {
+            minutes: Math.ceil(
+              (pending.wakeup.scheduledFor - now) / MS_PER_MINUTE
+            ),
+            prompt: pending.wakeup.prompt,
+          },
+    work: [
+      ...pending.workflows.map((workflow) => ({
+        kind: "workflow" as const,
+        name: workflow.name,
+        resume: `Workflow({scriptPath: ${JSON.stringify(workflow.scriptPath)}, resumeFromRunId: ${JSON.stringify(workflow.runId)}})`,
+      })),
+      ...pending.tasks.map((task) => ({
+        description: task.description,
+        kind: "task" as const,
+        type: task.type,
+      })),
+    ],
+  });

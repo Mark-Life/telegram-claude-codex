@@ -2,6 +2,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
 import { getProvider, narrowAccess } from "@workspace/agent";
+import { everyLanguage } from "@workspace/agent/prompt-copy";
 import { runsInView } from "@workspace/agent/sandbox";
 import { RUN_IMAGE_TYPES } from "@workspace/agent/types";
 import type { RunImage } from "@workspace/agent/types";
@@ -11,7 +12,7 @@ import { accessOf } from "../access/context";
 import { runAccessFor } from "../access/run-access";
 import { scratchDirOf } from "../access/scratch";
 import type { GroupFileKind } from "../db";
-import { t } from "../i18n";
+import { promptCopy, t } from "../i18n";
 import { logError, logInfo } from "../log";
 import { tg } from "../telegram/bridge";
 import type { HandlerDeps, PromptRouting, RunPipeline } from "./deps";
@@ -297,28 +298,34 @@ export const saveUploadedFile = async (
   return saved;
 };
 
-/** The markers around a `describeSavedUpload` block. */
-const UPLOAD_OPEN = "[Incoming Telegram attachment]";
-const UPLOAD_CLOSE = "[/Incoming Telegram attachment]";
+/**
+ * The tag around a `describeSavedUpload` block, in every language and in the
+ * words a block an older prompt kept was written with.
+ */
+const UPLOAD_TAGS = [
+  ...everyLanguage((copy) => copy.attachment),
+  "Incoming Telegram attachment",
+];
 const UPLOAD_BLOCK_RE = new RegExp(
-  `${RegExp.escape(UPLOAD_OPEN)}[\\s\\S]*?${RegExp.escape(UPLOAD_CLOSE)}`,
+  UPLOAD_TAGS.map((tag) => {
+    const escaped = RegExp.escape(tag);
+    return `\\[${escaped}\\][\\s\\S]*?\\[/${escaped}\\]`;
+  }).join("|"),
   "gu"
 );
 
-/** Machine-readable provenance included verbatim in the agent's prompt. */
-export const describeSavedUpload = (saved: SavedUpload) =>
-  [
-    UPLOAD_OPEN,
+/** The saved file, as the run reads it: what it is and where it lies. */
+export const describeSavedUpload = (saved: SavedUpload) => {
+  const tag = promptCopy().attachment;
+  return [
+    `[${tag}]`,
     `kind=${saved.kind}`,
     `original_filename=${JSON.stringify(saved.originalFilename)}`,
     `absolute_path=${JSON.stringify(saved.absolutePath)}`,
     ...(saved.textPath === undefined ? [] : [pdfTextLine(saved.textPath)]),
-    `telegram_chat_id=${saved.chatId}`,
-    `telegram_user_id=${saved.userId}`,
-    `telegram_thread_id=${saved.threadId ?? "main"}`,
-    `telegram_message_id=${saved.messageId}`,
-    UPLOAD_CLOSE,
+    `[/${tag}]`,
   ].join("\n");
+};
 
 /** Whether `text` carries a `describeSavedUpload` block of a document. */
 export const carriesDocument = (text: string) =>

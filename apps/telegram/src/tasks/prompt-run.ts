@@ -39,9 +39,10 @@ import { taskRunFor } from "../handlers/model-route";
 import type { RoutedRun } from "../handlers/model-route";
 import { startProviderOf } from "../handlers/route-provider";
 import { sendToNotifyRoute } from "../handlers/workspace";
-import { t } from "../i18n";
+import { currentLanguage, t } from "../i18n";
 import { logInfo } from "../log";
-import { loadPersona } from "../persona";
+import { runUserOf } from "../people";
+import { loadRunPersona } from "../persona";
 import {
   isRestarting,
   MAX_CONTINUATIONS,
@@ -220,6 +221,11 @@ const taskAccess = async (
     taskAuthor: holds
       ? { author: task.author ?? "executor", userId: writerId ?? ownerId }
       : undefined,
+    user: runUserOf({
+      id: writerId ?? ownerId,
+      tier: writer ?? (task.author === "executor" ? "executor" : "owner"),
+      username: stored?.username,
+    }),
   };
 };
 
@@ -564,10 +570,10 @@ export const freshPrompt = ({
   waits: boolean;
 }) =>
   [
-    ...(waits ? [taskWaitPrompt()] : []),
-    ...(task.chatId === undefined ? [silentTaskPrompt()] : []),
+    ...(waits ? [taskWaitPrompt(currentLanguage())] : []),
+    ...(task.chatId === undefined ? [silentTaskPrompt(currentLanguage())] : []),
     task.sessionMode === "own"
-      ? boundTaskPrompt({ prompt, title: task.title })
+      ? boundTaskPrompt(currentLanguage(), { prompt, title: task.title })
       : prompt,
   ].join("\n\n");
 
@@ -717,7 +723,7 @@ export const runTaskPrompt = async ({
   const slot = scheduledRunKey({ ...deps, taskId: task.id });
   // A fresh fire's Claude transcript, kept only for a restart to continue.
   const notesSession = !keeps && provider === "claude" && fullAccess;
-  const persona = await loadPersona();
+  const persona = await loadRunPersona();
   haltIfStopped(task, fire);
   const options = {
     ...slot,
@@ -733,7 +739,7 @@ export const runTaskPrompt = async ({
             task,
             waits: provider === "claude" && fullAccess,
           })
-        : continuationPrompt(parked.pending, Date.now()),
+        : continuationPrompt(parked.pending, Date.now(), currentLanguage()),
     sessionId:
       parked?.sessionId ??
       (keeps && task.sessionProvider === provider ? task.sessionId : undefined),

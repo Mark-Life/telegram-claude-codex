@@ -11,11 +11,7 @@ export {
   isOperatorRun,
 } from "./bot-skills";
 export { continuationPrompt } from "./claude-background";
-export {
-  CLAUDE_CAPABILITIES,
-  claudePrompt,
-  WAKEUP_PROMPT,
-} from "./claude-options";
+export { CLAUDE_CAPABILITIES, claudePrompt } from "./claude-options";
 export { seedInput, SUMMARY_PROMPT } from "./codex-compact";
 export { buildFormatPrompt } from "./codex-format";
 export { buildJudgePrompt } from "./codex-judge";

@@ -10,7 +10,8 @@ import { readToggle } from "../bot-settings";
 import { recordGroupMemory } from "../db/bridge";
 import { t } from "../i18n";
 import { logInfo } from "../log";
-import { loadPersona } from "../persona";
+import { runUserOf } from "../people";
+import { loadPersona, loadRunPersona } from "../persona";
 import {
   carriedContinuation,
   forgetPark,
@@ -393,7 +394,11 @@ export const createRunPipeline = (
       turns: null,
     };
     let meta = pendingRunMeta({ decision, prompt, provider, state });
-    const persona = await loadPersona();
+    const persona = await loadRunPersona();
+    const user = runUserOf({
+      id: origin.ctx?.from?.id ?? state.userId,
+      tier: access.tier,
+    });
     // A run on a slot whose resume has not run yet takes the pending
     // background work along: a user's message, or a task fired into the
     // conversation. A resume itself (continuation 1 or more) is that work.
@@ -435,6 +440,7 @@ export const createRunPipeline = (
         routing,
         state,
         taskAuthor: taskStampFor({ tier: access.tier, userId: state.userId }),
+        user,
       });
       ({ meta, unread } = run);
       rec.sessionId = run.sessionId ?? null;

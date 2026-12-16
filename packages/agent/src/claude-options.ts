@@ -78,14 +78,6 @@ export const claudeWaits = (opts: RunOptions) =>
   opts.access.sandbox === "danger-full-access";
 
 /**
- * What a run that waits is told about `ScheduleWakeup`: the wake-up belongs
- * to this conversation, so it is for the run's own work, never the user's
- * reminder.
- */
-export const WAKEUP_PROMPT =
-  "ScheduleWakeup is only for checking back on your own work in this conversation. Anything the user wants to be reminded of goes through the bot's reminders.";
-
-/**
  * What a run loads of the account's own setup (`nativeSetupOf`): only a
  * full run does. The owner's settings are absent for a helper turn.
  */
@@ -180,16 +172,12 @@ export const claudePrompt = (
 ) => {
   const { request, routing, system } = buildRunPrompt(opts, ctx, {
     native: claudeRules(opts, ctx.ownerSettings),
-    skillsListed: true,
     userRules: path.join(claudeConfigDir(), "CLAUDE.md"),
   });
   const prompt = [routing, request].filter((part) => part.length > 0);
   return {
     prompt: claudeInert(opts)(prompt.join("\n\n")),
-    system: [
-      ...system,
-      ...(claudeWakes(opts, ctx.ownerSettings) ? [WAKEUP_PROMPT] : []),
-    ].join("\n\n"),
+    system: system.join("\n\n"),
   };
 };
 

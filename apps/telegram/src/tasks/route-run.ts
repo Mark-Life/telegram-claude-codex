@@ -24,6 +24,7 @@ import {
 } from "../handlers/user-state";
 import type { UserState } from "../handlers/user-state";
 import { workspaceChatId } from "../handlers/workspace";
+import { currentLanguage } from "../i18n";
 import { logInfo } from "../log";
 import { sendTo } from "../telegram/bridge";
 import type { Route } from "../telegram/route";
@@ -268,7 +269,7 @@ export const runInRoute = async (input: {
       },
       route: target.route,
     };
-    const prompt = boundTaskPrompt({
+    const prompt = boundTaskPrompt(currentLanguage(), {
       prompt: input.prompt ?? task.payload,
       title: task.title,
     });

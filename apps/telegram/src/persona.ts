@@ -1,3 +1,5 @@
+import type { RunPersona } from "@workspace/agent/types";
+
 /**
  * Who the bot is in the copy people read: its name, its grammatical gender and
  * whose assistant it is. All three are settings the owner changes through
@@ -6,8 +8,9 @@
  * unset owner name drops every clause that would mention the owner.
  */
 import { getSetting } from "./db/bridge";
-import { LANGUAGES, stringsFor, t } from "./i18n";
+import { currentLanguage, LANGUAGES, stringsFor, t } from "./i18n";
 import type { PersonaGender } from "./i18n/ru-grammar";
+import { ownerPerson } from "./people";
 
 export interface Persona {
   readonly callName: string;
@@ -62,4 +65,23 @@ export const loadPersona = async () => {
     getSetting("owner_name"),
   ]);
   return personaOf({ callName, gender, ownerName });
+};
+
+/**
+ * The persona as a run is told it: the bot's language decides the language
+ * of every prompt, and the owner is named by the `owner_name` setting, else
+ * by their Telegram name.
+ */
+export const loadRunPersona = async (): Promise<RunPersona> => {
+  const persona = await loadPersona();
+  const owner = ownerPerson();
+  return {
+    callName: persona.callName,
+    gender: persona.gender,
+    language: currentLanguage(),
+    owner:
+      persona.ownerName === undefined
+        ? owner
+        : { ...owner, name: persona.ownerName },
+  };
 };

@@ -77,7 +77,6 @@ export const piPrompt = (
                 of: [path.join(opts.projectDir, MEMORY_FILE), userRules],
               },
             },
-      skillsListed: false,
       userRules,
     }
   );

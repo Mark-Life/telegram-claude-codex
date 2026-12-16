@@ -29,9 +29,11 @@ Ask in words, for example "remind me tomorrow at 9 to call the bank", or "move i
 
 The bot speaks English by default. To switch to Russian, use `/settings` → Language. No restart is needed.
 
-The switch changes the bot's own text: menus, buttons, notices and errors. The agent's answer language is separate: add a rule to `AGENTS.md` in the work directory, for example "Always answer in English".
+The switch changes the bot's own text (menus, buttons, notices and errors) and every instruction the bot gives the agent: an English bot sends no Russian. The agent's answer language is separate: add a rule to `AGENTS.md` in the work directory, for example "Always answer in English".
 
 The bot's name in Telegram does not change with the language. `profile-cli.ts set-persona` sets the name and gender. `set-persona --gender female` makes the bot speak of itself in the feminine.
+
+Every run is told the bot's name (and, in Russian, its gender) and its owner. Every turn names the person the run works for: name, Telegram username, id and whether they are the owner, an executor or someone else.
 
 ### Files and replies
 

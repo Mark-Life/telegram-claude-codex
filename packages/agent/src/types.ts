@@ -365,15 +365,34 @@ export const LIGHT_ACCESS = {
   workspaceMemory: "none",
 } as const satisfies RunAccess;
 
+/** The language of every prompt text the bot writes: the bot's language. */
+export type PromptLanguage = "en" | "ru";
+
+/** A Telegram user as a run names them; any part may be unknown. */
+export interface RunPerson {
+  readonly id?: number;
+  readonly name?: string;
+  readonly username?: string;
+}
+
 /**
  * Who the bot is in a run: the name it answers to, the grammatical gender it
- * uses for itself, and whose assistant it is. The host reads it from the
- * owner's settings; unset owner name means the run names no owner.
+ * uses for itself (told only where the language marks it), the language of
+ * the bot's prompts, and the owner of the bot.
  */
 export interface RunPersona {
   readonly callName: string;
   readonly gender: "female" | "male";
-  readonly ownerName: string | undefined;
+  readonly language: PromptLanguage;
+  readonly owner: RunPerson;
+}
+
+/** How a run tells the user apart: the owner, an executor, anyone else. */
+export type RunUserTier = "executor" | "other" | "owner";
+
+/** The person a run works for now. */
+export interface RunUser extends RunPerson {
+  readonly tier: RunUserTier;
 }
 
 /** Options passed to a provider run, normalized across providers */
@@ -406,6 +425,11 @@ export interface RunOptions extends RunKey {
    * itself in the same name and gender as an owner run.
    */
   persona: RunPersona;
+  /**
+   * The person the run works for: the sender of the message, a task's
+   * author, an API key's holder. Told on every turn, since it can change.
+   */
+  user: RunUser;
   /**
    * What a `light` run is pinned to instead of the provider's own
    * `lightPick`, in the router's terms so it holds on any provider: the
