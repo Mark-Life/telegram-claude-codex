@@ -2,7 +2,7 @@ import { InlineKeyboard } from "grammy";
 import type { Context } from "grammy";
 
 import { accessOf } from "../access/context";
-import { t } from "../i18n";
+import { promptCopy, t } from "../i18n";
 import { logError } from "../log";
 import type { HandlerDeps, PromptRouting, RunPipeline } from "./deps";
 import {
@@ -101,7 +101,7 @@ const buildComposeMessage = async (
   if (message.forward_origin) {
     const text = message.text ?? message.caption ?? "";
     return {
-      content: `[Forwarded from ${forwardSenderName(message.forward_origin)}]\n${text}`,
+      content: `[${promptCopy().forward.from(forwardSenderName(message.forward_origin))}]\n${text}`,
       type: "forwarded",
     };
   }

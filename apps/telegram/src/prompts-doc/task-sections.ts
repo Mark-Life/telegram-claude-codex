@@ -6,11 +6,10 @@ import {
   scheduledAccessFor,
 } from "../access/run-access";
 import { buildBusinessPrompt } from "../handlers/business-reply";
-import { switchLanguage } from "../i18n";
+import { currentLanguage } from "../i18n";
 import { promptOf, apiRunAccess } from "../runs/agent-runs";
 import { freshPrompt } from "../tasks/prompt-run";
 import type { Fixtures } from "./fixtures";
-import { BASE_PERSONA } from "./fixtures";
 import type { Provider } from "./providers";
 import { runSection } from "./section";
 import type { Labelled } from "./section";
@@ -43,6 +42,7 @@ const task = (
     access: Labelled["scenario"]["access"];
     chatId?: number;
     sessionMode?: "own" | "route";
+    tier?: "executor";
   }
 ): Labelled => ({
   id,
@@ -50,6 +50,7 @@ const task = (
   scenario: {
     access: input.access,
     prompt: fire({ chatId: input.chatId, sessionMode: input.sessionMode }),
+    tier: input.tier,
     waitForBackground: true,
   },
 });
@@ -88,6 +89,7 @@ export const taskSection = (
           writer: "executor",
         }),
         chatId: NUMBER_SAMPLES.chatId,
+        tier: "executor",
       }),
       {
         id: "route",
@@ -96,7 +98,7 @@ export const taskSection = (
           access: runAccessFor({ surface: "private", tier: "owner" }).agent,
           prompt: () => ({
             pieces: [TASK_PROMPT],
-            text: boundTaskPrompt({
+            text: boundTaskPrompt(currentLanguage(), {
               prompt: TASK_PROMPT.text,
               title: token("taskTitle"),
             }),
@@ -129,11 +131,17 @@ const api = (
         API_PROMPT,
         ...(input.input === undefined
           ? []
-          : [{ kind: "apiInput", text: apiInputPrompt(input.input) } as const]),
+          : [
+              {
+                kind: "apiInput",
+                text: apiInputPrompt(currentLanguage(), input.input),
+              } as const,
+            ]),
       ],
       text: promptOf(
         { deliver: input.deliver, input: input.input, prompt: API_PROMPT.text },
-        token("apiKeyName")
+        token("apiKeyName"),
+        currentLanguage()
       ),
     }),
     waitForBackground: false,
@@ -175,7 +183,7 @@ export const apiSection = (
 
 const businessText = () =>
   buildBusinessPrompt({
-    callName: BASE_PERSONA.callName,
+    callName: token("callName"),
     context: [
       {
         businessConnectionId: "conn",
@@ -193,37 +201,29 @@ const businessText = () =>
     request: token("userMessage"),
   });
 
-/** The business prompt in each bot language: it names the answer's language. */
-export const businessAlts = (): readonly BlockAlt[] =>
-  (["ru", "en"] as const).map((language) => {
-    switchLanguage(language);
-    const text = businessText();
-    switchLanguage("ru");
-    return { text, when: { language } };
-  });
-
 export const businessSection = (
   fixtures: Fixtures,
   alts: ReadonlyMap<string, readonly BlockAlt[]>
-): DocSection => {
-  const piece: Piece = { kind: "business", text: businessText() };
-  return runSection({
+): DocSection =>
+  runSection({
     alts,
     fixtures,
     id: "business",
     intro:
-      "The owner addresses the bot by name inside a Telegram Business chat with another person. A light, read-only run with web search writes a ready-to-send answer. The prompt names the bot language (`promptLanguage`): switch it in the panel.",
+      "The owner addresses the bot by name inside a Telegram Business chat with another person. A light, read-only run with web search writes a ready-to-send answer. Written in the bot language.",
     scenarios: [
       {
         id: "reply",
         label: "Business reply",
         scenario: {
           access: BUSINESS_ACCESS,
-          prompt: () => ({ pieces: [piece], text: piece.text }),
+          prompt: () => {
+            const piece: Piece = { kind: "business", text: businessText() };
+            return { pieces: [piece], text: piece.text };
+          },
           waitForBackground: false,
         },
       },
     ],
     title: "Business replies",
   });
-};

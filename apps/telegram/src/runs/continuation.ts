@@ -28,7 +28,7 @@ import { routeView, storedSessionId } from "../handlers/session-routing";
 import { stateFor } from "../handlers/user-state";
 import type { UserState } from "../handlers/user-state";
 import { workspaceChatId } from "../handlers/workspace";
-import { t } from "../i18n";
+import { t, currentLanguage } from "../i18n";
 import { logInfo } from "../log";
 import { sendTo } from "../telegram/bridge";
 
@@ -245,7 +245,7 @@ const start = async (
         settled.resolve();
       },
     },
-    continuationPrompt(row.pending, Date.now()),
+    continuationPrompt(row.pending, Date.now(), currentLanguage()),
     state
   );
   logInfo(
@@ -350,7 +350,9 @@ export const carriedContinuation = async (
   ) {
     return Option.none<string>();
   }
-  return Option.some(continuationPrompt(row.pending, Date.now()));
+  return Option.some(
+    continuationPrompt(row.pending, Date.now(), currentLanguage())
+  );
 };
 
 /**

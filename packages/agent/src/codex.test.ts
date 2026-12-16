@@ -84,10 +84,11 @@ const makeClient = (script: {
 const OPTS: RunOptions = {
   access: OWNER_ACCESS,
   chatId: 42,
-  persona: { callName: "Assistant", gender: "male", ownerName: undefined },
+  persona: { callName: "Assistant", gender: "male", language: "en", owner: {} },
   projectDir: "/tmp",
   prompt: "",
   sessionId: "session-1",
+  user: { tier: "owner" },
   userId: 42,
 };
 
@@ -130,7 +131,7 @@ describe("codex compaction", () => {
     // The seed carries the summary and the first-turn instructions a fresh
     // session would otherwise never see.
     expect(calls.seeds[0]).toContain("We are porting /compact.");
-    expect(calls.seeds[0]).toContain("bot-send-file");
+    expect(calls.seeds[0]).toContain("use your bot-* skills");
   });
 
   test("omits token counts when the SDK reports no usage", async () => {

@@ -78,10 +78,16 @@ const ownerOf = (provider: ProviderId, row: OwnerSettings): OwnerSettings =>
 const optsWith = (access: RunAccess): RunOptions => ({
   access,
   chatId: -100_222,
-  persona: { callName: "Саша", gender: "female", ownerName: "Иван" },
+  persona: {
+    callName: "Assistant",
+    gender: "female",
+    language: "en",
+    owner: { name: "Owner" },
+  },
   projectDir: PROJECT_DIR,
   prompt: "what is in the news",
   threadId: 7,
+  user: { tier: "owner" },
   userId: 111,
 });
 

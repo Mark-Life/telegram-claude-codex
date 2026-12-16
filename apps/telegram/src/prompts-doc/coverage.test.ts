@@ -16,11 +16,13 @@ const BUILDER_NAME =
 const RENDERED_THROUGH = new Map(
   Object.entries({
     COMPACT_SEED_OPENER: "seedInput",
-    MEMORY_OPENER: "claudePrompt",
+    apiRunPrompt: "promptOf",
     buildGroupMemoryContext: "groupMemoryText",
     buildMemoryPrompt: "claudePrompt",
     buildPromptWithReplyContext: "replyContextBlock",
     buildRunPrompt: "claudePrompt",
+    silentTaskPrompt: "freshPrompt",
+    taskWaitPrompt: "freshPrompt",
   })
 );
 
@@ -99,7 +101,9 @@ describe("prompts doc", () => {
   });
 
   test("shows every run block opener", () => {
-    expect(Object.keys(OPENERS).filter((key) => !kinds.has(key))).toEqual([]);
+    expect(Object.keys(OPENERS.en).filter((key) => !kinds.has(key))).toEqual(
+      []
+    );
   });
 
   test("shows every block kind it labels", () => {

@@ -1,3 +1,5 @@
+import { everyLanguage } from "@workspace/agent/prompt-copy";
+
 import { KINDS, openerKind } from "./kinds";
 import type { Kind, KindId } from "./kinds";
 import type {
@@ -16,17 +18,28 @@ export interface Piece {
 
 /** Lines a wrapper writes between pieces, with the block they belong to. */
 const MARKERS = new Map<string, KindId>([
-  ["Then handle the new message:", "carried"],
-  ["[Current request]", "currentRequest"],
+  ...everyLanguage((copy) => [copy.carried, "carried"] as const),
+  ...everyLanguage((copy) => [copy.currentRequest, "currentRequest"] as const),
 ]);
 
 /** How much of an unclaimed paragraph the build error quotes. */
 const QUOTED_CHARS = 300;
 
 /** Lines a wrapper writes around pieces, with the block they belong to. */
-const MARKER_PATTERNS: readonly (readonly [RegExp, KindId])[] = [
-  [/^\[\d+ forwarded messages\]$/u, "burst"],
-];
+const MARKER_PATTERNS: readonly (readonly [RegExp, KindId])[] = everyLanguage(
+  (copy) =>
+    [
+      new RegExp(
+        `^${copy.forward
+          .burst(0)
+          .split("0")
+          .map((part) => RegExp.escape(part))
+          .join("\\d+")}$`,
+        "u"
+      ),
+      "burst",
+    ] as const
+);
 
 const blockOf = (kind: Kind, text: string): DocBlock => ({
   format: "text",

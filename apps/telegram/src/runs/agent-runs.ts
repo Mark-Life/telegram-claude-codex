@@ -8,7 +8,12 @@ import {
   SKIP_OUTPUT,
   stopAgent,
 } from "@workspace/agent";
-import type { AgentEvent, RunAccess, RunKey } from "@workspace/agent/types";
+import type {
+  AgentEvent,
+  RunAccess,
+  RunKey,
+  PromptLanguage,
+} from "@workspace/agent/types";
 import { RUN_RESULT_MAX_CHARS } from "@workspace/api";
 import {
   AccountActionsRepo,
@@ -47,9 +52,10 @@ import { logRejection } from "../handlers/helpers";
 import { readLightChoice } from "../handlers/light-defaults";
 import { taskRunFor } from "../handlers/model-route";
 import { routeProvider } from "../handlers/route-provider";
-import { t } from "../i18n";
+import { currentLanguage, t } from "../i18n";
 import type { PendingWork } from "../pending-work";
-import { loadPersona } from "../persona";
+import { runUserOf } from "../people";
+import { loadRunPersona } from "../persona";
 import { splitText } from "../telegram/format";
 import { sendRichSafe } from "../telegram/send";
 import { TelegramBot } from "../telegram/telegram-bot";
@@ -194,14 +200,15 @@ const keptResult = (text: string) =>
 /** What a run is told: the API frame, the prompt, and the fenced input. */
 export const promptOf = (
   request: Pick<RunRequest, "deliver" | "input" | "prompt">,
-  keyName: string
+  keyName: string,
+  language: PromptLanguage
 ) =>
   [
-    apiRunPrompt({ deliver: request.deliver, keyName }),
+    apiRunPrompt(language, { deliver: request.deliver, keyName }),
     request.prompt,
     ...(request.input === undefined || request.input.length === 0
       ? []
-      : [apiInputPrompt(request.input)]),
+      : [apiInputPrompt(language, request.input)]),
   ].join("\n\n");
 
 /** Whether the answer goes to the holder's chat too. */
@@ -403,7 +410,11 @@ const make = (deps: {
             });
             const provider = runnableProvider(route.provider);
             ran.provider = provider;
-            const prompt = promptOf(request, requester.keyName);
+            const prompt = promptOf(
+              request,
+              requester.keyName,
+              currentLanguage()
+            );
             // A main run is routed as a new conversation of the holder's,
             // from their /settings defaults; a light one takes the owner's
             // light choice.
@@ -425,7 +436,7 @@ const make = (deps: {
               access.modelClass === "light"
                 ? await readLightChoice()
                 : undefined;
-            const persona = await loadPersona();
+            const persona = await loadRunPersona();
             const stamp = taskStampFor({ tier: asTier, userId });
             if (run.cancelRequested !== undefined) {
               return { cancelledEarly: true, text: "" } as const;
@@ -454,6 +465,7 @@ const make = (deps: {
                   stamp === undefined
                     ? undefined
                     : { ...stamp, apiRunId: row.id },
+                user: runUserOf({ id: userId, tier: requester.tier }),
                 // A park would be resumed into a chat after a restart; an API
                 // run ends at its answer instead.
                 waitForBackground: false,

@@ -121,10 +121,11 @@ const makeRuntime = () => {
 const makeOpts = (userId: number): RunOptions => ({
   access: OWNER_ACCESS,
   chatId: userId,
-  persona: { callName: "Assistant", gender: "male", ownerName: undefined },
+  persona: { callName: "Assistant", gender: "male", language: "en", owner: {} },
   projectDir: "/tmp",
   prompt: "",
   sessionId: "session-1",
+  user: { tier: "owner" },
   userId,
 });
 

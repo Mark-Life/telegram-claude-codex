@@ -92,10 +92,11 @@ const makeSpec = (args: {
 const makeOpts = (userId: number, threadId?: number): RunOptions => ({
   access: OWNER_ACCESS,
   chatId: userId,
-  persona: { callName: "Assistant", gender: "male", ownerName: undefined },
+  persona: { callName: "Assistant", gender: "male", language: "en", owner: {} },
   projectDir: process.cwd(),
   prompt: "",
   threadId,
+  user: { tier: "owner" },
   userId,
 });
 

@@ -8,9 +8,15 @@ import {
   PI_CAPABILITIES,
   piPrompt,
 } from "@workspace/agent/prompts";
-import type { RunAccess, RunOptions } from "@workspace/agent/types";
+import type {
+  PromptLanguage,
+  RunAccess,
+  RunOptions,
+  RunUserTier,
+} from "@workspace/agent/types";
 
-import { BASE_PERSONA } from "./fixtures";
+import { switchLanguage } from "../i18n";
+import { personaFor, userOf } from "./fixtures";
 import type { Fixtures } from "./fixtures";
 import type { KindId } from "./kinds";
 import { mergeCombos } from "./merge";
@@ -35,6 +41,8 @@ export interface Scenario {
   };
   readonly providers?: readonly Provider[];
   readonly threadId?: number;
+  /** The tier of the user the run works for; the owner when absent. */
+  readonly tier?: RunUserTier;
   /** Show only the turn: the system text is a chat run's, shown elsewhere. */
   readonly turnOnly?: boolean;
   readonly waitForBackground: boolean;
@@ -49,6 +57,8 @@ const CAPS = {
 interface Toggles {
   readonly account: "confirm" | "direct" | "out" | undefined;
   readonly claudeMd: boolean;
+  readonly gender: "female" | "male";
+  readonly language: PromptLanguage;
   readonly memory: boolean;
   readonly resumed: boolean;
   readonly setup: boolean;
@@ -99,6 +109,9 @@ export const SETTING_SWITCHES: readonly DocSwitch[] = [
   },
 ];
 
+const LANGUAGES = ["ru", "en"] as const;
+const GENDERS = ["male", "female"] as const;
+
 const both = (on: boolean, first: boolean) => (on ? [first, !first] : [first]);
 
 /** Every setting that can change this provider's text for this access. */
@@ -111,17 +124,23 @@ const togglesFor = (
   const accounts: Toggles["account"][] = access.telegramAccount
     ? [...(scenario.accountModes ?? ["confirm", "direct"]), "out"]
     : [undefined];
-  return accounts.flatMap((account) =>
-    both(provider === "claude" && native, false).flatMap((claudeMd) =>
-      both(provider === "claude" && native, true).flatMap((memory) =>
-        both(provider === "codex", false).flatMap((resumed) =>
-          both(provider !== "codex" && native, true).map((setup) => ({
-            account,
-            claudeMd,
-            memory,
-            resumed,
-            setup,
-          }))
+  const personas = LANGUAGES.flatMap((language) =>
+    GENDERS.map((gender) => ({ gender, language }))
+  );
+  return personas.flatMap((persona) =>
+    accounts.flatMap((account) =>
+      both(provider === "claude" && native, false).flatMap((claudeMd) =>
+        both(provider === "claude" && native, true).flatMap((memory) =>
+          both(provider === "codex", false).flatMap((resumed) =>
+            both(provider !== "codex" && native, true).map((setup) => ({
+              ...persona,
+              account,
+              claudeMd,
+              memory,
+              resumed,
+              setup,
+            }))
+          )
         )
       )
     )
@@ -135,7 +154,10 @@ const whenOf = (
   access: RunAccess
 ): SwitchValues => {
   const native = isNativeRun(access);
-  const when = new Map<string, string>();
+  const when = new Map<string, string>([
+    ["language", toggles.language],
+    ["gender", toggles.gender],
+  ]);
   if (toggles.account !== undefined) {
     when.set("account", toggles.account);
   }
@@ -197,21 +219,25 @@ export const buildScenario = (
 ): Built[] =>
   (scenario.providers ?? PROVIDERS).map((provider) => {
     const access = narrowAccess(scenario.access, CAPS[provider]);
-    const request = scenario.prompt(provider);
-    const pieces = request.pieces.map((piece) => ({
-      ...piece,
-      text: tokenize(piece.text, fixtures.literals),
-    }));
     const combos = togglesFor(provider, scenario, access).map((toggles) => {
+      // The host's wrappers are written in the language in use.
+      switchLanguage(toggles.language);
+      const request = scenario.prompt(provider);
+      switchLanguage("ru");
+      const pieces = request.pieces.map((piece) => ({
+        ...piece,
+        text: tokenize(piece.text, fixtures.literals),
+      }));
       const opts: RunOptions = {
         access,
         chatId: NUMBER_SAMPLES.chatId,
-        persona: BASE_PERSONA,
+        persona: personaFor(toggles),
         projectDir: toggles.claudeMd
           ? fixtures.workDirWithClaudeMd
           : fixtures.workDir,
         prompt: request.text,
         threadId: scenario.threadId ?? null,
+        user: userOf(scenario.tier ?? "owner"),
         userId: NUMBER_SAMPLES.userId,
         waitForBackground: scenario.waitForBackground,
       };

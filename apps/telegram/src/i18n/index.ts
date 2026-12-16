@@ -1,3 +1,5 @@
+import { turnCopy } from "@workspace/agent/prompt-copy";
+
 import { en } from "./en";
 import { ru } from "./ru";
 import type { Locale } from "./ru";
@@ -44,3 +46,6 @@ export const stringsFor = (language: Language) => LOCALES[language];
 
 /** The copy of the language in use. */
 export const t = () => LOCALES[current.language];
+
+/** The words the bot wraps around a message for a run, in the language in use. */
+export const promptCopy = () => turnCopy(current.language);

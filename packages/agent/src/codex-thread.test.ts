@@ -15,9 +15,15 @@ const optsWith = (access: RunAccess, extra?: Partial<RunOptions>) =>
   ({
     access,
     chatId: 111,
-    persona: { callName: "Саша", gender: "female", ownerName: "Иван" },
+    persona: {
+      callName: "Assistant",
+      gender: "female",
+      language: "en",
+      owner: { name: "Owner" },
+    },
     projectDir: "/home/agent/projects/app",
     prompt: "do the thing",
+    user: { tier: "owner" },
     userId: 111,
     ...extra,
   }) satisfies RunOptions;
@@ -103,10 +109,9 @@ describe("buildCodexPrompt", () => {
   test("an owner's first turn learns the bot's skills", () => {
     const prompt = buildCodexPrompt(optsWith(OWNER_ACCESS));
 
-    expect(prompt).toContain("bot-send-file");
-    expect(prompt).toContain("bot-access");
+    expect(prompt).toContain("use your bot-* skills");
     expect(prompt).toContain("self-update");
-    expect(prompt).toContain(`/home/agent/projects/app/${MEMORY_FILE}`);
+    expect(prompt).toContain("--chat 111");
     expect(prompt).not.toContain("/home/agent/projects/app/.agents/skills");
     expect(prompt).toContain("do the thing");
   });
@@ -116,14 +121,13 @@ describe("buildCodexPrompt", () => {
       optsWith({ ...OWNER_ACCESS, adminScripts: false })
     );
 
-    expect(prompt).not.toContain("bot-access");
-    expect(prompt).not.toContain("bot-send-file");
+    expect(prompt).not.toContain("bot-*");
+    expect(prompt).not.toContain("--chat");
     expect(prompt).not.toContain("self-update");
     expect(prompt).not.toContain(MEMORY_FILE);
-    expect(prompt).toContain(
-      "Your name is Саша, and you are Иван's assistant."
-    );
-    expect(prompt).toContain("Your grammatical gender is feminine");
+    expect(prompt).toContain("Your name is Assistant.");
+    expect(prompt).toContain("You are the assistant of Owner.");
+    expect(prompt).not.toContain("gender");
     expect(prompt.endsWith("\n\ndo the thing")).toBe(true);
   });
 
@@ -132,9 +136,8 @@ describe("buildCodexPrompt", () => {
       optsWith(OWNER_ACCESS, { sessionId: "session-1", threadId: 222 })
     );
 
-    expect(prompt).toContain("bot-send-file");
     expect(prompt).toContain("--chat 111 --thread 222");
     expect(prompt).toContain("do the thing");
-    expect(prompt).not.toContain("bot-access");
+    expect(prompt).not.toContain("self-update");
   });
 });

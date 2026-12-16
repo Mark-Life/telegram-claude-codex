@@ -1,7 +1,7 @@
 import path from "node:path";
 
 import { AgentInterrupted, runAgent } from "@workspace/agent";
-import type { ProviderId, RunPersona } from "@workspace/agent/types";
+import type { ProviderId, RunPersona, RunUser } from "@workspace/agent/types";
 import { SessionContextRepo, SessionHistoryRepo } from "@workspace/db";
 import type { TaskStamp } from "@workspace/db";
 import { Effect, Stream } from "effect";
@@ -34,8 +34,10 @@ export const runDirOf = (decision: AccessDecision, state: UserState): RunDir =>
 export interface StartRunInput {
   /** What the asker may do; decides the sandbox, the tools and the model class. */
   decision: AccessDecision;
-  /** Who the bot is in this run (`loadPersona`). */
+  /** Who the bot is in this run (`loadRunPersona`). */
   persona: RunPersona;
+  /** Who the run works for: the sender, or the conversation's user. */
+  user: RunUser;
   projectsDir: string;
   prompt: string;
   /**
@@ -166,6 +168,7 @@ export const startPromptRun = Effect.fn("Run.start")(function* (
     sessionId,
     taskAuthor: input.taskAuthor,
     threadId: state.threadId,
+    user: input.user,
     userId: state.userId,
     // A conversation stays open for background work it started, as a prompt
     // task's fire does (`runTaskPrompt`); a Business reply never does.

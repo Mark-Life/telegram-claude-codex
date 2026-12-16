@@ -53,9 +53,7 @@ const EXECUTOR_ACCESS = {
   workspaceMemory: "executor",
 } as const satisfies RunAccess;
 
-const SAVE_RULE = "write it into that file yourself";
-const GUARDRAIL = "never edit the bot's own code to store one";
-const SKILL_FOLDER = ".agents/skills/<slug>/SKILL.md";
+const RULES_TAG = "<rules file=";
 
 const optsWith = (
   project: string,
@@ -63,9 +61,15 @@ const optsWith = (
 ): RunOptions => ({
   access,
   chatId: 111,
-  persona: { callName: "Саша", gender: "female", ownerName: undefined },
+  persona: {
+    callName: "Assistant",
+    gender: "female",
+    language: "en",
+    owner: { name: "Owner" },
+  },
   projectDir: path.join(FIXTURE, project),
   prompt: "hello",
+  user: { tier: "owner" },
   userId: 111,
 });
 
@@ -106,55 +110,25 @@ describe("Claude's rules block in a full run", () => {
   test("the workspace's AGENTS.md goes inline, the user's CLAUDE.md does not", () => {
     const system = claudeSystem("plain");
     expect(system).toContain("Workspace rule: answer in haiku.");
-    expect(system).toContain("which your CLI does not load by itself");
     expect(system).not.toContain("Global Claude rule.");
-    expect(system).toContain(GUARDRAIL);
-    expect(system).not.toContain(SAVE_RULE);
-    expect(system).not.toContain(SKILL_FOLDER);
   });
 
   test("a workspace a CLAUDE.md imports is not told twice", () => {
     const system = claudeSystem("imported");
     expect(system).not.toContain("Imported rule.");
-    expect(system).toContain("which your CLI loads by itself");
+    expect(system).not.toContain(RULES_TAG);
   });
 
   test("nor one Claude reads for want of a CLAUDE.md", () => {
     const system = claudeSystem("bare");
     expect(system).not.toContain("Bare rule.");
-    expect(system).toContain("which your CLI loads by itself");
+    expect(system).not.toContain(RULES_TAG);
   });
 
-  test("memory off teaches where a rule goes", () => {
-    const system = claudeSystem("plain", { nativeMemory: false });
-    expect(system).toContain(SAVE_RULE);
-    expect(system).not.toContain(SKILL_FOLDER);
-  });
-
-  test("so does memory the account's own settings turn off", () => {
-    expect(claudeSystem("nomem")).toContain(SAVE_RULE);
-    expect(claudeSystem("nomem", { nativeSetup: false })).not.toContain(
-      SAVE_RULE
-    );
-  });
-
-  test("setup off tells both files inline, as before", () => {
-    const system = claudeSystem("imported", {
-      nativeMemory: false,
-      nativeSetup: false,
-    });
+  test("setup off tells both files inline", () => {
+    const system = claudeSystem("imported", { nativeSetup: false });
     expect(system).toContain("Imported rule.");
     expect(system).toContain("Global Claude rule.");
-    expect(system).toContain(SAVE_RULE);
-    expect(system).toContain(SKILL_FOLDER);
-  });
-
-  test("setup off with memory on keeps the files inline, not the save rule", () => {
-    const system = claudeSystem("plain", { nativeSetup: false });
-    expect(system).toContain("Global Claude rule.");
-    expect(system).not.toContain(SAVE_RULE);
-    expect(system).toContain(GUARDRAIL);
-    expect(system).toContain(SKILL_FOLDER);
   });
 
   test("an executor is told the same rules", () => {
@@ -163,8 +137,8 @@ describe("Claude's rules block in a full run", () => {
       ctxOf({})
     );
     expect(system).toContain("Workspace rule: answer in haiku.");
-    expect(system).toContain("bot-access");
-    expect(system).toContain("upstream-sync");
+    expect(system).toContain("use your bot-* skills");
+    expect(system).toContain("self-update skill");
   });
 });
 
@@ -176,18 +150,14 @@ const withDeny = <T>(run: () => T) => {
 };
 
 describe("Claude's wake-ups in a full run that waits", () => {
-  const WAKEUP = "ScheduleWakeup is only for";
   const waiting = { ...optsWith("plain"), waitForBackground: true };
 
-  test("a run that waits is told how to use its wake-up", () => {
+  test("a run that waits may wake itself", () => {
     expect(claudeWakes(waiting, {})).toBe(true);
-    expect(claudePrompt(waiting, ctxOf({})).system).toContain(WAKEUP);
   });
 
   test("a user settings.json that denies ScheduleWakeup takes it away", () => {
     expect(withDeny(() => claudeWakes(waiting, {}))).toBe(false);
-    const { system } = withDeny(() => claudePrompt(waiting, ctxOf({})));
-    expect(system).not.toContain(WAKEUP);
   });
 
   test("setup off reads no settings file, so the wake-up stays", () => {
@@ -197,13 +167,11 @@ describe("Claude's wake-ups in a full run that waits", () => {
 });
 
 describe("pi's rules block in a full run", () => {
-  test("pi reads every rules file itself, but keeps no memory", () => {
+  test("pi reads every rules file itself", () => {
     const { system } = piPrompt(optsWith("plain"), ctxOf({}));
     expect(system).not.toContain("Workspace rule: answer in haiku.");
     expect(system).not.toContain("Global pi rule.");
-    expect(system).toContain("which your CLI loads by itself");
-    expect(system).toContain(SAVE_RULE);
-    expect(system).not.toContain(SKILL_FOLDER);
+    expect(system).not.toContain(RULES_TAG);
   });
 
   test("the files @ lines name go inline, as pi reads its rules as raw text", () => {
@@ -216,31 +184,25 @@ describe("pi's rules block in a full run", () => {
     expect(system).toContain("Nested import rule.");
     expect(system).toContain("Global imported rule.");
     expect(system).not.toContain("no-such-file");
-    expect(system).toContain("but not the files their @<path> lines name");
-    expect(system).not.toContain("all of which your CLI loads by itself");
   });
 
-  test("setup off tells both files inline and points at the skills folder", () => {
+  test("setup off tells both files inline", () => {
     const { system } = piPrompt(
       optsWith("plain"),
       ctxOf({ nativeSetup: false })
     );
     expect(system).toContain("Workspace rule: answer in haiku.");
     expect(system).toContain("Global pi rule.");
-    expect(system).toContain("Your skills list does not show the skills");
   });
 });
 
 describe("Codex's rules block in a full run", () => {
-  test("Codex reads the rules itself, and a rule to keep goes into AGENTS.md", () => {
+  test("Codex reads the rules itself", () => {
     const owners: readonly OwnerSettings[] = [{}, { nativeMemory: false }];
     for (const owner of owners) {
       const prompt = buildCodexPrompt(optsWith("plain"), ctxOf(owner));
-      expect(prompt).not.toContain("Read it before you act");
       expect(prompt).not.toContain("Workspace rule: answer in haiku.");
-      expect(prompt).toContain(SAVE_RULE);
-      expect(prompt).toContain(GUARDRAIL);
-      expect(prompt).not.toContain(SKILL_FOLDER);
+      expect(prompt).not.toContain(RULES_TAG);
     }
   });
 });

@@ -15,6 +15,7 @@ import {
 import { logRejection } from "../handlers/helpers";
 import { workspaceChatId } from "../handlers/workspace";
 import { logInfo } from "../log";
+import { notePerson } from "../people";
 import { tg } from "./bridge";
 
 /**
@@ -138,6 +139,14 @@ export const installAccessPipeline = (
     },
     cache: { get: cachedPresence, remember: rememberPresence },
     ownerId: config.ownerId,
+  });
+
+  // A run names the person it works for as the bot last saw them.
+  bot.use(async (ctx, proceed) => {
+    if (ctx.from !== undefined && !ctx.from.is_bot) {
+      notePerson(ctx.from);
+    }
+    await proceed();
   });
 
   bot.use(async (ctx, proceed) => {

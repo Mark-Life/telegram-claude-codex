@@ -6,6 +6,7 @@ import {
   listGroupMemory,
   recordGroupMemory,
 } from "../db/bridge";
+import { promptCopy } from "../i18n";
 import { messageLink } from "./group-links";
 import type { LinkableChat } from "./group-links";
 
@@ -22,8 +23,6 @@ export interface GroupMessage {
 
 /** What follows the owner's name and current message, so a run tells them apart. */
 export const OWNER_MARK = "★";
-
-const ownerMarkLine = `${OWNER_MARK} marks the bot owner's messages.`;
 
 const markOf = (owner: boolean) => (owner ? ` ${OWNER_MARK}` : "");
 
@@ -122,14 +121,15 @@ const linksLine = (chat: GroupRunChat) => {
   if (pattern === undefined) {
     return "";
   }
+  const copy = promptCopy().group;
   const plain = chat.isForum
-    ? ` (no topic_id: ${messageLink({ ...chat, isForum: false })})`
+    ? ` (${copy.noTopic}: ${messageLink({ ...chat, isForum: false })})`
     : "";
-  return `\nLinks: ${pattern}${plain}`;
+  return `\n${copy.links}: ${pattern}${plain}`;
 };
 
 const describeChat = (chat: GroupRunChat) =>
-  `Chat: ${chat.title} (type=${chat.chatType}${chat.username === undefined ? "" : ` username=@${chat.username}`})${linksLine(chat)}`;
+  `${promptCopy().group.chat}: ${chat.title} (type=${chat.chatType}${chat.username === undefined ? "" : ` username=@${chat.username}`})${linksLine(chat)}`;
 
 /** The line that names the message a run answers. */
 export const currentMessageLine = (input: {
@@ -138,7 +138,7 @@ export const currentMessageLine = (input: {
   messageId: number;
   threadId?: number;
 }) =>
-  `[Current message: message_id=${input.messageId}${topicPart(input.chat, input.threadId)}${markOf(input.fromOwner)}]`;
+  `[${promptCopy().currentMessage}: message_id=${input.messageId}${topicPart(input.chat, input.threadId)}${markOf(input.fromOwner)}]`;
 
 /** What a group run's memory block is built from, as the db returns it. */
 export interface GroupMemoryRows {
@@ -156,19 +156,24 @@ export const groupMemoryText = (
   while (lines.length > 0 && lines.join("\n").length > GROUP_MEMORY_MAX_CHARS) {
     lines.shift();
   }
+  const copy = promptCopy().group;
   const kept =
     span.firstAt === undefined
       ? ""
-      : ` (the newest ${lines.length} of ${span.count} since ${new Date(span.firstAt).toISOString().slice(0, "YYYY-MM-DD".length)})`;
+      : copy.kept(
+          lines.length,
+          span.count,
+          new Date(span.firstAt).toISOString().slice(0, "YYYY-MM-DD".length)
+        );
   const parts = [
-    `Recent messages of this group, kept between sessions${kept}.\n${describeChat(chat)}\n${ownerMarkLine}`,
+    `${copy.recent}${kept}.\n${describeChat(chat)}\n${copy.ownerMark(OWNER_MARK)}`,
   ];
   if (lines.length > 0) {
     parts.push(lines.join("\n"));
   }
   if (facts.length > 0) {
     parts.push(
-      `Saved facts:\n${facts
+      `${copy.facts}\n${facts
         .map((fact) => `[fact_id=${fact.id} kind=${fact.kind}] ${fact.content}`)
         .join("\n")}`
     );

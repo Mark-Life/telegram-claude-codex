@@ -1,3 +1,4 @@
+import { everyLanguage } from "@workspace/agent/prompt-copy";
 import { listProviders } from "@workspace/agent/registry";
 import { AUTO_MODEL, DEFAULT_MODEL } from "@workspace/agent/types";
 import type { AgentProvider } from "@workspace/agent/types";
@@ -20,7 +21,7 @@ import type { RouteState, RunDir } from "./handlers/session-routing";
  */
 
 /** Where the host's own words begin in a prompt it wrapped in context. */
-const CURRENT_REQUEST = "[Current request]\n";
+const CURRENT_REQUESTS = everyLanguage((copy) => `${copy.currentRequest}\n`);
 
 /** A `[Name] … [/Name]` context block: a quoted reply, an attachment. */
 const CONTEXT_BLOCK = /\[(?<tag>[^\]\n/][^\]\n]*)\][\s\S]*?\[\/\k<tag>\]/gu;
@@ -31,9 +32,15 @@ const CONTEXT_BLOCK = /\[(?<tag>[^\]\n/][^\]\n]*)\][\s\S]*?\[\/\k<tag>\]/gu;
  * it), with quoted replies and attachment blocks dropped.
  */
 export const ownWords = (prompt: string) => {
-  const at = prompt.lastIndexOf(CURRENT_REQUEST);
-  const request =
-    at === -1 ? prompt : prompt.slice(at + CURRENT_REQUEST.length);
+  let request = prompt;
+  let last = -1;
+  for (const marker of CURRENT_REQUESTS) {
+    const at = prompt.lastIndexOf(marker);
+    if (at > last) {
+      last = at;
+      request = prompt.slice(at + marker.length);
+    }
+  }
   return request.replaceAll(CONTEXT_BLOCK, " ").trim();
 };
 

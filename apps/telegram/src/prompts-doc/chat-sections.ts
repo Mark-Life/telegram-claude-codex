@@ -12,7 +12,7 @@ import { replyContextBlock } from "../handlers/helpers";
 import {
   carriedPrompt,
   groupRequest,
-  PLAN_APPROVED_PROMPT,
+  planApprovedPrompt,
   planExecutePrompt,
   planFeedbackPrompt,
   reminderBlock,
@@ -20,6 +20,7 @@ import {
   withCurrentRequest,
 } from "../handlers/turn-blocks";
 import { describeSavedUpload } from "../handlers/uploads";
+import { currentLanguage } from "../i18n";
 import type { Fixtures } from "./fixtures";
 import { plain, runSection, USER_MESSAGE } from "./section";
 import type { Labelled } from "./section";
@@ -85,6 +86,10 @@ const chat = (
   scenario: {
     access: runAccessFor(input).agent,
     prompt: plain(USER_MESSAGE),
+    tier:
+      input.tier === "owner" || input.tier === "executor"
+        ? input.tier
+        : "other",
     waitForBackground: true,
     ...extra,
   },
@@ -133,13 +138,13 @@ export const chatSection = (
         "group",
         "Group (any sender)",
         { surface: "group", tier: "owner" },
-        { glue: "groupRequest", prompt: groupPrompt }
+        { glue: "groupRequest", prompt: groupPrompt, tier: "other" }
       ),
       chat(
         "group-exec",
         "Group raised to executor",
         { groupAccess: "executor", surface: "group", tier: "owner" },
-        { glue: "groupRequest", prompt: groupPrompt }
+        { glue: "groupRequest", prompt: groupPrompt, tier: "other" }
       ),
     ],
     title: "Chat runs",
@@ -164,7 +169,7 @@ const reminders = (): Piece => ({
   }),
 });
 
-const UPLOAD: Piece = {
+const upload = (): Piece => ({
   kind: "upload",
   text: describeSavedUpload({
     absolutePath: `${token("workDir")}/uploads/report.pdf`,
@@ -176,7 +181,7 @@ const UPLOAD: Piece = {
     threadId: null,
     userId: NUMBER_SAMPLES.userId,
   }),
-};
+});
 
 const forwards = () => {
   const first: Piece = {
@@ -232,7 +237,10 @@ const turn = (
   },
 });
 
-const single = (piece: Piece) => () => ({ pieces: [piece], text: piece.text });
+const single = (build: () => Piece) => () => {
+  const piece = build();
+  return { pieces: [piece], text: piece.text };
+};
 
 export const turnSection = (
   fixtures: Fixtures,
@@ -243,7 +251,7 @@ export const turnSection = (
     fixtures,
     id: "turn",
     intro:
-      "What the bot puts around a message before the run sees it. Shown on the owner's private chat with Claude; the same wrappers reach every provider's user turn. The file-delivery line opens each operator turn.",
+      "What the bot puts around a message before the run sees it. Shown on the owner's private chat with Claude; the same wrappers reach every provider's user turn. The routing block (owner, user and, for an operator, the chat) opens every turn.",
     scenarios: [
       turn("reminders", "Reminder request", () => {
         const block = reminders();
@@ -265,12 +273,16 @@ export const turnSection = (
           text: `${block.text}\n\n${USER_MESSAGE.text}`,
         };
       }),
-      turn("upload", "PDF attachment", plain(USER_MESSAGE, UPLOAD)),
+      turn("upload", "PDF attachment", () => plain(USER_MESSAGE, upload())()),
       turn("forwards", "Forwarded messages", forwards),
       turn("carried", "New message after a parked run", () => {
         const carried: Piece = {
           kind: "continuation",
-          text: continuationPrompt(PENDING, FIXTURE_TIME - MINUTE_MS),
+          text: continuationPrompt(
+            PENDING,
+            FIXTURE_TIME - MINUTE_MS,
+            currentLanguage()
+          ),
         };
         return {
           pieces: [carried, USER_MESSAGE],
@@ -283,32 +295,35 @@ export const turnSection = (
       turn(
         "restart",
         "Resumed after a restart",
-        single({
+        single(() => ({
           kind: "continuation",
-          text: continuationPrompt(PENDING, FIXTURE_TIME + MINUTE_MS),
-        })
+          text: continuationPrompt(
+            PENDING,
+            FIXTURE_TIME + MINUTE_MS,
+            currentLanguage()
+          ),
+        }))
       ),
       turn(
         "plan-feedback",
         "Plan feedback",
-        single({
+        single(() => ({
           kind: "planFeedback",
           text: planFeedbackPrompt(token("userMessage")),
-        })
+        }))
       ),
       turn(
         "plan-execute",
         "Plan approved, new session",
-        single({
+        single(() => ({
           kind: "planExecute",
           text: planExecutePrompt(token("taskPrompt")),
-        })
+        }))
       ),
-      turn(
-        "plan-resume",
-        "Plan approved, same session",
-        single({ kind: "planApproved", text: PLAN_APPROVED_PROMPT })
-      ),
+      turn("plan-resume", "Plan approved, same session", () => ({
+        pieces: [{ kind: "planApproved", text: planApprovedPrompt() }],
+        text: planApprovedPrompt(),
+      })),
     ],
     title: "Per-turn blocks",
   });

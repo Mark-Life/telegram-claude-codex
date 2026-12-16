@@ -20,6 +20,7 @@ export const TOKEN_RE = /⟦(?<key>[A-Za-z]\w*)⟧/gu;
 /** Numbers no real id has, so a literal replace finds only the variable. */
 export const NUMBER_SAMPLES = {
   chatId: 7_000_000_001,
+  ownerId: 7_000_000_005,
   peerUserId: 7_000_000_004,
   threadId: 7_000_000_002,
   userId: 7_000_000_003,
@@ -29,13 +30,27 @@ export const NUMBER_SAMPLES = {
 export const FIXTURE_TIME = Date.parse("2026-12-13T06:00:00.000Z");
 
 export const DOC_VARS: readonly DocVar[] = [
-  { group: "persona", key: "callName", label: "Bot name", sample: "Ассистент" },
-  { group: "persona", key: "ownerName", label: "Owner name", sample: "Алекс" },
+  { group: "persona", key: "callName", label: "Bot name", sample: "Assistant" },
+  { group: "persona", key: "ownerName", label: "Owner name", sample: "Alex" },
+  {
+    group: "persona",
+    key: "ownerUsername",
+    label: "Owner username",
+    sample: "owner_example",
+  },
+  { group: "persona", key: "ownerId", label: "Owner id", sample: "111111111" },
+  { group: "run", key: "userName", label: "User name", sample: "Sam" },
+  {
+    group: "run",
+    key: "userUsername",
+    label: "User username",
+    sample: "user_example",
+  },
   {
     group: "run",
     key: "userMessage",
     label: "User message",
-    sample: "Найди мне хороший ресторан на вечер",
+    sample: "Find me a good restaurant for tonight",
   },
   { group: "run", key: "chatId", label: "Chat id", sample: "123456789" },
   { group: "run", key: "threadId", label: "Topic id", sample: "42" },
@@ -56,13 +71,13 @@ export const DOC_VARS: readonly DocVar[] = [
     group: "task",
     key: "taskTitle",
     label: "Task title",
-    sample: "Утренняя сводка",
+    sample: "Morning digest",
   },
   {
     group: "task",
     key: "taskPrompt",
     label: "Task instruction",
-    sample: "Собери новости за ночь",
+    sample: "Collect the overnight news",
   },
   {
     group: "task",
@@ -70,14 +85,14 @@ export const DOC_VARS: readonly DocVar[] = [
     label: "Script output",
     sample: "3 new orders",
   },
-  { group: "chat", key: "chatTitle", label: "Group title", sample: "Семья" },
-  { group: "chat", key: "senderName", label: "Sender name", sample: "Мария" },
-  { group: "chat", key: "peerName", label: "Business peer", sample: "Иван" },
+  { group: "chat", key: "chatTitle", label: "Group title", sample: "Family" },
+  { group: "chat", key: "senderName", label: "Sender name", sample: "Maria" },
+  { group: "chat", key: "peerName", label: "Business peer", sample: "Ivan" },
   {
     group: "chat",
     key: "messageText",
     label: "Earlier message",
-    sample: "Кто сегодня забирает детей?",
+    sample: "Who picks up the kids today?",
   },
   {
     group: "chat",
@@ -95,7 +110,7 @@ export const DOC_VARS: readonly DocVar[] = [
     group: "chat",
     key: "taskResult",
     label: "Task result",
-    sample: "Готово: 3 новых заказа",
+    sample: "Done: 3 new orders",
   },
   {
     group: "paths",

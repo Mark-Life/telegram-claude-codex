@@ -1,4 +1,4 @@
-import { OPENERS, WAKEUP_PROMPT } from "@workspace/agent/prompts";
+import { OPENERS } from "@workspace/agent/prompts";
 
 import { AGENT, APP, locate } from "./sources";
 import type { SourceRef } from "./types";
@@ -16,54 +16,44 @@ const kind = (
   needle: string
 ): Kind => ({ kind: id, source: locate(file, needle), title });
 
-const RUN = `${AGENT}/run-prompt.ts`;
+const RUN = `${AGENT}/prompt-copy/run.ts`;
 const BLOCKS = `${APP}/handlers/turn-blocks.ts`;
 
 /** Every block a run prompt can hold, keyed by `OPENERS`' own keys. */
 export const OPENER_KINDS = {
-  account: kind(
-    "account",
-    "Telegram account",
-    RUN,
-    "const buildTelegramAccountPrompt"
-  ),
-  apiInput: kind("apiInput", "API input", RUN, "export const apiInputPrompt"),
-  apiRun: kind("apiRun", "API run frame", RUN, "export const apiRunPrompt"),
-  boundTask: kind(
-    "boundTask",
-    "Task frame",
-    RUN,
-    "export const boundTaskPrompt"
-  ),
-  fileSystem: kind(
-    "fileSystem",
-    "File delivery",
-    RUN,
-    "const buildFileSystemPrompt"
-  ),
+  account: kind("account", "Telegram account", RUN, "export const accountText"),
+  apiInput: kind("apiInput", "API input", RUN, "export const apiInputText"),
+  apiRun: kind("apiRun", "API run frame", RUN, "export const apiRunText"),
+  boundTask: kind("boundTask", "Task frame", RUN, "export const boundTaskText"),
   groupMemory: kind(
     "groupMemory",
     "Group memory tools",
     RUN,
-    "const buildGroupMemoryPrompt"
+    "export const groupMemoryText"
   ),
-  identity: kind("identity", "Identity", RUN, "const buildIdentityPrompt"),
-  memory: kind(
-    "memory",
-    "Rules and memory",
-    `${AGENT}/rules-prompt.ts`,
-    "export const buildMemoryPrompt"
+  identity: kind("identity", "Identity", RUN, "export const identityText"),
+  planMode: kind("planMode", "Plan mode", RUN, "export const planModeText"),
+  routing: kind(
+    "routing",
+    "Owner, user and chat",
+    RUN,
+    "export const routingText"
   ),
-  planMode: kind("planMode", "Plan mode", RUN, "const buildPlanModePrompt"),
   silentTask: kind(
     "silentTask",
     "Silent task",
     RUN,
-    "export const silentTaskPrompt"
+    "export const silentTaskText"
   ),
-  skills: kind("skills", "Bot skills", RUN, "const buildSkillsPrompt"),
-  taskWait: kind("taskWait", "Task wait", RUN, "export const taskWaitPrompt"),
-} as const satisfies Record<keyof typeof OPENERS, Kind>;
+  taskWait: kind("taskWait", "Task wait", RUN, "export const taskWaitText"),
+} as const satisfies Record<keyof (typeof OPENERS)["en"], Kind>;
+
+const MEMORY_KIND = kind(
+  "memory",
+  "Inlined rules",
+  `${AGENT}/rules-prompt.ts`,
+  "export const buildMemoryPrompt"
+);
 
 export const KINDS = {
   ...OPENER_KINDS,
@@ -121,11 +111,12 @@ export const KINDS = {
     `${APP}/access/group-log.ts`,
     "export const groupMemoryText"
   ),
+  memory: MEMORY_KIND,
   planApproved: kind(
     "planApproved",
     "Plan approved",
     BLOCKS,
-    "export const PLAN_APPROVED_PROMPT"
+    "export const planApprovedPrompt"
   ),
   planExecute: kind(
     "planExecute",
@@ -169,27 +160,25 @@ export const KINDS = {
     `${APP}/handlers/forward-burst.ts`,
     "export const voiceForwardBody"
   ),
-  wakeup: kind(
-    "wakeup",
-    "ScheduleWakeup rule",
-    `${AGENT}/claude-options.ts`,
-    "export const WAKEUP_PROMPT"
-  ),
 } as const satisfies Record<string, Kind>;
 
 export type KindId = keyof typeof KINDS;
 
-const isOpenerKey = (key: string): key is keyof typeof OPENERS =>
-  Object.hasOwn(OPENERS, key);
+const LANGUAGES = ["en", "ru"] as const;
 
-/** The run block a paragraph is, by its first words. */
+const INLINE_RULES = ["<rules file=", "<file path="] as const;
+
+const isOpenerKey = (key: string): key is keyof (typeof OPENERS)["en"] =>
+  Object.hasOwn(OPENER_KINDS, key);
+
+/** The run block a paragraph is, by its first words, in either language. */
 export const openerKind = (paragraph: string): Kind | undefined => {
-  if (paragraph === WAKEUP_PROMPT) {
-    return KINDS.wakeup;
+  if (INLINE_RULES.some((tag) => paragraph.startsWith(tag))) {
+    return KINDS.memory;
   }
-  const entry = Object.entries(OPENERS).find(([, opener]) =>
-    paragraph.startsWith(opener)
-  );
+  const entry = LANGUAGES.flatMap((language) =>
+    Object.entries(OPENERS[language])
+  ).find(([, opener]) => paragraph.startsWith(opener));
   return entry !== undefined && isOpenerKey(entry[0])
     ? OPENER_KINDS[entry[0]]
     : undefined;
