@@ -121,7 +121,10 @@ const claudeFrames = async function* claudeFrames(input: {
       groupMemory,
       sandbox,
     });
-    const { prompt, system } = claudePrompt(opts, ctx);
+    const { prompt, system } = claudePrompt(opts, {
+      ...ctx,
+      mcpServers: "executor" in mcp.servers ? ctx.mcpServers : undefined,
+    });
     const options = claudeRunOptions({
       abortController: followSignal(signal),
       mcpServers: mcp.servers,

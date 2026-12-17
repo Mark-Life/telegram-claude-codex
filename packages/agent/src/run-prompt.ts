@@ -8,6 +8,7 @@ import {
   apiInputText,
   apiRunText,
   boundTaskText,
+  executorText,
   groupMemoryText,
   identityText,
   OPENERS,
@@ -180,6 +181,10 @@ export interface RunPrompt {
   readonly system: readonly string[];
 }
 
+/** What of the run's context its prompt reads: which servers are wired. */
+export type PromptContext = Pick<RunContext, "telegramAccount"> &
+  Partial<Pick<RunContext, "mcpServers">>;
+
 /**
  * Assemble the prompt blocks one run is entitled to. File delivery,
  * recurring tasks and the bot's administration are available to owner and
@@ -196,7 +201,7 @@ export interface RunPrompt {
  */
 export const buildRunPrompt = (
   opts: RunOptions,
-  ctx: Pick<RunContext, "telegramAccount"> | undefined,
+  ctx: PromptContext | undefined,
   {
     native,
     planFile,
@@ -226,6 +231,9 @@ export const buildRunPrompt = (
     }),
     ...(opts.access.telegramAccount && ctx?.telegramAccount !== undefined
       ? [accountText(language)]
+      : []),
+    ...(opts.access.externalTools && ctx?.mcpServers?.executor !== undefined
+      ? [executorText(language)]
       : []),
     ...(operator
       ? [buildMemoryPrompt({ native, projectDir: opts.projectDir, userRules })]

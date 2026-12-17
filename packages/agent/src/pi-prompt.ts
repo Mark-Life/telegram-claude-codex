@@ -6,6 +6,8 @@ import { piAgentDir } from "./pi-account";
 import type { OwnerSettings } from "./provider-settings";
 import { MEMORY_FILE } from "./rules-prompt";
 import { buildRunPrompt } from "./run-prompt";
+import type { PromptContext } from "./run-prompt";
+import { runsInView } from "./sandbox/host";
 import type { RunAccess, RunContext, RunOptions } from "./types";
 
 /**
@@ -58,14 +60,15 @@ const blocks = (parts: readonly string[]) =>
  */
 export const piPrompt = (
   opts: RunOptions,
-  ctx: Pick<RunContext, "ownerSettings" | "telegramAccount">
+  ctx: PromptContext & Pick<RunContext, "ownerSettings">
 ) => {
   const skill = opts.prompt.startsWith(SKILL_COMMAND);
   const native = nativeSetupOf(opts.access, ctx.ownerSettings);
   const userRules = path.join(piAgentDir(), MEMORY_FILE);
   const { request, routing, system } = buildRunPrompt(
     skill ? { ...opts, prompt: "" } : opts,
-    ctx,
+    // A run in the sandbox view gets no MCP servers (`openPiMcp`).
+    runsInView(opts.access.sandbox) ? { ...ctx, mcpServers: undefined } : ctx,
     {
       native:
         native === undefined

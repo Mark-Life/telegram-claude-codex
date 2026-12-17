@@ -18,6 +18,7 @@ import type { OwnerSettings } from "./provider-settings";
 import type { NativeRules } from "./rules-prompt";
 import { runEnv } from "./run-env";
 import { buildRunPrompt, MEMORY_FILE } from "./run-prompt";
+import type { PromptContext } from "./run-prompt";
 import { credentialViewPostures } from "./sandbox/host";
 import { claudeConfigDir } from "./state-roots";
 import { AUTO_MODEL, DEFAULT_MODEL } from "./types";
@@ -168,7 +169,7 @@ const claudeRules = (
  */
 export const claudePrompt = (
   opts: RunOptions,
-  ctx: Pick<RunContext, "ownerSettings" | "telegramAccount">
+  ctx: PromptContext & Pick<RunContext, "ownerSettings">
 ) => {
   const { request, routing, system } = buildRunPrompt(opts, ctx, {
     native: claudeRules(opts, ctx.ownerSettings),

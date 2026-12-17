@@ -5,10 +5,12 @@ import path from "node:path";
 
 import { claudePrompt, claudeWakes } from "./claude-options";
 import { buildCodexPrompt } from "./codex-thread";
+import { buildExecutorMcpServers } from "./executor-mcp";
 import { piPrompt } from "./pi-prompt";
+import { OPENERS } from "./prompt-copy/run";
 import type { OwnerSettings } from "./provider-settings";
 import { splitRunPrompt } from "./run-prompt";
-import { OWNER_ACCESS } from "./types";
+import { LIGHT_ACCESS, OWNER_ACCESS } from "./types";
 import type { RunAccess, RunOptions } from "./types";
 import { claudeReaches } from "./workspace-rules";
 
@@ -223,5 +225,39 @@ describe("history import", () => {
       fromMainRun: true,
       request: "hello",
     });
+  });
+});
+
+describe("Executor first", () => {
+  const mcpServers = buildExecutorMcpServers({
+    token: "key",
+    url: "https://executor.example/mcp",
+  });
+  const withExecutor = { ...ctxOf({}), mcpServers };
+  const texts = (opts: RunOptions, ctx: typeof withExecutor) => [
+    claudePrompt(opts, ctx).system,
+    piPrompt(opts, ctx).system,
+    buildCodexPrompt(opts, ctx),
+  ];
+
+  test("a run with Executor wired is told to try it first", () => {
+    for (const text of texts(optsWith("plain"), withExecutor)) {
+      expect(text).toContain(OPENERS.en.executor);
+    }
+  });
+
+  test("no line without Executor or without external tools", () => {
+    const light = optsWith("plain", LIGHT_ACCESS);
+    for (const text of [
+      ...texts(optsWith("plain"), { ...withExecutor, mcpServers: undefined }),
+      ...texts(light, withExecutor),
+    ]) {
+      expect(text).not.toContain(OPENERS.en.executor);
+    }
+  });
+
+  test("the history import drops the line", () => {
+    const prompt = buildCodexPrompt(optsWith("plain"), withExecutor);
+    expect(splitRunPrompt(prompt).request).toBe("hello");
   });
 });
