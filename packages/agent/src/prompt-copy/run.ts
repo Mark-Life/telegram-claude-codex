@@ -155,8 +155,8 @@ export const accountText = (language: PromptLanguage) =>
  */
 export const executorText = (language: PromptLanguage) =>
   language === "ru"
-    ? `${OPENERS.ru.executor} сначала ищи инструмент в MCP executor и вызывай его; напрямую — только если там его нет.`
-    : `${OPENERS.en.executor} first search the executor MCP for a tool and call it; go direct only if it has none.`;
+    ? `${OPENERS.ru.executor} сначала ищи инструмент в MCP-сервере \`executor\` и вызывай его; напрямую — только если там его нет.`
+    : `${OPENERS.en.executor} first search the \`executor\` MCP server for a tool and call it; go direct only if it has none.`;
 
 export const groupMemoryText = (language: PromptLanguage) =>
   language === "ru"
