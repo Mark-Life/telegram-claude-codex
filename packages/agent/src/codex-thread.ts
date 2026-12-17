@@ -16,6 +16,7 @@ import { MEMORY_FILE } from "./rules-prompt";
 import type { NativeRules } from "./rules-prompt";
 import { runEnv } from "./run-env";
 import { buildRunPrompt } from "./run-prompt";
+import type { PromptContext } from "./run-prompt";
 import { codexHome } from "./state-roots";
 import { DEFAULT_MODEL, isRoutedEffort } from "./types";
 import type {
@@ -113,7 +114,7 @@ const codexRules = (
  */
 export const buildCodexPrompt = (
   opts: RunOptions,
-  ctx?: Pick<RunContext, "ownerSettings" | "telegramAccount">
+  ctx?: PromptContext & Pick<RunContext, "ownerSettings">
 ) => {
   const { routing, system, request } = buildRunPrompt(opts, ctx, {
     native: codexRules(opts, ctx?.ownerSettings),

@@ -57,6 +57,7 @@ const CAPS = {
 interface Toggles {
   readonly account: "confirm" | "direct" | "out" | undefined;
   readonly claudeMd: boolean;
+  readonly executor: boolean | undefined;
   readonly gender: "female" | "male";
   readonly language: PromptLanguage;
   readonly memory: boolean;
@@ -73,6 +74,14 @@ export const SETTING_SWITCHES: readonly DocSwitch[] = [
       { label: "Logged in, writes confirmed", value: "confirm" },
       { label: "Logged in, writes direct", value: "direct" },
       { label: "Logged out", value: "out" },
+    ],
+  },
+  {
+    key: "executor",
+    label: "Executor",
+    options: [
+      { label: "Configured", value: "on" },
+      { label: "Not configured", value: "off" },
     ],
   },
   {
@@ -124,22 +133,28 @@ const togglesFor = (
   const accounts: Toggles["account"][] = access.telegramAccount
     ? [...(scenario.accountModes ?? ["confirm", "direct"]), "out"]
     : [undefined];
+  const executors: Toggles["executor"][] = access.externalTools
+    ? [true, false]
+    : [undefined];
   const personas = LANGUAGES.flatMap((language) =>
     GENDERS.map((gender) => ({ gender, language }))
   );
   return personas.flatMap((persona) =>
     accounts.flatMap((account) =>
-      both(provider === "claude" && native, false).flatMap((claudeMd) =>
-        both(provider === "claude" && native, true).flatMap((memory) =>
-          both(provider === "codex", false).flatMap((resumed) =>
-            both(provider !== "codex" && native, true).map((setup) => ({
-              ...persona,
-              account,
-              claudeMd,
-              memory,
-              resumed,
-              setup,
-            }))
+      executors.flatMap((executor) =>
+        both(provider === "claude" && native, false).flatMap((claudeMd) =>
+          both(provider === "claude" && native, true).flatMap((memory) =>
+            both(provider === "codex", false).flatMap((resumed) =>
+              both(provider !== "codex" && native, true).map((setup) => ({
+                ...persona,
+                account,
+                claudeMd,
+                executor,
+                memory,
+                resumed,
+                setup,
+              }))
+            )
           )
         )
       )
@@ -160,6 +175,9 @@ const whenOf = (
   ]);
   if (toggles.account !== undefined) {
     when.set("account", toggles.account);
+  }
+  if (toggles.executor !== undefined) {
+    when.set("executor", toggles.executor ? "on" : "off");
   }
   if (native && provider !== "codex") {
     when.set("setup", toggles.setup ? "on" : "off");
@@ -191,10 +209,22 @@ const textsOf = (provider: Provider, opts: RunOptions, toggles: Toggles) => {
     nativeMemory: toggles.memory,
     nativeSetup: toggles.setup,
   };
+  const mcpServers =
+    toggles.executor === true
+      ? {
+          executor: {
+            token: "",
+            tokenEnv: "",
+            type: "http" as const,
+            url: "",
+          },
+        }
+      : undefined;
   const ctx =
     toggles.account === undefined || toggles.account === "out"
-      ? { ownerSettings }
+      ? { mcpServers, ownerSettings }
       : {
+          mcpServers,
           ownerSettings,
           telegramAccount: { token: "", url: "", writes: toggles.account },
         };

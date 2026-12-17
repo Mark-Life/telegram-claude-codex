@@ -13,7 +13,6 @@ import {
   isSet,
   threadOptions,
 } from "./codex-thread";
-import type { OwnerSettings } from "./provider-settings";
 import { runKeyOf } from "./run-registry";
 import type { AgentEvent, CompactEvent, RunContext, RunOptions } from "./types";
 
@@ -85,6 +84,14 @@ const takeTurn = async (
   }
 };
 
+/** What the seed turn's standing blocks read of the run's context. */
+type SeedContext = Pick<RunContext, "mcpServers" | "ownerSettings">;
+
+const NO_SEED_CONTEXT: SeedContext = {
+  mcpServers: undefined,
+  ownerSettings: {},
+};
+
 /**
  * Summarize a session and seed a new one with the summary, succeeding with the
  * single terminal event. Nothing is written anywhere until both turns are done,
@@ -97,7 +104,7 @@ export const compactWith = async (
   contextTokensOf: (
     sessionId: string
   ) => number | undefined = readLastTurnInputTokens,
-  ownerSettings: OwnerSettings = {}
+  ctx: SeedContext = NO_SEED_CONTEXT
 ): Promise<CompactEvent> => {
   const { sessionId } = opts;
   if (!isSet(sessionId)) {
@@ -132,7 +139,7 @@ export const compactWith = async (
       await fresh.run(
         buildCodexPrompt(
           { ...opts, prompt: seedInput(summary), sessionId: undefined },
-          { ownerSettings, telegramAccount: undefined }
+          { ...ctx, telegramAccount: undefined }
         ),
         { signal }
       ),
@@ -168,7 +175,7 @@ const registeredCompact = async (
   codex: Codex,
   opts: RunOptions,
   signal: AbortSignal,
-  owner: OwnerSettings
+  ctx: SeedContext
 ) => {
   const turn = registerTurn({
     kind: "compact",
@@ -183,7 +190,7 @@ const registeredCompact = async (
       opts,
       signal,
       readLastTurnInputTokens,
-      owner
+      ctx
     );
   } catch (error) {
     turn.end("failed");
@@ -232,7 +239,7 @@ export const compact = async function* compact(
       codex,
       inView(opts, sandbox),
       signal,
-      ctx.ownerSettings
+      ctx
     );
   } finally {
     sandbox?.close();

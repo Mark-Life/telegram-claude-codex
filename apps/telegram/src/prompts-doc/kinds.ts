@@ -25,6 +25,12 @@ export const OPENER_KINDS = {
   apiInput: kind("apiInput", "API input", RUN, "export const apiInputText"),
   apiRun: kind("apiRun", "API run frame", RUN, "export const apiRunText"),
   boundTask: kind("boundTask", "Task frame", RUN, "export const boundTaskText"),
+  executor: kind(
+    "executor",
+    "Executor first",
+    RUN,
+    "export const executorText"
+  ),
   groupMemory: kind(
     "groupMemory",
     "Group memory tools",

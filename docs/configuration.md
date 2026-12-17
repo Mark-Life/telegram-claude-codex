@@ -55,7 +55,7 @@ The bot hides a tier your account does not offer. For example, a ChatGPT Go logi
 | `EXECUTOR_API_KEY` | unset | A v1 API key, or a v2 personal access token (`exp_…`). |
 | `EXECUTOR_VERSION` | `v2` for `mcp.executor.sh`, else `v1` | Set it for a self-hosted Executor. |
 
-Executor needs both the URL and the key.
+Executor needs both the URL and the key. A run that gets Executor is told to search it for a service's tool before it calls the service directly.
 
 **Use your own Executor values.** A run reaches everything the key's organisation connected (Notion, GitHub, Vercel…). Mint a key for this machine. Never copy the pair from another `.env`.
 
