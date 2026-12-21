@@ -5,8 +5,8 @@ import type { RunAccess } from "./types";
 
 /**
  * What a full run loads of the account's own CLI setup, as a terminal on
- * this machine would: `setup` its settings, rules files, skills and
- * extensions, `memory` the CLI's own memory. Each is on unless the owner
+ * this machine would: `setup` its settings, rules files, skills,
+ * extensions and, on Claude, MCP servers, `memory` the CLI's own memory. Each is on unless the owner
  * turned it off (`/settings`). A run without external tools (the workspace
  * forum) has no `setup`: the account's plugins and extensions are external
  * tools, and Claude and pi cannot load its settings without them. Codex

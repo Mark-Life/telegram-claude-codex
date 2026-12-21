@@ -21,9 +21,13 @@ export const claudeConfigDir = () =>
   process.env.CLAUDE_CONFIG_DIR ?? home(".claude");
 
 /**
- * Claude Code: its config dir, plus `~/.claude.json` (account and MCP config),
- * which sits outside `~/.claude` unless `CLAUDE_CONFIG_DIR` moves both.
+ * Claude Code's account and MCP config: `~/.claude.json`, outside `~/.claude`
+ * unless `CLAUDE_CONFIG_DIR` moves both.
  */
+export const claudeStateFile = () =>
+  path.join(process.env.CLAUDE_CONFIG_DIR ?? homedir(), ".claude.json");
+
+/** Claude Code: its config dir and `~/.claude.json`, wherever the CLI reads it. */
 export const claudeStateRoots = () => [claudeConfigDir(), home(".claude.json")];
 
 /** pi: `PI_CODING_AGENT_DIR`, else `~/.pi`. */

@@ -291,7 +291,7 @@ Providers lists Claude, Codex and pi. Each screen starts with the bot's own swit
 | Codex | Reasoning summary | `model_reasoning_summary` | `auto`, `concise`, `detailed`, `none` |
 | Codex | Answer length | `model_verbosity` | `low`, `medium`, `high` |
 
-The bot's switches sit in the same `settings` rows as the provider's keys and never reach the CLI. For Codex, «Provider default» is the value in `$CODEX_HOME/config.toml` (`~/.codex/config.toml` by default). For Claude, it is the value in your Claude Code settings files in your and executors' runs while Own Claude setup is on, and Claude Code's built-in value everywhere else. The bot's own settings, such as the sandbox, MCP servers, deny list and model, always win over these rows. Groups, guests, members and Business replies always start the CLI locked down, whatever the switches say.
+The bot's switches sit in the same `settings` rows as the provider's keys and never reach the CLI. For Codex, «Provider default» is the value in `$CODEX_HOME/config.toml` (`~/.codex/config.toml` by default). For Claude, it is the value in your Claude Code settings files in your and executors' runs while Own Claude setup is on, and Claude Code's built-in value everywhere else. The bot's own settings, such as the sandbox, its own MCP servers, deny list and model, always win over these rows. Groups, guests, members and Business replies always start the CLI locked down, whatever the switches say.
 
 ## Recurring tasks
 
@@ -425,11 +425,11 @@ Both files are yours. Edit them by hand any time, with no restart.
 
 Your and executors' runs have the whole machine, so they start each CLI as your terminal on the server would:
 
-- **Claude Code** reads your user, project and local settings (`~/.claude/settings.json`, `.claude/settings.json`, `.claude/settings.local.json`): `CLAUDE.md` files, your skills, enabled plugins, hooks, `env` and permissions, and keeps its auto memory. Own Claude setup off brings back the bot's isolation. Claude memory off turns auto memory off.
+- **Claude Code** reads your user, project and local settings (`~/.claude/settings.json`, `.claude/settings.json`, `.claude/settings.local.json`): `CLAUDE.md` files, your skills, enabled plugins, the MCP servers you added with `claude mcp add` (`~/.claude.json`: all projects, and this one), hooks, `env` and permissions, and keeps its auto memory. Own Claude setup off brings back the bot's isolation. Claude memory off turns auto memory off.
 - **Codex** reads its `config.toml`, `AGENTS.md`, skills, hooks, plugins and memories, as before. Codex memory off turns memories off for these runs whatever `config.toml` says.
 - **pi** discovers your extensions, skills, prompt templates, themes and `AGENTS.md`/`CLAUDE.md` files, and trusts the conversation's directory. Own pi setup off brings back every `--no-…` switch.
 
-The bot still adds its own skills, its MCP servers (Executor, your Telegram account), the tool list and its denials. Your own MCP servers do not load, since one of the same name would replace the bot's. pi starts offline, tools your extensions register stay off, and an extension's dialog is dismissed. A message sent mid-run that starts with `/` (other than `/skill:`) goes in with a space before it.
+The bot still adds its own skills, its MCP servers (Executor, your Telegram account), the tool list and its denials. When yours and the bot's MCP servers share a name, the bot's wins. A repo's `.mcp.json` and pi's `mcp.json` do not load. pi starts offline, tools your extensions register stay off, and an extension's dialog is dismissed. A message sent mid-run that starts with `/` (other than `/skill:`) goes in with a space before it.
 
 In the workspace forum, Claude and pi start with their own setup off. Groups, guests, members and Business replies never load any of it.
 

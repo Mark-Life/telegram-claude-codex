@@ -134,7 +134,7 @@ export const settings = {
           label: "Claude memory",
         },
         nativeSetup: {
-          hint: "Own Claude setup: for you and executors, Claude Code starts as in your terminal, reading ~/.claude/settings.json and the project's settings, CLAUDE.md, your skills and hooks. When off, it gets only what the bot gives it, and the bot passes AGENTS.md and ~/.claude/CLAUDE.md itself. Always off in groups and for guests. Fully applies from a new conversation (/new).",
+          hint: "Own Claude setup: for you and executors, Claude Code starts as in your terminal, reading ~/.claude/settings.json and the project's settings, CLAUDE.md, your skills, hooks and MCP servers. When off, it gets only what the bot gives it, and the bot passes AGENTS.md and ~/.claude/CLAUDE.md itself. Always off in groups and for guests. Fully applies from a new conversation (/new).",
           label: "Own Claude setup",
         },
         outputStyle: {
