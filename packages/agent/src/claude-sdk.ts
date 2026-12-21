@@ -184,8 +184,9 @@ const NATIVE_SOURCES = ["user", "project", "local"] as const;
  * project or local settings (hooks, `.mcp.json`, `CLAUDE.md`), no MCP server
  * but the ones passed in, no skills listed (a run adds the bot's own,
  * `claudeBotSkills`). `strictMcpConfig` is never optional: without it the
- * account's claude.ai connectors and its own MCP servers load anyway, beside
- * the bot's. `sandbox` is the run's posture; absent takes the stricter tool
+ * account's claude.ai connectors load, and its own MCP servers replace the
+ * bot's of the same name. A run with `setup` is passed the account's servers
+ * instead (`claudeRunOptions`). `sandbox` is the run's posture; absent takes the stricter tool
  * list. `wakeups` allows `ScheduleWakeup` on full access. `owner` is the
  * owner's settings for a run; a helper turn or an idle session takes none.
  * `native` is a full run's native setup (`nativeSetupOf`): with `setup`, the

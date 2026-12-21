@@ -11,6 +11,7 @@ import {
   settingsText,
 } from "./claude-denies";
 import { claudeEffort, claudeModelRow } from "./claude-models";
+import { claudeOwnMcpServers } from "./claude-own-mcp";
 import type { ClaudeSandbox } from "./claude-sandbox";
 import { claudeIsolation, inertCommand, inertPrompt } from "./claude-sdk";
 import { nativeSetupOf } from "./native-setup";
@@ -188,6 +189,8 @@ export const claudePrompt = (
  * the posture (the bwrap view, or the whole machine for full access). A run
  * that waits for background work hears every main-thread `Stop` through
  * `onStop`: the hook lists what is still pending just before each result.
+ * A run with the account's own setup gets its MCP servers too; the bot's win
+ * on the same name, since they carry the bot's keys and gates.
  */
 export const claudeRunOptions = (input: {
   abortController: AbortController;
@@ -204,6 +207,10 @@ export const claudeRunOptions = (input: {
   const row = claudeModelRow(model);
   const waits = claudeWaits(input.opts);
   const native = claudeNative(input.opts, input.owner);
+  const ownMcpServers =
+    native?.setup === true
+      ? claudeOwnMcpServers(input.opts.projectDir)
+      : undefined;
   const options: Options = {
     ...claudeIsolation(access.sandbox, {
       native,
@@ -224,7 +231,7 @@ export const claudeRunOptions = (input: {
       DISABLE_AUTOUPDATER: "1",
     },
     includePartialMessages: false,
-    mcpServers: input.mcpServers,
+    mcpServers: { ...ownMcpServers, ...input.mcpServers },
     permissionMode: "bypassPermissions",
     // A run that waits keeps its session, so a restart can resume it; the
     // host drops a fresh task fire's transcript at its end.
