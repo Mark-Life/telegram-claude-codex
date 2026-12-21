@@ -3,14 +3,14 @@
 
 /** The provider versions this file was generated from. */
 export const PINNED_VERSIONS = {
-  claudeCli: "2.1.341",
-  claudeSdk: "0.3.341",
-  codex: "0.177.1",
+  claudeCli: "2.1.354",
+  claudeSdk: "0.3.354",
+  codex: "0.179.0",
 } as const;
 
 /**
  * Codex's `config.toml` keys that hold one scalar value, from
- * `codex-rs/core/config.schema.json` at `rust-v0.177.1`.
+ * `codex-rs/core/config.schema.json` at `rust-v0.179.0`.
  */
 export interface CodexConfig {
   /** Whether the model may request a login shell for shell-based tools. */
@@ -124,7 +124,7 @@ export interface CodexConfig {
   readonly sqlite_home?: string;
   /** Suppress warnings about unstable (under development) features. */
   readonly suppress_unstable_features_warning?: boolean;
-  /** Seconds a thread must have no subscribers and no activity before app-server unloads it. */
+  /** Seconds app-server waits to unload an idle thread after its last subscriber leaves. */
   readonly thread_unload_delay_secs?: number;
   /** Token budget applied when storing tool/function outputs in the context manager. */
   readonly tool_output_token_limit?: number;

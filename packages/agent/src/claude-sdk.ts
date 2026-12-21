@@ -211,6 +211,7 @@ export const claudeIsolation = (
       sandbox,
       wakeups,
     }),
+    settingsDelivery: "argv",
     strictMcpConfig: true,
   };
   if (!own) {

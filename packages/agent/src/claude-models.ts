@@ -89,12 +89,12 @@ const knownRow = (live: typeof LiveRow.Type) => {
 
 const ALL_EFFORTS = [...EFFORTS];
 
-/** The aliases as CLI 2.1.341 lists them; used until a live list arrives. */
+/** The aliases as CLI 2.1.354 lists them; used until a live list arrives. */
 const STATIC_MODELS: readonly ClaudeModel[] = [
-  ["default", "claude-opus-5-5", "Default (recommended)"],
-  ["opus", "claude-opus-5-5", "Opus 5.5"],
+  ["default", "claude-opus-5-6", "Default (recommended)"],
+  ["opus", "claude-opus-5-6", "Opus 5.6"],
   ["fable", "claude-fable-5-2", "Fable 5.2"],
-  ["sonnet", "claude-sonnet-5-5", "Sonnet 5.5"],
+  ["sonnet", "claude-sonnet-5-6", "Sonnet 5.6"],
   ["haiku", "claude-haiku-5-5", "Haiku 5.5"],
 ].map(([value = "", resolvedModel = "", displayName = ""]) => ({
   displayName,

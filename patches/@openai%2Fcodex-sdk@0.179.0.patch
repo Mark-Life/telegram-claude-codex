@@ -1,8 +1,8 @@
 diff --git a/dist/index.d.ts b/dist/index.d.ts
-index fcdbdbeefcd5ae73294c0e892ab2e16757268afb..8cb93db8f8bd0208bf50f7d3d4a1b2057e5ca893 100644
+index 01297b5c67d8d9a6270368b2dc98381191db133f..d47aaea63d3bf88bc025ccb5c0491077336544f2 100644
 --- a/dist/index.d.ts
 +++ b/dist/index.d.ts
-@@ -310,6 +310,8 @@ type ThreadOptions = {
+@@ -345,6 +345,8 @@ type ThreadOptions = {
    webSearchEnabled?: boolean;
    approvalPolicy?: ApprovalMode;
    additionalDirectories?: string[];
@@ -12,7 +12,7 @@ index fcdbdbeefcd5ae73294c0e892ab2e16757268afb..8cb93db8f8bd0208bf50f7d3d4a1b205
  /**
   * Codex is the main class for interacting with the Codex agent.
 diff --git a/dist/index.js b/dist/index.js
-index 1d94c4c510d24dbe667008e867212ec15e48662d..77aaf7d6d5759721f98049a3f389adc7347c2704 100644
+index 5adaa2a2624c9770e694936f49572f7f698fda75..aa480d8749be6df1b5490a0722fb3ccf1f718f62 100644
 --- a/dist/index.js
 +++ b/dist/index.js
 @@ -2,7 +2,6 @@ import { promises, statSync } from "node:fs";
@@ -34,7 +34,7 @@ index 1d94c4c510d24dbe667008e867212ec15e48662d..77aaf7d6d5759721f98049a3f389adc7
  		});
  		try {
  			for await (const item of generator) {
-@@ -176,6 +177,7 @@ var CodexExec = class {
+@@ -185,6 +186,7 @@ var CodexExec = class {
  		if (args.sandboxMode) commandArgs.push("--sandbox", args.sandboxMode);
  		if (args.workingDirectory) commandArgs.push("--cd", args.workingDirectory);
  		if (args.additionalDirectories?.length) for (const dir of args.additionalDirectories) commandArgs.push("--add-dir", dir);
@@ -42,7 +42,7 @@ index 1d94c4c510d24dbe667008e867212ec15e48662d..77aaf7d6d5759721f98049a3f389adc7
  		if (args.skipGitRepoCheck) commandArgs.push("--skip-git-repo-check");
  		if (args.outputSchemaFile) commandArgs.push("--output-schema", args.outputSchemaFile);
  		if (args.cyberAccessProgram !== void 0) commandArgs.push("--cyber-access-program", args.cyberAccessProgram);
-@@ -221,12 +223,27 @@ var CodexExec = class {
+@@ -231,12 +233,27 @@ var CodexExec = class {
  				});
  			});
  		});
@@ -75,7 +75,7 @@ index 1d94c4c510d24dbe667008e867212ec15e48662d..77aaf7d6d5759721f98049a3f389adc7
  			if (spawnError) throw spawnError;
  			const { code, signal } = await exitPromise;
  			if (code !== 0 || signal) {
-@@ -235,8 +252,12 @@ var CodexExec = class {
+@@ -245,8 +262,12 @@ var CodexExec = class {
  				throw new Error(`Codex Exec exited with ${detail}: ${stderrBuffer.toString("utf8")}`);
  			}
  		} finally {
