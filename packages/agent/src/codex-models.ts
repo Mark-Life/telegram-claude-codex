@@ -17,9 +17,8 @@ import type { Choice } from "./types";
  * `~/.codex/models_cache.json`, since accounts differ: a ChatGPT Go login
  * lists no Sol or Astra and only GPT-5.6 Terra, while another account may
  * list GPT-6.3 Astra, GPT-6.2 Sol and GPT-6.1 Terra, or, on an older list,
- * GPT-6.1 Sol and GPT-6 Astra. There is no Luna newer than GPT-6. GPT-6.3
- * Astra is not in Codex 0.177's bundled catalog, only in the account's own
- * list, so a list that lacks it keeps Astra on GPT-6.2.
+ * GPT-6.1 Sol and GPT-6 Astra. There is no Luna newer than GPT-6. A list
+ * without GPT-6.3 Astra keeps Astra on GPT-6.2.
  */
 export const DEFAULT_TIER_CANDIDATES = {
   astra: ["gpt-6.3-astra", "gpt-6.2-astra", "gpt-6-astra"],
