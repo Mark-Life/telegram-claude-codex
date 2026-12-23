@@ -56,6 +56,10 @@ Environment=PATH=/usr/local/bin:%h/.local/bin:/usr/local/sbin:/usr/bin:/usr/sbin
 ; does not match package.json fails here, and the bot does not start on
 ; half-installed modules. The installer sets the same bun as ExecStart.
 ExecStartPre=/usr/local/bin/bun install --frozen-lockfile
+; bun never removes the provider versions a bump replaced (about 0.7 GB each).
+; This deletes the ones bun.lock no longer names, here while the old bot is gone
+; and nothing runs them. The "-" means a failure never blocks the start.
+ExecStartPre=-/home/bot/workspace/owner-telegram-bot/deploy/prune-old-providers.sh
 ExecStart=/usr/local/bin/bun run apps/telegram/src/index.ts
 ; SIGTERM is the graceful path: the entrypoint stops polling, lets accepted
 ; work and every agent turn it started finish, then disposes the runtime and
@@ -75,6 +79,18 @@ TimeoutStopSec=32min
 ; grammy gave up on) drains the same way and exits 1, so it is restarted.
 Restart=on-failure
 RestartSec=5
+; One agent that eats memory must not take the bot down with it. By default
+; systemd stops the whole unit when the kernel kills one process in it
+; (OOMPolicy=stop); continue keeps the bot up and lets the run that was killed
+; fail alone.
+OOMPolicy=continue
+; A share of RAM, so the same unit fits any server: 25% stays free for sshd and
+; the rest of the host (0.5 GB on a 2 GB server, 16 GB on a 64 GB one). At the
+; limit the kernel kills one process in the unit, usually the biggest. Runs in
+; scopes of their own have their own limit. No MemoryHigh: the bot shares this
+; unit with its other runs, and on a server without swap that throttle freezes
+; the bot too, long before the limit is reached.
+MemoryMax=75%
 
 [Install]
 WantedBy=default.target

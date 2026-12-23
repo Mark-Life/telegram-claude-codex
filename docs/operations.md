@@ -36,6 +36,13 @@ Re-run it to upgrade. It saves a changed installed unit to `.bak` first.
 
 Every start runs `bun install --frozen-lockfile`, so a `bun.lock` that does not match `package.json` stops the start. After three failed starts in two minutes, systemd stops trying.
 
+`bun install` never removes the Claude Code and Codex versions that a bump replaced: about 0.7 GB each time. So after the install, `deploy/prune-old-providers.sh` deletes the versions of `@openai/codex*` and `@anthropic-ai/claude-agent-sdk*` that this clone holds and `bun.lock` no longer names.
+
+- It deletes them from `node_modules/.bun` and from bun's cache. The files are hard links, so one side alone frees nothing. A second clone with the same old version still holds the space.
+- Other projects keep working. One that needs a deleted version downloads it again on its next clean install.
+- It deletes nothing if `bun.lock` is missing or incomplete, and a failure never blocks the start.
+- Existing installs get it when you re-run `deploy/install.sh`. To run it by hand, stop the bot first.
+
 On stop, the bot lets running turns finish for up to 30 minutes. The journal lists the turns still running once a minute. Background work stops and resumes after the next boot.
 
 **Keep these unit settings.**
@@ -44,8 +51,12 @@ On stop, the bot lets running turns finish for up to 30 minutes. The journal lis
 | --- | --- |
 | `TimeoutStopSec=32min` | Must stay above the 30-minute drain |
 | `KillMode=mixed` | With the default `control-group`, systemd kills running sandboxed turns at once on stop |
+| `OOMPolicy=continue` | By default, when the kernel kills one process for memory, systemd stops the whole bot. With `continue`, the bot stays up and only that run fails. If the bot itself is killed, systemd restarts it |
+| `MemoryMax=75%` | Caps the bot and what runs beside it in its unit, so sshd and the host keep 25% of RAM (0.5 GB of 2 GB, 16 GB of 64 GB). At the cap the kernel kills one process, usually the biggest. Do not add `MemoryHigh`: without swap it freezes the bot too. Runs with full access have [their own limit](#processes-a-run-starts); without a systemd user manager they count here |
 
 After you change the unit template, re-run `deploy/install.sh`, or update `~/.config/systemd/user/bot.service` and run `systemctl --user daemon-reload`. Check that `systemctl --user show -p KillMode bot` prints `KillMode=mixed`.
+
+Installs from before the memory settings get them the same way: re-run `deploy/install.sh`. Check with `systemctl --user show -p OOMPolicy,MemoryMax bot`.
 
 ### Processes a run starts
 

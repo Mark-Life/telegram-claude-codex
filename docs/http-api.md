@@ -168,7 +168,7 @@ Same settings and rules as `/settings` in Telegram. `settings.getMine` and `sett
 
 - Every read has `options`: the values each field takes now. A write takes only those.
 - A write changes only the fields sent. If any field is refused, nothing is stored.
-- Provider settings come by the provider's own key, after the bot's switches `nativeSetup` and `nativeMemory` ([Your own CLI setup](usage.md#your-own-cli-setup)) and Codex's `skillDescriptions` (whether every Codex run shows each skill's description). Each has a `default`; the switches are on while unset.
+- Provider settings come by the provider's own key, after the bot's switches: `nativeSetup` and `nativeMemory` ([Your own CLI setup](usage.md#your-own-cli-setup)), Claude's `taskOwnMcp` (whether recurring tasks start your own MCP servers) and Codex's `skillDescriptions` (whether every Codex run shows each skill's description). Each has a `default`; the switches are on while unset, except `taskOwnMcp`.
 - Models are tiers: `luna`, `terra`, `sol`, `astra`, weakest first. pi takes a model name (`provider/id`) from `options.model`.
 
 Secrets, access, the bot's profile and linking a workspace are not in the API. Link a workspace with `/setworkspace` in the group.

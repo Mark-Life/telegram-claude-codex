@@ -66,7 +66,8 @@ const make = Effect.gen(function* make() {
   const sem = yield* Semaphore.make(cfg.maxConcurrentRuns);
   // Group runs share a smaller pool than the global one: whatever they do, one
   // permit stays free for the owner. Owner priority is therefore a capacity
-  // rule, not a queue — a run either starts now or fails AtCapacity.
+  // rule, not a queue — a run either starts now or fails AtCapacity. Who can
+  // wait (a scheduled task) queues on its own side.
   const lowPrioritySem = yield* Semaphore.make(
     lowPriorityPermits(cfg.maxConcurrentRuns)
   );

@@ -31,7 +31,7 @@ The sandbox view keeps Claude's credentials file, and a member's shell can read 
 
 ## Your own setup in Claude and Codex runs
 
-Your and executors' runs outside the workspace forum start Claude Code with your user, project and local settings: `CLAUDE.md` files, your skills, enabled plugins, hooks and auto memory, as in a terminal on the server. The MCP servers you added with `claude mcp add` load too, for all projects (`--scope user`) or for the one the run works in. A repo's `.mcp.json` does not, because a terminal asks before it starts those. The bot adds its own skills and MCP servers, and its server wins when yours has the same name (`executor`). claude.ai connectors stay off. Codex already reads `config.toml`, `AGENTS.md`, skills, hooks, plugins and memories.
+Your and executors' runs outside the workspace forum start Claude Code with your user, project and local settings: `CLAUDE.md` files, your skills, enabled plugins, hooks and auto memory, as in a terminal on the server. The MCP servers you added with `claude mcp add` load too, for all projects (`--scope user`) or for the one the run works in. Recurring tasks leave them out unless you turn on MCP in tasks. A repo's `.mcp.json` does not, because a terminal asks before it starts those. The bot adds its own skills and MCP servers, and its server wins when yours has the same name (`executor`). claude.ai connectors stay off. Codex already reads `config.toml`, `AGENTS.md`, skills, hooks, plugins and memories.
 
 Own Claude setup, Claude memory and Codex memory in `/settings` → Providers turn this off. Groups, guests, members and Business replies never load any of it.
 

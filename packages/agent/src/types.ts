@@ -421,6 +421,13 @@ export interface RunOptions extends RunKey {
   /** Model slug; absent leaves the provider default in place. */
   model?: string;
   /**
+   * Whether this is a fire of a recurring task, set where a task starts its
+   * own run. A task that routes into a chat runs as a chat run and does not
+   * set it. Claude leaves the account's own MCP servers out of such a run
+   * unless the owner asks for them (`taskOwnMcp`).
+   */
+  recurringTask?: boolean;
+  /**
    * Who the bot is. Every caller states it, so a sandboxed group run speaks of
    * itself in the same name and gender as an owner run.
    */

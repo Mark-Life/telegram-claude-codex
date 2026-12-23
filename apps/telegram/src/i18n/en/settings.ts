@@ -156,6 +156,10 @@ export const settings = {
           label: "Subagent cache",
           values: { "1h": "1 hour", "5m": "5 minutes" },
         },
+        taskOwnMcp: {
+          hint: "MCP in tasks: whether recurring tasks on Claude start your own MCP servers (the ones you added with claude mcp add). Off by default: they start again for every fire and can take hundreds of megabytes. The bot's own servers, such as Executor, stay. Needs Own Claude setup. Conversations always start them, a task that routes into a conversation too.",
+          label: "MCP in tasks",
+        },
       },
       codex: {
         model_auto_compact_token_limit: {
@@ -212,7 +216,7 @@ export const settings = {
     },
     readFailed: "I could not read the settings. Try again later.",
     runLimit: {
-      hint: 'Tasks at once: how many answers I work on at the same time across every chat. When there is no room, a new request gets "I am busy right now". Lowering it never stops work already running. Conversations and scheduled task runs waiting on background work are not counted here.',
+      hint: 'Tasks at once: how many answers I work on at the same time across every chat. When there is no room, a new request gets "I am busy right now", and a scheduled task run waits, unless the task writes into a chat\'s conversation. Lowering it never stops work already running. Conversations and scheduled task runs waiting on background work are not counted here.',
       label: "Tasks at once",
     },
     sections: {

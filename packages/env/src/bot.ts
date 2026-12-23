@@ -16,10 +16,10 @@ import "./load-root-env";
 const MAX_CONCURRENT_RUNS_DEFAULT = 4;
 /**
  * Runs parked on background work at once, apart from the working limit: a
- * parked Claude CLI idles at about 150-250 MB, and the turns its work starts
- * later run on this permit too.
+ * parked Claude CLI keeps about 110 MB, or 325 MB with the account's MCP
+ * servers, and the turns its work starts later run on this permit too.
  */
-const MAX_BACKGROUND_RUNS_DEFAULT = 20;
+const MAX_BACKGROUND_RUNS_DEFAULT = 3;
 
 /**
  * The model tiers the router picks between, weakest first. The order is what

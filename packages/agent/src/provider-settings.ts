@@ -60,12 +60,25 @@ const BOT_TOGGLE = {
   kind: "toggle",
 } as const satisfies Toggle;
 
+/** A bot-owned switch, off until turned on. */
+const BOT_TOGGLE_OFF = {
+  default: false,
+  kind: "toggle",
+} as const satisfies Toggle;
+
 /**
  * Whether a full run (the owner's or an executor's) loads the account's own
  * setup as the CLI does in a terminal: settings, rules files, skills,
  * extensions. Locked-down runs never do.
  */
 export const NATIVE_SETUP = "nativeSetup";
+
+/**
+ * Whether a recurring task's Claude run starts the account's own MCP
+ * servers. Off until turned on: they start again for every fire and weigh
+ * hundreds of megabytes. Chat runs always start them.
+ */
+export const TASK_OWN_MCP = "taskOwnMcp";
 
 /** Whether a full run keeps the CLI's own memory on. */
 export const NATIVE_MEMORY = "nativeMemory";
@@ -185,7 +198,11 @@ const CODEX_SETTINGS = {
  */
 export const PROVIDER_SETTINGS = {
   claude: {
-    bot: { [NATIVE_MEMORY]: BOT_TOGGLE, [NATIVE_SETUP]: BOT_TOGGLE },
+    bot: {
+      [NATIVE_MEMORY]: BOT_TOGGLE,
+      [NATIVE_SETUP]: BOT_TOGGLE,
+      [TASK_OWN_MCP]: BOT_TOGGLE_OFF,
+    },
     fields: CLAUDE_SETTINGS,
     key: "claude_settings",
     overridden: claudeBinOverridden,
@@ -243,7 +260,8 @@ export const cliSettings = (owner: OwnerSettings = {}): OwnerSettings =>
       ([key]) =>
         key !== NATIVE_MEMORY &&
         key !== NATIVE_SETUP &&
-        key !== SKILL_DESCRIPTIONS
+        key !== SKILL_DESCRIPTIONS &&
+        key !== TASK_OWN_MCP
     )
   );
 

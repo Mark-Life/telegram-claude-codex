@@ -7,7 +7,9 @@ import { Schema } from "effect";
  * idle cap, `stopped` the owner pressed Stop, `replaced` the task was
  * deleted or paused, `cut` the restart cut it while it waited (it resumes at
  * boot), `gone` the boot's fire found nothing left to continue and ran
- * nothing.
+ * nothing. Two more end a fire that still waited for a run slot: `rebound`
+ * its task was retyped or moved to another chat, `shutdown` the bot is
+ * stopping.
  */
 export const TaskRunEndSchema = Schema.Literals([
   "busy",
@@ -16,7 +18,9 @@ export const TaskRunEndSchema = Schema.Literals([
   "expired",
   "full",
   "gone",
+  "rebound",
   "replaced",
+  "shutdown",
   "stopped",
 ]);
 
