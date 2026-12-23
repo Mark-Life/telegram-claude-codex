@@ -30,3 +30,5 @@ if [ $FORMAT_EXIT_CODE -ne 0 ]; then
 fi
 
 echo "✨ Files formatted by Ultracite"
+
+bun run typecheck
