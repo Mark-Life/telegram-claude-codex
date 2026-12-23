@@ -63,10 +63,12 @@ ExecStart=/usr/local/bin/bun run apps/telegram/src/index.ts
 ; does not cut it short.
 KillSignal=SIGTERM
 ; mixed, not the default control-group: SIGTERM goes to bun alone. Every
-; `codex app-server` and `codex exec` the bot spawns (and its shells and
-; tools) lives in this cgroup; under control-group they would get SIGTERM at
-; the same moment as bun and die, leaving the drain nothing to wait for. The rest of the cgroup gets SIGKILL
-; only after bun exits or TimeoutStopSec runs out.
+; sandboxed run and helper turn the bot spawns lives in this cgroup; under
+; control-group they would get SIGTERM at the same moment as bun and die,
+; leaving the drain nothing to wait for. The rest of the cgroup gets SIGKILL
+; only after bun exits or TimeoutStopSec runs out. Runs with full access sit
+; in scopes of their own, which the bot stops after the drain, or at its next
+; start when it was killed.
 KillMode=mixed
 TimeoutStopSec=32min
 ; Polling that stops without a signal (a revoked token, a network failure

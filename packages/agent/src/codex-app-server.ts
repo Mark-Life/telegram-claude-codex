@@ -1,6 +1,8 @@
 import { spawn } from "bun";
 import { Option, Schema } from "effect";
 
+import { openAgentScope } from "./agent-scope";
+
 /**
  * One `codex app-server` child over stdio: newline-delimited JSON-RPC with
  * no `jsonrpc` field. A run talks to it for its whole life, so it can hand
@@ -15,6 +17,8 @@ export interface AppServerLaunch {
   args: readonly string[];
   bin: string;
   env: Record<string, string>;
+  /** Whether what the child starts ends with it: a run outside the view. */
+  scoped?: boolean;
 }
 
 /** A server notification: its method and its still undecoded params. */
@@ -144,9 +148,12 @@ const answerOf = (method: string) =>
 
 /** Start the child. Nothing is sent until the first `request`. */
 export const openAppServer = (launch: AppServerLaunch) => {
+  const scope =
+    launch.scoped === true ? openAgentScope("codex", launch.env) : undefined;
   const proc = spawn({
-    cmd: [launch.bin, ...launch.args],
-    env: launch.env,
+    cmd: [...(scope?.argv ?? []), launch.bin, ...launch.args],
+    env: scope?.env ?? launch.env,
+    onExit: scope?.stop,
     stderr: "pipe",
     stdin: "pipe",
     stdout: "pipe",

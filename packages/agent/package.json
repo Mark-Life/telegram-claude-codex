@@ -9,6 +9,7 @@
     "./registry": "./src/registry.ts",
     "./providers": "./src/providers.ts",
     "./sandbox": "./src/sandbox/host.ts",
+    "./scope": "./src/agent-scope.ts",
     "./protected-files": "./src/protected-files.ts",
     "./prompts": "./src/prompts.ts",
     "./group-memory-tools": "./scripts/lib/group-memory-tools.ts",

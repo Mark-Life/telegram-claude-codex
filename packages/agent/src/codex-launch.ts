@@ -127,6 +127,7 @@ export const appServerLaunch = (
       ],
       bin,
       env,
+      scoped: options.codexPathOverride === undefined,
     },
     skillRoots,
     thread: {

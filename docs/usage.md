@@ -148,6 +148,8 @@ On Claude, the owner's and executors' conversations can leave work running after
 - On wake-ups alone, it stops after 70 minutes with no activity.
 - `/stop`, `/new`, a `/history` resume or a new model or effort ends it.
 
+When the conversation stops waiting, everything it started ends, a dev server or a tmux session too. To keep one running, see [Processes a run starts](operations.md#processes-a-run-starts).
+
 For anything that must happen at a set time, use reminders or tasks, not a wake-up. Tasks wait the same way: see [Background work in a fire](#background-work-in-a-fire).
 
 ### After a restart

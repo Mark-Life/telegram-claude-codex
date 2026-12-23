@@ -43,9 +43,23 @@ On stop, the bot lets running turns finish for up to 30 minutes. The journal lis
 | Setting | Why |
 | --- | --- |
 | `TimeoutStopSec=32min` | Must stay above the 30-minute drain |
-| `KillMode=mixed` | With the default `control-group`, systemd kills running Codex turns at once on stop |
+| `KillMode=mixed` | With the default `control-group`, systemd kills running sandboxed turns at once on stop |
 
 After you change the unit template, re-run `deploy/install.sh`, or update `~/.config/systemd/user/bot.service` and run `systemctl --user daemon-reload`. Check that `systemctl --user show -p KillMode bot` prints `KillMode=mixed`.
+
+### Processes a run starts
+
+Each run with full access gets its own systemd scope. When the run ends, on its own, by `/stop` or by a crash, everything it started ends too: MCP servers, browsers, `nohup` and `setsid` processes, a tmux server. Sandboxed runs end the same way inside their sandbox.
+
+To keep a server running after the run, start it as its own unit:
+
+```bash
+systemd-run --user --unit=my-server --working-directory="$PWD" bun run dev
+```
+
+- All bots of one account share a memory limit in `app-telegramagents.slice`. Together their runs may use all but about 6 GB of the server's memory before they slow down. At all but 4 GB, the kernel kills a large process and its run ends: the journal says `killed by the OOM killer`. On a small server the two limits are half and three quarters of the memory.
+- After a crash, the next start stops the scopes this clone left. To stop them by hand, with every bot of the account stopped: `systemctl --user stop 'telegramagents-*.scope'`.
+- Without a systemd user manager (macOS, most containers), runs start as plain child processes, and what they detach keeps running. The start log says `Agent scopes: on` or `off`.
 
 ### Self-update
 
