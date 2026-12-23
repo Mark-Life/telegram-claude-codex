@@ -119,7 +119,7 @@ export const claudeWakes = (opts: RunOptions, owner?: OwnerSettings) =>
  * Whether a run starts the account's own MCP servers: with the own setup,
  * and a recurring task only when the owner asked (`taskOwnMcp`).
  */
-export const claudeStartsOwnMcp = (opts: RunOptions, owner?: OwnerSettings) =>
+const claudeStartsOwnMcp = (opts: RunOptions, owner?: OwnerSettings) =>
   claudeNative(opts, owner)?.setup === true &&
   (opts.recurringTask !== true || owner?.[TASK_OWN_MCP] === true);
 
