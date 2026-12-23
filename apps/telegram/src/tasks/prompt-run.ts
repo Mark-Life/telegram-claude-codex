@@ -806,6 +806,7 @@ const tryTaskPrompt = async (
             waits: provider === "claude" && fullAccess,
           })
         : continuationPrompt(parked.pending, Date.now(), currentLanguage()),
+    recurringTask: true,
     sessionId:
       parked?.sessionId ??
       (keeps && task.sessionProvider === provider ? task.sessionId : undefined),

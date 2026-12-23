@@ -156,6 +156,10 @@ export const settings = {
           label: "Subagent cache",
           values: { "1h": "1 hour", "5m": "5 minutes" },
         },
+        taskOwnMcp: {
+          hint: "MCP in tasks: whether recurring tasks on Claude start your own MCP servers (the ones you added with claude mcp add). Off by default: they start again for every fire and can take hundreds of megabytes. The bot's own servers, such as Executor, stay. Needs Own Claude setup. Conversations always start them, a task that routes into a conversation too.",
+          label: "MCP in tasks",
+        },
       },
       codex: {
         model_auto_compact_token_limit: {
