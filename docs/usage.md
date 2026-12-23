@@ -144,7 +144,7 @@ In groups, or with Messages mid-task off in `/settings`, messages are queued and
 
 On Claude, the owner's and executors' conversations can leave work running after the answer: a background command, a Monitor, a dynamic workflow, or a wake-up of at most an hour. When the work reports, the agent continues in the same chat.
 
-- A waiting conversation takes a `MAX_BACKGROUND_RUNS` slot. With none free, the bot says so.
+- A waiting conversation takes a `MAX_BACKGROUND_RUNS` slot. With none free, the bot says so. The default is 3: each waiting conversation keeps its Claude process (see [configuration](configuration.md)).
 - On wake-ups alone, it stops after 70 minutes with no activity.
 - `/stop`, `/new`, a `/history` resume or a new model or effort ends it.
 

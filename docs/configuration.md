@@ -45,7 +45,7 @@ The bot hides a tier your account does not offer. For example, a ChatGPT Go logi
 | --- | --- | --- |
 | `DEFAULT_TZ` | `Europe/Sofia` | IANA zone for new reminders. An unknown zone stops the bot. `/settings` → Time zone overrides it. |
 | `MAX_CONCURRENT_RUNS` | `4` | Runs at once. `/settings` → Tasks at once overrides it. |
-| `MAX_BACKGROUND_RUNS` | `20` | Conversations that may wait on background work at once. Each waiting Claude process holds about 150–250 MB. |
+| `MAX_BACKGROUND_RUNS` | `3` | Conversations that may wait on background work at once. Each waiting Claude process holds about 110 MB, and about 325 MB with MCP servers. |
 
 ## Executor
 
