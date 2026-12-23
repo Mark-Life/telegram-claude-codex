@@ -15,6 +15,7 @@ import { claudeOwnMcpServers } from "./claude-own-mcp";
 import type { ClaudeSandbox } from "./claude-sandbox";
 import { claudeIsolation, inertCommand, inertPrompt } from "./claude-sdk";
 import { nativeSetupOf } from "./native-setup";
+import { TASK_OWN_MCP } from "./provider-settings";
 import type { OwnerSettings } from "./provider-settings";
 import type { NativeRules } from "./rules-prompt";
 import { runEnv } from "./run-env";
@@ -115,6 +116,14 @@ export const claudeWakes = (opts: RunOptions, owner?: OwnerSettings) =>
   );
 
 /**
+ * Whether a run starts the account's own MCP servers: with the own setup,
+ * and a recurring task only when the owner asked (`taskOwnMcp`).
+ */
+export const claudeStartsOwnMcp = (opts: RunOptions, owner?: OwnerSettings) =>
+  claudeNative(opts, owner)?.setup === true &&
+  (opts.recurringTask !== true || owner?.[TASK_OWN_MCP] === true);
+
+/**
  * Whether a full run's Claude keeps its auto memory: on unless the owner
  * turned it off, or the account's own settings files do, the most local
  * one deciding, when the run reads them.
@@ -189,8 +198,9 @@ export const claudePrompt = (
  * the posture (the bwrap view, or the whole machine for full access). A run
  * that waits for background work hears every main-thread `Stop` through
  * `onStop`: the hook lists what is still pending just before each result.
- * A run with the account's own setup gets its MCP servers too; the bot's win
- * on the same name, since they carry the bot's keys and gates.
+ * A run with the account's own setup gets its MCP servers too (a recurring
+ * task's only on the owner's say); the bot's win on the same name, since they
+ * carry the bot's keys and gates.
  */
 export const claudeRunOptions = (input: {
   abortController: AbortController;
@@ -207,10 +217,9 @@ export const claudeRunOptions = (input: {
   const row = claudeModelRow(model);
   const waits = claudeWaits(input.opts);
   const native = claudeNative(input.opts, input.owner);
-  const ownMcpServers =
-    native?.setup === true
-      ? claudeOwnMcpServers(input.opts.projectDir)
-      : undefined;
+  const ownMcpServers = claudeStartsOwnMcp(input.opts, input.owner)
+    ? claudeOwnMcpServers(input.opts.projectDir)
+    : undefined;
   const options: Options = {
     ...claudeIsolation(access.sandbox, {
       native,

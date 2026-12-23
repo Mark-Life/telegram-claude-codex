@@ -271,12 +271,13 @@ The address check gives up after 30 seconds and a title after 15. A deeper setti
 
 ### Provider settings
 
-Providers lists Claude, Codex and pi. Each screen starts with the bot's own switches for how your and executors' runs start the CLI ([Your own CLI setup](#your-own-cli-setup)), on until you turn them off. Skill descriptions (Codex only) sets whether the model sees each skill's description or only its name and path, in every Codex run, groups' and guests' too. Codex 0.177 hides them by default (`features.omit_skill_descriptions`). Claude and pi always list them. A provider's own row opens a list: «Provider default» and every value the setting offers. Values apply from the next answer on, to every run of that provider. Claude's Answer style and Git rules apply from `/new` or the next `/compact`.
+Providers lists Claude, Codex and pi. Each screen starts with the bot's own switches for how your and executors' runs start the CLI ([Your own CLI setup](#your-own-cli-setup)), on until you turn them off, except MCP in tasks (Claude), which is off until you turn it on. Skill descriptions (Codex only) sets whether the model sees each skill's description or only its name and path, in every Codex run, groups' and guests' too. Codex 0.177 hides them by default (`features.omit_skill_descriptions`). Claude and pi always list them. A provider's own row opens a list: «Provider default» and every value the setting offers. Values apply from the next answer on, to every run of that provider. Claude's Answer style and Git rules apply from `/new` or the next `/compact`.
 
 | Provider | Row | Key | Values |
 | --- | --- | --- | --- |
 | Claude | Own Claude setup | `nativeSetup` | on (unset), off |
 | Claude | Claude memory | `nativeMemory` | on (unset), off |
+| Claude | MCP in tasks | `taskOwnMcp` | off (unset), on |
 | Codex | Codex memory | `nativeMemory` | on (unset), off |
 | Codex | Skill descriptions | `skillDescriptions` | on (unset), off |
 | pi | Own pi setup | `nativeSetup` | on (unset), off |
@@ -429,7 +430,7 @@ Your and executors' runs have the whole machine, so they start each CLI as your 
 - **Codex** reads its `config.toml`, `AGENTS.md`, skills, hooks, plugins and memories, as before. Codex memory off turns memories off for these runs whatever `config.toml` says.
 - **pi** discovers your extensions, skills, prompt templates, themes and `AGENTS.md`/`CLAUDE.md` files, and trusts the conversation's directory. Own pi setup off brings back every `--no-…` switch.
 
-The bot still adds its own skills, its MCP servers (Executor, your Telegram account), the tool list and its denials. When yours and the bot's MCP servers share a name, the bot's wins. A repo's `.mcp.json` and pi's `mcp.json` do not load. pi starts offline, tools your extensions register stay off, and an extension's dialog is dismissed. A message sent mid-run that starts with `/` (other than `/skill:`) goes in with a space before it.
+The bot still adds its own skills, its MCP servers (Executor, your Telegram account), the tool list and its denials. When yours and the bot's MCP servers share a name, the bot's wins. On Claude, recurring tasks start your own MCP servers only when MCP in tasks is on (they start again for every fire, and one run weighs about 215 MB more with them); your settings, skills, hooks and memory stay, and the bot's own servers such as Executor stay. A task that routes into a conversation runs as a conversation and starts them. Codex and pi load their servers from their own config, whatever this switch says. A repo's `.mcp.json` and pi's `mcp.json` do not load. pi starts offline, tools your extensions register stay off, and an extension's dialog is dismissed. A message sent mid-run that starts with `/` (other than `/skill:`) goes in with a space before it.
 
 In the workspace forum, Claude and pi start with their own setup off. Groups, guests, members and Business replies never load any of it.
 
