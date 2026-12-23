@@ -36,7 +36,12 @@ Re-run it to upgrade. It saves a changed installed unit to `.bak` first.
 
 Every start runs `bun install --frozen-lockfile`, so a `bun.lock` that does not match `package.json` stops the start. After three failed starts in two minutes, systemd stops trying.
 
-`bun install` never removes the Codex and Claude binaries a version bump replaced: about 0.7 GB per bump, in `node_modules/.bun` and again in bun's cache (they are hard links, so removing one copy frees nothing). After the install, `deploy/prune-old-providers.sh` deletes the versions of `@openai/codex*` and `@anthropic-ai/claude-agent-sdk*` that `bun.lock` no longer names, from both places. It touches no other package, and does nothing if `bun.lock` cannot be read. A failure never blocks the start. Other projects keep their own copies; one that needs a removed version downloads it again on its next install. Existing installs get it by re-running `deploy/install.sh`. To run it by hand: `deploy/prune-old-providers.sh`.
+`bun install` never removes the Claude Code and Codex versions that a bump replaced: about 0.7 GB each time. So after the install, `deploy/prune-old-providers.sh` deletes the versions of `@openai/codex*` and `@anthropic-ai/claude-agent-sdk*` that this clone holds and `bun.lock` no longer names.
+
+- It deletes them from `node_modules/.bun` and from bun's cache. The files are hard links, so one side alone frees nothing. A second clone with the same old version still holds the space.
+- Other projects keep working. One that needs a deleted version downloads it again on its next clean install.
+- It deletes nothing if `bun.lock` is missing or incomplete, and a failure never blocks the start.
+- Existing installs get it when you re-run `deploy/install.sh`. To run it by hand, stop the bot first.
 
 On stop, the bot lets running turns finish for up to 30 minutes. The journal lists the turns still running once a minute. Background work stops and resumes after the next boot.
 
