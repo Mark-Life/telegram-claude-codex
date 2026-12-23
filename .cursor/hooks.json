@@ -3,10 +3,7 @@
   "hooks": {
     "stop": [
       {
-        "command": "bun x ultracite fix"
-      },
-      {
-        "command": "bun x ultracite check"
+        "command": "[ -z \"$(git status --porcelain)\" ] || { bun x ultracite fix; bun x ultracite check; }"
       }
     ]
   }

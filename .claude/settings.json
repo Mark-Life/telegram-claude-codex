@@ -5,11 +5,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bun x ultracite fix"
-          },
-          {
-            "type": "command",
-            "command": "bun x ultracite check"
+            "command": "[ -z \"$(git status --porcelain)\" ] || { bun x ultracite fix; bun x ultracite check; }"
           }
         ]
       }
