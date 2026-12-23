@@ -78,12 +78,12 @@ RestartSec=5
 ; (OOMPolicy=stop); continue keeps the bot up and lets the run that was killed
 ; fail alone.
 OOMPolicy=continue
-; Percentages of RAM, so the same unit fits any server. Past High the kernel
-; reclaims and slows the bot's processes; at Max it kills the biggest one in
-; the unit. 35% (High 65%, Max 80%) is left for sshd and the rest of the host:
-; 0.7 GB on a 2 GB server, 12 GB on a 64 GB one.
-MemoryHigh=65%
-MemoryMax=80%
+; A share of RAM, so the same unit fits any server: 25% stays free for sshd and
+; the rest of the host (0.5 GB on a 2 GB server, 16 GB on a 64 GB one). At the
+; limit the kernel kills one process in the unit, usually the biggest. No
+; MemoryHigh: the bot shares this unit with its agents, and on a server without
+; swap that throttle freezes the bot too, long before the limit is reached.
+MemoryMax=75%
 
 [Install]
 WantedBy=default.target
