@@ -108,7 +108,8 @@ render_bot() {
     -e "s|^WorkingDirectory=.*|WorkingDirectory=$(esc "$ROOT")|" \
     -e "s|^EnvironmentFile=.*|EnvironmentFile=$(esc "$ROOT")/.env|" \
     -e "s|^Environment=PATH=.*|Environment=PATH=$(esc "$BUN_DIR"):$(esc "$HOME")/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin|" \
-    -e "s|^ExecStartPre=.*|ExecStartPre=$(esc "$BUN") install --frozen-lockfile|" \
+    -e "s|^ExecStartPre=/.*bun install .*|ExecStartPre=$(esc "$BUN") install --frozen-lockfile|" \
+    -e "s|^ExecStartPre=-.*|ExecStartPre=-$(esc "$ROOT")/deploy/prune-old-providers.sh|" \
     -e "s|^ExecStart=.*|ExecStart=$(esc "$BUN") run apps/telegram/src/index.ts|" \
     "$ROOT/deploy/bot.service"
 }
