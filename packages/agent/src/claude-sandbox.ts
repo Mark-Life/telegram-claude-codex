@@ -3,11 +3,13 @@ import { existsSync, realpathSync } from "node:fs";
 import path from "node:path";
 
 import type {
+  Options,
   SpawnedProcess,
   SpawnOptions,
 } from "@anthropic-ai/claude-agent-sdk";
 import { Effect } from "effect";
 
+import { openAgentScope } from "./agent-scope";
 import { claudeLog } from "./claude-log";
 import type { GroupMemoryChat, StdioCommand } from "./group-memory-server";
 import { openRunView } from "./run-view";
@@ -129,4 +131,28 @@ export const openClaudeSandbox = async (input: {
     run.close();
     throw error;
   }
+};
+
+/**
+ * `options` with the CLI in a scope of its own, for a run outside the view.
+ * The scope's launcher takes the CLI's place and the CLI rides
+ * `executableArgs`, which the SDK puts first: its own spawn stays in use, so
+ * an error still quotes the CLI's stderr. `stop` ends what the CLI left.
+ */
+export const scopedClaude = (options: Options) => {
+  const scope = openAgentScope("claude", options.env ?? process.env);
+  const [launcher, ...args] = scope.argv;
+  const bin = options.pathToClaudeCodeExecutable;
+  if (launcher === undefined || bin === undefined) {
+    return { options, stop: scope.stop };
+  }
+  return {
+    options: {
+      ...options,
+      env: scope.env,
+      executableArgs: [...args, bin],
+      pathToClaudeCodeExecutable: launcher,
+    } satisfies Options,
+    stop: scope.stop,
+  };
 };

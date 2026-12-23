@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import { spawn } from "bun";
 import { Option, Schema } from "effect";
 
+import { openAgentScope } from "./agent-scope";
 import { lines, stderrTail } from "./codex-app-server";
 import type { JsonValue } from "./codex-app-server";
 import type { SandboxMode } from "./types";
@@ -183,12 +184,17 @@ export const openPiRpc = (launch: {
   argv: readonly string[];
   cwd: string;
   env: Record<string, string>;
+  /** Whether what the child starts ends with it: a run outside the view. */
+  scoped?: boolean;
   secret?: string;
 }) => {
+  const scope =
+    launch.scoped === true ? openAgentScope("pi", launch.env) : undefined;
   const proc = spawn({
-    cmd: [...launch.argv],
+    cmd: [...(scope?.argv ?? []), ...launch.argv],
     cwd: launch.cwd,
-    env: launch.env,
+    env: scope?.env ?? launch.env,
+    onExit: scope?.stop,
     stderr: "pipe",
     stdin: "pipe",
     stdio:

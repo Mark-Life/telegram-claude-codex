@@ -67,10 +67,12 @@ ExecStart=/usr/local/bin/bun run apps/telegram/src/index.ts
 ; does not cut it short.
 KillSignal=SIGTERM
 ; mixed, not the default control-group: SIGTERM goes to bun alone. Every
-; `codex app-server` and `codex exec` the bot spawns (and its shells and
-; tools) lives in this cgroup; under control-group they would get SIGTERM at
-; the same moment as bun and die, leaving the drain nothing to wait for. The rest of the cgroup gets SIGKILL
-; only after bun exits or TimeoutStopSec runs out.
+; sandboxed run and helper turn the bot spawns lives in this cgroup; under
+; control-group they would get SIGTERM at the same moment as bun and die,
+; leaving the drain nothing to wait for. The rest of the cgroup gets SIGKILL
+; only after bun exits or TimeoutStopSec runs out. Runs with full access sit
+; in scopes of their own, which the bot stops after the drain, or at its next
+; start when it was killed.
 KillMode=mixed
 TimeoutStopSec=32min
 ; Polling that stops without a signal (a revoked token, a network failure
@@ -84,9 +86,10 @@ RestartSec=5
 OOMPolicy=continue
 ; A share of RAM, so the same unit fits any server: 25% stays free for sshd and
 ; the rest of the host (0.5 GB on a 2 GB server, 16 GB on a 64 GB one). At the
-; limit the kernel kills one process in the unit, usually the biggest. No
-; MemoryHigh: the bot shares this unit with its agents, and on a server without
-; swap that throttle freezes the bot too, long before the limit is reached.
+; limit the kernel kills one process in the unit, usually the biggest. Runs in
+; scopes of their own have their own limit. No MemoryHigh: the bot shares this
+; unit with its other runs, and on a server without swap that throttle freezes
+; the bot too, long before the limit is reached.
 MemoryMax=75%
 
 [Install]

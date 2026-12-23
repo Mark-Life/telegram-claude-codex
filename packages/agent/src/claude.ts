@@ -44,7 +44,7 @@ import {
   claudeRunOptions,
   claudeWaits,
 } from "./claude-options";
-import { openClaudeSandbox } from "./claude-sandbox";
+import { openClaudeSandbox, scopedClaude } from "./claude-sandbox";
 import type { ClaudeSandbox } from "./claude-sandbox";
 import {
   claudeIsolation,
@@ -113,6 +113,7 @@ const claudeFrames = async function* claudeFrames(input: {
 }): AsyncGenerator<SDKMessage> {
   const { ctx, groupMemory, opts, sandbox, signal } = input;
   let mcp: ClaudeMcp | undefined;
+  let stopScope: (() => void) | undefined;
   try {
     const { query } = await loadClaudeSdk();
     mcp = await openClaudeMcp({
@@ -131,9 +132,11 @@ const claudeFrames = async function* claudeFrames(input: {
       sandbox,
       system,
     });
+    const scoped = sandbox === undefined ? scopedClaude(options) : undefined;
+    stopScope = scoped?.stop;
     const first = input.prompt ?? prompt;
     const session = query({
-      options,
+      options: scoped?.options ?? options,
       // A run's own prompt always streams (`followUps`), and only it carries
       // images; a `/compact` goes in as a plain string.
       prompt:
@@ -150,6 +153,7 @@ const claudeFrames = async function* claudeFrames(input: {
     input.onQuery?.(session);
     yield* session;
   } finally {
+    stopScope?.();
     await mcp?.close();
   }
 };

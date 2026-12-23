@@ -190,6 +190,7 @@ const startPi = async (input: {
       argv: sandbox === undefined ? [bin, ...args] : sandbox.argv(args),
       cwd: opts.projectDir,
       env: { ...base, ...mcp?.env(base) },
+      scoped: sandbox === undefined,
       secret: mcp?.token,
     });
     const opened = mcp;
