@@ -87,7 +87,7 @@ const config = {
   executorMcpUrl: Option.none(),
   executorVersion: "v1",
   groqApiKey: Option.none(),
-  maxBackgroundRuns: 3,
+  maxBackgroundRuns: 20,
   maxConcurrentRuns: 4,
   piBin: Option.none(),
   projectsDir: "/tmp",

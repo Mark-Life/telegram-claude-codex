@@ -16,8 +16,8 @@ import "./load-root-env";
 const MAX_CONCURRENT_RUNS_DEFAULT = 4;
 /**
  * Runs parked on background work at once, apart from the working limit: a
- * parked Claude CLI idles at about 110 MB (325 MB with MCP servers), and the turns its work starts
- * later run on this permit too.
+ * parked Claude CLI keeps about 110 MB, or 325 MB with the account's MCP
+ * servers, and the turns its work starts later run on this permit too.
  */
 const MAX_BACKGROUND_RUNS_DEFAULT = 3;
 
