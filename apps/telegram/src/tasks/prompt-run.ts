@@ -778,6 +778,8 @@ const tryTaskPrompt = async (
   const notesSession = !keeps && provider === "claude" && fullAccess;
   const place = { order: fire.order, priority: access.access.priority };
   const wait = () => {
+    // A stopped fire must not be joined by a new press.
+    haltIfStopped(task, fire);
     joinLine(place);
     fire.waits();
   };

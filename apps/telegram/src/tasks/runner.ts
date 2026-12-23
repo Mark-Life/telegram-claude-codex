@@ -22,10 +22,10 @@ import type { TaskRunEnd } from "./run-failed";
 export interface TaskOutcome {
   /**
    * The fire never happened: the task was deleted, paused or rebound while
-   * it waited for its conversation or a run slot, or the bot is stopping. Or it is not
-   * over: the restart cut it while it waited on background work, and it
-   * resumes after boot; or it was stopped as its task was deleted. Nothing
-   * is recorded or sent.
+   * it waited for its conversation or a run slot, or the bot is stopping. Or
+   * it is not over: the restart cut it while it waited on background work,
+   * and it resumes after boot; or it was stopped as its task was deleted.
+   * Nothing is recorded or sent.
    */
   abandoned?: true;
   /**
