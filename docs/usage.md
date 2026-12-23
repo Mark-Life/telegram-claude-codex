@@ -242,7 +242,7 @@ Press Time zone, then send a zone, such as `Europe/Sofia`, or a city with one zo
 
 ### Tasks at once
 
-A run that finds no free slot fails with «I am busy right now». Nothing waits for a slot. Lowering the value stops no running run.
+A run that finds no free slot fails with «I am busy right now». Only a fresh or own recurring task, and a gate script's prompt in own mode, waits for a slot instead: see [Busy run slots](#busy-run-slots). Lowering the value stops no running run.
 
 ### Work chat
 
@@ -323,6 +323,16 @@ A route task works only in the writer's private chat with the bot or in the work
 ### Busy conversations
 
 A fire that finds its conversation busy waits until it is free. It never interrupts anyone. A restart drops a waiting fire, and the next scheduled tick runs the task.
+
+### Busy run slots
+
+A fresh or own fire, a gate script's prompt included, that finds every run slot busy waits for one. Waiting fires start in the order they fired. The bot looks again every 15 seconds, so a chat message can still take a free slot first. A gate script does not run again after the wait.
+
+- «Run now» or the next tick of a waiting task joins its waiting fire.
+- «Stop», pausing or deleting the task ends the wait with nothing run.
+- A restart drops a waiting fire, and the next scheduled tick runs the task.
+
+A route fire does not wait for a slot. It fails with «I am busy right now», as a message in that chat does, and retries once after 7 minutes.
 
 ### Background work in a fire
 

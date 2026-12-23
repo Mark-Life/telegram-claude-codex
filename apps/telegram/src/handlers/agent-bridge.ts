@@ -1,4 +1,5 @@
 import {
+  canStartRun,
   compactAgent,
   getProvider,
   hasActiveProcess,
@@ -57,6 +58,10 @@ export const isRunning = (key: RunKey) =>
  */
 export const isRouteRunning = (route: Omit<RunKey, "userId">) =>
   runtime.runSync(isRouteBusy(route));
+
+/** Whether a run of this priority would find a free run slot now. */
+export const canStartNow = (priority: RunOptions["access"]["priority"]) =>
+  runtime.runSync(canStartRun(priority));
 
 /** Whether the run in a slot answered and waits on background work. */
 export const isWaiting = (key: RunKey) => runtime.runSync(isAgentWaiting(key));
