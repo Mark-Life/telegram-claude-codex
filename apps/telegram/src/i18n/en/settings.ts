@@ -212,7 +212,7 @@ export const settings = {
     },
     readFailed: "I could not read the settings. Try again later.",
     runLimit: {
-      hint: 'Tasks at once: how many answers I work on at the same time across every chat. When there is no room, a new request gets "I am busy right now". Lowering it never stops work already running. Conversations and scheduled task runs waiting on background work are not counted here.',
+      hint: 'Tasks at once: how many answers I work on at the same time across every chat. When there is no room, a new request gets "I am busy right now", and a scheduled task run waits, unless the task writes into a chat\'s conversation. Lowering it never stops work already running. Conversations and scheduled task runs waiting on background work are not counted here.',
       label: "Tasks at once",
     },
     sections: {

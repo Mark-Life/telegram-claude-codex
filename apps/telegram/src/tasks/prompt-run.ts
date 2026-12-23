@@ -53,8 +53,10 @@ import { runHeadless, runnableProvider } from "../runs/headless-run";
 import type { RunEnding } from "../runs/headless-run";
 import { namedModel } from "../session-history";
 import { discardKeptSession, noteKeptSession } from "./kept-sessions";
+import { pause, stillWanted } from "./route-run";
 import { TaskRunFailed } from "./run-failed";
 import type { TaskRunEnd } from "./run-failed";
+import { joinLine, leaveLine, slotFree } from "./slot-line";
 
 /**
  * A scheduled run occupies a slot of its own: a forum topic id is always
@@ -445,12 +447,29 @@ export type TaskStop = Extract<InterruptReason, "replaced" | "stopped">;
 
 /** What a fire is asked for: see `runTaskPrompt`. */
 interface TaskFireAsk {
+  /** Whether it runs a paused task too, read at every try. */
+  forced: () => boolean;
+  /** Its place among the fires that wait for a run slot. */
+  order: number;
   prompt?: string;
   /** Called once the run is registered, where a Stop reaches it. */
-  registered?: () => void;
-  resumes?: BackgroundRun["updatedAt"];
+  registered: () => void;
+  /** The park row a boot's fire continues, read at every try. */
+  resumes: () => BackgroundRun["updatedAt"] | undefined;
   /** A Stop, delete or pause that came before the run was registered. */
-  stopped?: () => TaskStop | undefined;
+  stopped: () => TaskStop | undefined;
+  /** Aborted as the bot stops: a fire that waits for a slot gives up. */
+  stopping: AbortSignal;
+  /** Called when no slot is free and the fire waits for one. */
+  waits: () => void;
+}
+
+/** What one try of a fire leaves for the next, once a slot is free. */
+interface TaskTries {
+  /** The park row's `updatedAt` after a refused try counted on it. */
+  counted?: BackgroundRun["updatedAt"];
+  /** The model routed for these inputs, so no try spends a judgment again. */
+  routed?: { key: string; pick: RoutedRun };
 }
 
 /**
@@ -633,7 +652,7 @@ const nothingToContinue = (task: TaskEntry) => {
  * the Stop, delete or pause asked for.
  */
 const haltIfStopped = (task: TaskEntry, fire: TaskFireAsk) => {
-  const stop = fire.stopped?.();
+  const stop = fire.stopped();
   if (stop !== undefined) {
     resolveSettled(task.id);
     logInfo(`task ${task.id}: ${stop} before its run started`);
@@ -642,16 +661,83 @@ const haltIfStopped = (task: TaskEntry, fire: TaskFireAsk) => {
 };
 
 /**
- * Run a prompt task through the same registry every chat prompt goes through,
- * so a scheduled run competes for the concurrency slots on equal terms and can
- * be stopped like any other. It runs on the owner's profile (the owner's
- * Telegram account only when `taskHoldsAccount` says so), in the task's
- * project, on the model its instruction was routed to. A silent task is told
- * how to report a failure, since nobody reads what it answers. An `own` task
- * resumes its session while it is on the provider that session belongs to,
- * else starts one, and keeps it. `fire.prompt` is a gated script's prompt,
- * else the payload. `parent` is the fire's span; `ran` gets what the fire
- * runs on, for the task's run log.
+ * `modelForTask`, once per fire while what it routes on stays the same; an
+ * edited instruction makes a new fire (`taskAfterWait`).
+ */
+const modelForFire = async (
+  task: TaskEntry,
+  input: Parameters<typeof modelForTask>[1],
+  tries: TaskTries
+) => {
+  const key = JSON.stringify([
+    input.provider,
+    task.modelTier,
+    task.effortLevel,
+  ]);
+  if (tries.routed?.key !== key) {
+    tries.routed = { key, pick: await modelForTask(task, input) };
+  }
+  return tries.routed.pick;
+};
+
+/** What a fire of `runTaskPrompt` needs. */
+interface TaskPromptRun {
+  deps: TaskFireDeps;
+  fire: TaskFireAsk;
+  parent: Tracer.AnySpan | undefined;
+  ran: TaskRan;
+  task: TaskEntry;
+}
+
+/**
+ * What a fire runs on, read at every try: the provider, access and model, and
+ * the park it continues, if any.
+ */
+const prepareFire = async (
+  { deps, fire, task }: TaskPromptRun,
+  tries: TaskTries
+) => {
+  const prompt = fire.prompt ?? task.payload;
+  const key = taskParkKey(task, deps);
+  const queued = fire.resumes();
+  const resumes = queued === undefined ? undefined : (tries.counted ?? queued);
+  if (resumes !== undefined) {
+    const row = await getBackgroundRun(key);
+    if (row?.updatedAt !== resumes) {
+      throw nothingToContinue(task);
+    }
+  }
+  const setup = await fireSetup(task, deps.ownerId);
+  // Before the routing, which may take a judgment: a boot's fire that has
+  // nothing left to continue spends none.
+  const parked = await continuedPark(task, deps, setup);
+  if (resumes !== undefined && parked?.updatedAt !== resumes) {
+    throw nothingToContinue(task);
+  }
+  // Before the routing, which may take a judgment.
+  haltIfStopped(task, fire);
+  const { intended, provider } = setup;
+  // Routed on the task's own instruction, never on a continuation's.
+  const picked = await modelForFire(
+    task,
+    { intended, ownerId: deps.ownerId, prompt, provider },
+    tries
+  );
+  const persona = await loadRunPersona();
+  haltIfStopped(task, fire);
+  return { ...setup, key, parked, persona, picked, prompt };
+};
+
+/**
+ * One try at a prompt task's fire: `undefined` when every run slot is busy,
+ * with the fire then in the line for one (`slot-line.ts`). It runs on the
+ * owner's profile (the owner's Telegram account only when `taskHoldsAccount`
+ * says so), in the task's project, on the model its instruction was routed to.
+ * A silent task is told how to report a failure, since nobody reads what it
+ * answers. An `own` task resumes its session while it is on the provider that
+ * session belongs to, else starts one, and keeps it. `fire.prompt` is a gated
+ * script's prompt, else the payload. `parent` is the fire's span; `ran` gets
+ * what the fire runs on, for the task's run log.
  *
  * Like a chat run, the fire waits for background work it started (Claude on
  * full access), and its last turn is the report. A prompt task's park is
@@ -664,52 +750,22 @@ const haltIfStopped = (task: TaskEntry, fire: TaskFireAsk) => {
  * registry's stop cannot reach yet) ends it before its run, or as soon as
  * the run is registered (`fire.registered`).
  */
-export const runTaskPrompt = async ({
-  deps,
-  fire = {},
-  parent,
-  ran,
-  task,
-}: {
-  deps: TaskFireDeps;
-  fire?: TaskFireAsk;
-  parent: Tracer.AnySpan | undefined;
-  ran: TaskRan;
-  task: TaskEntry;
-}) => {
-  const prompt = fire.prompt ?? task.payload;
-  const key = taskParkKey(task, deps);
-  const { resumes } = fire;
-  if (resumes !== undefined) {
-    const row = await getBackgroundRun(key);
-    if (row?.updatedAt !== resumes) {
-      throw nothingToContinue(task);
-    }
-  }
-  const { access, fullAccess, intended, keeps, provider } = await fireSetup(
-    task,
-    deps.ownerId
-  );
-  // Before the routing, which may take a judgment: a boot's fire that has
-  // nothing left to continue spends none.
-  const parked = await continuedPark(task, deps, {
+const tryTaskPrompt = async (
+  input: TaskPromptRun,
+  tries: TaskTries
+): Promise<string | undefined> => {
+  const { deps, fire, parent, ran, task } = input;
+  const {
+    access,
     fullAccess,
-    intended,
     keeps,
-    provider,
-  });
-  if (resumes !== undefined && parked?.updatedAt !== resumes) {
-    throw nothingToContinue(task);
-  }
-  // Before the routing, which may take a judgment.
-  haltIfStopped(task, fire);
-  // Routed on the task's own instruction, never on a continuation's.
-  const picked = await modelForTask(task, {
-    intended,
-    ownerId: deps.ownerId,
+    key,
+    parked,
+    persona,
+    picked,
     prompt,
     provider,
-  });
+  } = await prepareFire(input, tries);
   ran.provider = provider;
   ran.effort = picked.effort;
   const stored: StoredSession = {
@@ -717,14 +773,24 @@ export const runTaskPrompt = async ({
     sessionProvider: task.sessionProvider,
   };
   const projectPath = task.project ?? deps.projectsDir;
-  if (parked !== undefined) {
-    await countContinuation(key);
-  }
   const slot = scheduledRunKey({ ...deps, taskId: task.id });
   // A fresh fire's Claude transcript, kept only for a restart to continue.
   const notesSession = !keeps && provider === "claude" && fullAccess;
-  const persona = await loadRunPersona();
-  haltIfStopped(task, fire);
+  const place = { order: fire.order, priority: access.access.priority };
+  const wait = () => {
+    // A stopped fire must not be joined by a new press.
+    haltIfStopped(task, fire);
+    joinLine(place);
+    fire.waits();
+  };
+  if (!slotFree(place)) {
+    wait();
+    return undefined;
+  }
+  // Counted first, so a crash in the run still counts.
+  if (parked !== undefined) {
+    await countContinuation(key);
+  }
   const options = {
     ...slot,
     ...access,
@@ -750,8 +816,9 @@ export const runTaskPrompt = async ({
    * last check, while it registered, stops it at once.
    */
   const registered = Effect.suspend(() => {
-    const stop = fire.stopped?.();
-    fire.registered?.();
+    const stop = fire.stopped();
+    fire.registered();
+    leaveLine(fire.order);
     return stop === undefined
       ? Effect.void
       : Effect.asVoid(stopAgent(slot, stop));
@@ -822,9 +889,88 @@ export const runTaskPrompt = async ({
           }
         }),
     });
+  } catch (error) {
+    // Another run took the slot as this one started.
+    if (ends.value !== "busy") {
+      throw error;
+    }
+    wait();
+    if (parked !== undefined) {
+      const row = await getBackgroundRun(key);
+      tries.counted = row?.updatedAt;
+    }
+    return undefined;
   } finally {
     await afterFire({ end: ends.value, keeps, key, provider, ran, task });
     // Failing the fire over it would cost its answer.
     await keepSession();
+  }
+};
+
+/**
+ * The task as it stands now, for a fire that waited for a slot. Deleted or
+ * paused ends the fire; retyped, rewritten or moved to another chat, it fires
+ * again as it now stands. A gated script already ran for its prompt and does
+ * not run twice: new code or a new chat waits for the next fire.
+ */
+const taskAfterWait = async (first: TaskEntry, fire: TaskFireAsk) => {
+  const latest = await getTask(first.id);
+  if (!stillWanted(latest, fire.forced())) {
+    throw new TaskRunFailed({
+      end: "replaced",
+      message: "deleted or paused while it waited for a slot",
+    });
+  }
+  const gated = fire.prompt !== undefined;
+  const same =
+    latest.type === first.type &&
+    latest.sessionMode === first.sessionMode &&
+    (gated ||
+      (latest.payload === first.payload &&
+        latest.chatId === first.chatId &&
+        latest.threadId === first.threadId));
+  if (!same) {
+    throw new TaskRunFailed({ end: "rebound", message: "task changed" });
+  }
+  return { ...latest, chatId: first.chatId, threadId: first.threadId };
+};
+
+/**
+ * Run a prompt task through the same registry every chat prompt goes through,
+ * so a scheduled run competes for the concurrency slots on equal terms and can
+ * be stopped like any other. A chat is told at once that every slot is busy;
+ * a fire nobody watches waits for one instead, in the order the fires were
+ * asked for, and reads everything it runs on again at every try. Whoever
+ * waits for the fire to settle is released meanwhile: the boot's other
+ * resumes must not wait behind it.
+ */
+export const runTaskPrompt = async (input: TaskPromptRun) => {
+  const { fire, task: first } = input;
+  const tries: TaskTries = {};
+  let task = first;
+  let waited = false;
+  try {
+    while (true) {
+      // oxlint-disable-next-line no-await-in-loop -- one try at a time
+      const answer = await tryTaskPrompt({ ...input, task }, tries);
+      if (answer !== undefined) {
+        return answer;
+      }
+      if (!waited) {
+        logInfo(`task ${first.id}: every run slot is busy; waiting for one`);
+        waited = true;
+      }
+      resolveSettled(first.id);
+      // oxlint-disable-next-line no-await-in-loop -- the wait is the point
+      await pause(fire.stopping);
+      if (fire.stopping.aborted) {
+        throw new TaskRunFailed({ end: "shutdown", message: "bot stopping" });
+      }
+      haltIfStopped(first, fire);
+      // oxlint-disable-next-line no-await-in-loop -- each try reads the task again
+      task = await taskAfterWait(first, fire);
+    }
+  } finally {
+    leaveLine(fire.order);
   }
 };

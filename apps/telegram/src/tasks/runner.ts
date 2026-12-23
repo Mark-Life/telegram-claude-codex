@@ -22,10 +22,10 @@ import type { TaskRunEnd } from "./run-failed";
 export interface TaskOutcome {
   /**
    * The fire never happened: the task was deleted, paused or rebound while
-   * it waited for its conversation, or the bot is stopping. Or it is not
-   * over: the restart cut it while it waited on background work, and it
-   * resumes after boot; or it was stopped as its task was deleted. Nothing
-   * is recorded or sent.
+   * it waited for its conversation or a run slot, or the bot is stopping. Or
+   * it is not over: the restart cut it while it waited on background work,
+   * and it resumes after boot; or it was stopped as its task was deleted.
+   * Nothing is recorded or sent.
    */
   abandoned?: true;
   /**
@@ -274,7 +274,8 @@ const failedForGood = (
 /**
  * What a run that left no report becomes. A fire the restart cut resumes at
  * boot, one stopped because its task was deleted or paused is gone, and a
- * boot's fire whose park went meanwhile ran nothing: all are abandoned.
+ * boot's fire whose park went meanwhile ran nothing: all are abandoned, and
+ * so is a fire that never got a run slot (a rebound task fires again).
  * Anything else is a failure as before.
  */
 const FAILED_RUN = {
@@ -286,7 +287,12 @@ const FAILED_RUN = {
   full: (task) =>
     failedForGood(task, "no waiting slot", t().tasks.run.noWaitSlot),
   gone: () => abandonedFire("nothing left to continue"),
+  rebound: () => ({
+    ...abandonedFire("task retyped or rebound while waiting for a slot"),
+    rebound: true,
+  }),
   replaced: () => abandonedFire("stopped: task deleted or paused"),
+  shutdown: () => abandonedFire("bot stopping while every slot is busy"),
   stopped: (task) => failedForGood(task, "stopped by hand"),
 } satisfies Record<
   TaskRunEnd,

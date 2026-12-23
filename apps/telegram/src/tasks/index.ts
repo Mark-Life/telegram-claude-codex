@@ -81,13 +81,15 @@ export interface FireTicket {
  * A fire's options as it runs; `force` can still turn on while it waits,
  * and `resumes` goes once a fire of any other kind joins it. A fire that
  * only `resumes` runs only while that park row stands and may be continued.
- * `starting` holds from the fire's start until its prompt run is
- * registered, where the registry's stop cannot reach it yet; `stop` is a
- * Stop, delete or pause that came while it waited or started, which ends it
- * before its run.
+ * `order` numbers the fires as they were asked for: those waiting for a run
+ * slot take one in that order. `starting` holds from the fire's start until
+ * its prompt run is registered, the wait for a slot included, where the
+ * registry's stop cannot reach it yet; `stop` is a Stop, delete or pause that
+ * came before its run ended, which ends a fire with no run yet.
  */
 interface FireRequest {
   force: boolean;
+  order: number;
   resumes?: BackgroundRun["updatedAt"];
   retry: boolean;
   starting: boolean;
@@ -191,9 +193,12 @@ export const createTaskScheduler = Effect.fnUntraced(function* (
   const owner = { chatId: deps.ownerId, ownerId: deps.ownerId };
   const armRetry = yield* FiberMap.runtime(retries)();
   let stopped = false;
-  // Aborted by `stop`, so a fire waiting on a busy conversation wakes at
-  // once rather than holding the shutdown for a poll.
+  // Aborted by `stop`, so a fire waiting on a busy conversation or run slot
+  // wakes at once rather than holding the shutdown for a poll.
   const stopping = new AbortController();
+  // The request of each task's fire that is queued, or waits for its
+  // conversation or a run slot; a request that joins it can still force it.
+  const waiting = new Map<number, FireRequest>();
 
   /**
    * A task with its own chat gets everything there. A task without one is
@@ -239,6 +244,7 @@ export const createTaskScheduler = Effect.fnUntraced(function* (
   interface FireContext {
     begun: () => void;
     forced: () => boolean;
+    order: number;
     parent: Tracer.AnySpan | undefined;
     ran: TaskRan;
     /** The fire's prompt run is registered, where a Stop reaches it. */
@@ -247,6 +253,8 @@ export const createTaskScheduler = Effect.fnUntraced(function* (
     resumes: () => BackgroundRun["updatedAt"] | undefined;
     /** A Stop, delete or pause that came while the fire started. */
     stopped: () => TaskStop | undefined;
+    /** No run slot is free, so the fire waits for one. */
+    waits: () => void;
   }
 
   /**
@@ -301,10 +309,14 @@ export const createTaskScheduler = Effect.fnUntraced(function* (
           projectsDir: deps.projectsDir,
         },
         fire: {
+          forced: fire.forced,
+          order: fire.order,
           prompt,
           registered: fire.registered,
-          resumes: fire.resumes(),
+          resumes: fire.resumes,
           stopped: fire.stopped,
+          stopping: stopping.signal,
+          waits: fire.waits,
         },
         parent: fire.parent,
         ran: fire.ran,
@@ -480,7 +492,8 @@ export const createTaskScheduler = Effect.fnUntraced(function* (
         yield* Effect.log(`task ${taskId}: ${request.stop} before it began`);
         return false;
       }
-      // A route fire waits for its conversation; any other starts now.
+      // A route fire waits for its conversation; any other starts now, and
+      // waits again (`waits`) only when no run slot is free.
       if (task.sessionMode !== "route") {
         begun();
       }
@@ -498,13 +511,21 @@ export const createTaskScheduler = Effect.fnUntraced(function* (
             runnerDeps({
               begun,
               forced: () => request.force,
+              order: request.order,
               parent,
               ran,
               registered: () => {
                 request.starting = false;
+                begun();
               },
               resumes: () => request.resumes,
               stopped: () => request.stop,
+              waits: () => {
+                request.starting = true;
+                if (!waiting.has(taskId)) {
+                  waiting.set(taskId, request);
+                }
+              },
             })
           );
         } finally {
@@ -564,13 +585,11 @@ export const createTaskScheduler = Effect.fnUntraced(function* (
 
   // Fires of one task run one after another, never side by side: a second
   // fire would interrupt the first in its slot, or answer twice in one
-  // conversation. `waiting` holds the request of each task's fire that is
-  // queued and has not started its run yet; a request that joins it can
-  // still force it.
+  // conversation.
   const chains = new Map<number, Promise<void>>();
-  const waiting = new Map<number, FireRequest>();
   // The request of each task's fire that is running now.
   const firing = new Map<number, FireRequest>();
+  let fired = 0;
 
   /**
    * Ask for one fire, as tracked work. A fire of the task that is still
@@ -592,8 +611,10 @@ export const createTaskScheduler = Effect.fnUntraced(function* (
       }
       return { admitted: "coalesced", done: previous };
     }
+    fired += 1;
     const request: FireRequest = {
       force: opts?.force === true,
+      order: fired,
       resumes: opts?.resumes,
       retry: opts?.retry === true,
       starting: false,
@@ -708,7 +729,8 @@ export const createTaskScheduler = Effect.fnUntraced(function* (
   const endRunningFire = (taskId: number, reason: TaskStop) => {
     const current = firing.get(taskId);
     const starting = current?.starting === true;
-    if (current !== undefined && starting) {
+    // Kept for a running fire too: one refused its slot goes back to waiting.
+    if (current !== undefined) {
       current.stop ??= reason;
     }
     return stopRun(scheduledRunKey({ ...owner, taskId }), reason) || starting;
@@ -781,7 +803,8 @@ export const createTaskScheduler = Effect.fnUntraced(function* (
 
   /**
    * Drop every cron job and pending retry, and wake every fire that waits on
-   * a busy conversation, which then gives up; nothing is armed afterwards.
+   * a busy conversation or run slot, which then gives up; nothing is armed
+   * afterwards.
    */
   const stop = Effect.suspend(() => {
     stopped = true;
