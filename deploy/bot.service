@@ -73,6 +73,17 @@ TimeoutStopSec=32min
 ; grammy gave up on) drains the same way and exits 1, so it is restarted.
 Restart=on-failure
 RestartSec=5
+; One agent that eats memory must not take the bot down with it. By default
+; systemd stops the whole unit when the kernel kills one process in it
+; (OOMPolicy=stop); continue keeps the bot up and lets the run that was killed
+; fail alone.
+OOMPolicy=continue
+; Percentages of RAM, so the same unit fits any server. Past High the kernel
+; reclaims and slows the bot's processes; at Max it kills the biggest one in
+; the unit. 35% (High 65%, Max 80%) is left for sshd and the rest of the host:
+; 0.7 GB on a 2 GB server, 12 GB on a 64 GB one.
+MemoryHigh=65%
+MemoryMax=80%
 
 [Install]
 WantedBy=default.target

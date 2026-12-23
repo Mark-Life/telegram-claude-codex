@@ -44,8 +44,12 @@ On stop, the bot lets running turns finish for up to 30 minutes. The journal lis
 | --- | --- |
 | `TimeoutStopSec=32min` | Must stay above the 30-minute drain |
 | `KillMode=mixed` | With the default `control-group`, systemd kills running Codex turns at once on stop |
+| `OOMPolicy=continue` | By default, when the kernel kills one process for memory, systemd stops the whole bot. With `continue`, only that run fails |
+| `MemoryHigh=65%`, `MemoryMax=80%` | Caps the bot and its agents at a share of RAM, so sshd and the host keep room (0.7 GB of a 2 GB server, 12 GB of a 64 GB one). Past `MemoryHigh` the kernel slows the bot down; at `MemoryMax` it kills the biggest process |
 
 After you change the unit template, re-run `deploy/install.sh`, or update `~/.config/systemd/user/bot.service` and run `systemctl --user daemon-reload`. Check that `systemctl --user show -p KillMode bot` prints `KillMode=mixed`.
+
+Installs from before these memory limits get them the same way: re-run `deploy/install.sh`. Check with `systemctl --user show -p OOMPolicy,MemoryHigh,MemoryMax bot`.
 
 ### Self-update
 
