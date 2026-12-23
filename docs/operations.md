@@ -54,11 +54,12 @@ Each run with full access gets its own systemd scope. When the run ends, on its 
 To keep a server running after the run, start it as its own unit:
 
 ```bash
-systemd-run --user --unit=my-server --working-directory="$PWD" bun run dev
+systemd-run --user --unit=my-server -E PATH --working-directory="$PWD" bun run dev
 ```
 
 - All bots of one account share a memory limit in `app-telegramagents.slice`. Together their runs may use all but about 6 GB of the server's memory before they slow down. At all but 4 GB, the kernel kills a large process and its run ends: the journal says `killed by the OOM killer`. On a small server the two limits are half and three quarters of the memory.
 - After a crash, the next start stops the scopes this clone left. To stop them by hand, with every bot of the account stopped: `systemctl --user stop 'telegramagents-*.scope'`.
+- A server reboot stops the scopes together with the bot, so running turns are cut and parked background work may not resume. Run `systemctl --user stop bot` first to let them finish.
 - Without a systemd user manager (macOS, most containers), runs start as plain child processes, and what they detach keeps running. The start log says `Agent scopes: on` or `off`.
 
 ### Self-update
