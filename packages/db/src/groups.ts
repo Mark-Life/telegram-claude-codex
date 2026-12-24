@@ -30,15 +30,17 @@ const GroupRow = GroupEntrySchema.pipe(
 
 /**
  * How much a group's runs may do. `guest` is the default light run, stored
- * as NULL; `executor` gives every run there the executor's profile.
+ * as NULL; `owner` gives the owner's own runs there the owner's profile and
+ * leaves everyone else's light; `executor` gives every run there the
+ * executor's profile.
  */
-export const GROUP_ACCESS = ["guest", "executor"] as const;
+export const GROUP_ACCESS = ["guest", "owner", "executor"] as const;
 
 export type GroupAccess = (typeof GROUP_ACCESS)[number];
 
 /** A stored level this build does not know reads as the default. */
 const accessOfStored = (stored: string | null | undefined): GroupAccess =>
-  stored === "executor" ? "executor" : "guest";
+  GROUP_ACCESS.find((level) => level === stored) ?? "guest";
 
 /** True when a cached check is old enough to be worth repeating. */
 export const isStale = (entry: GroupEntry, now: number) =>

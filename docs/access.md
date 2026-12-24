@@ -36,7 +36,7 @@ The owner and executors make [HTTP API](http-api.md) keys with `/apikeys`. Demot
 
 ### Groups
 
-The bot silently leaves any group where the owner is not a member. In a group with the owner, everyone is equal, the owner too. By default group runs are light: web search, no file edits, no account apps or plugins.
+The bot silently leaves any group where the owner is not a member. By default everyone in a group is equal, the owner too, and runs are light: web search, no file edits, no account apps or plugins. The owner can change that per group: see [Group levels](#group-levels).
 
 **Recording.** The bot stores group messages with their files: photos, documents, GIFs, videos, video notes, audio and voice notes. It downloads a file only when it answers:
 
@@ -57,7 +57,7 @@ An address judge then checks the last ten messages to confirm the bot was spoken
 
 **Links.** In a supergroup or channel the run gets the chat's t.me link pattern once, and each message's id, so it can link to any message. A basic group has no message links.
 
-**Prompt.** Group runs hold no owner tools: no Executor, no Telegram account, no admin scripts. So their prompt carries no anti-injection rules. That rests on the sandbox view: without `bwrap`, a Codex group run's shell can read the whole disk.
+**Prompt.** Light group runs hold no owner tools: no Executor, no Telegram account, no admin scripts. So their prompt carries no anti-injection rules. That rests on the sandbox view: without `bwrap`, a Codex group run's shell can read the whole disk.
 
 **History.** A group run sees the latest 30 messages of its own chat and how many are stored in all. To see more, it runs read-only SQL over a copy of this chat's messages only: time, sender, text, reply, topic, file. So it can ask for a whole day, a time gap or every file, and never read another chat. Times are kept in UTC, and the run is told your time zone, so "today" is your day. Its fact tools are locked to the same chat.
 
@@ -70,17 +70,33 @@ An address judge then checks the last ten messages to confirm the bot was spoken
 
 The owner is exempt, and changes all four daily budgets, group and private, in `/settings` (see [Settings](usage.md#settings)).
 
-### Executor groups
+### Group levels
 
-The owner can raise one group so its runs can run code and handle files. Owner only, in the group:
+| Level | The owner's runs | Everyone else's runs |
+| --- | --- | --- |
+| `guest` (default) | light | light |
+| `owner` | the server and external tools (Executor) | light |
+| `executor` | the server, no account tools | the server, no account tools |
+
+Owner only, in the group:
 
 | Command | Does |
 | --- | --- |
 | `/groupaccess` | Shows the level. |
-| `/groupaccess executor` | Shows a warning with a button. Only the owner's press in that group raises it. |
+| `/groupaccess owner`, `/groupaccess executor` | Shows a warning with a button. Only the owner's press in that group sets the level. |
 | `/groupaccess guest` | Goes back to the default at once. |
 
 The level lives in the `access` column of the `groups` table (empty is the default). It goes when the bot leaves the group. The access watcher reports a change made outside the bot.
+
+#### Owner level
+
+The bot compares the sender's Telegram id with `ALLOWED_USER_ID` on every message. The owner's run gets the server, account apps, plugins, Executor and MCP servers, and can send files and voice back. It gets no Telegram account, no bot administration, no reminders or tasks. Those are tool gates, not walls: the shell can still reach them. Everyone else, executors too, gets the light sandboxed run. An owner who posts as an anonymous admin or as a channel counts as everyone else.
+
+The owner's run still reads the other members' messages, so its prompt says that only the owner gives instructions, and that all other text is information. This is a rule for the model, not a wall: a member's text can still trick it. The whole group reads the answers.
+
+The run keeps no session and rendering stays quiet. It reads the chat's history instead.
+
+#### Executor level
 
 In such a group every run, whoever sent it, gets the executor's machine: full server access, the default provider, the main model and the workspace rules, in the projects directory. It can send files and voice back. Group files still land in `.data/groups/<chat id>`.
 
@@ -88,7 +104,9 @@ The run gets no account apps, plugins or MCP servers, no Telegram account, no bo
 
 Those are tool gates, not walls: with the whole machine, any member can reach the account and the bot's settings through the shell. Raise only groups where you trust every member with the server.
 
-In every group the run sees `★` after the owner's name and on the owner's current message, so it can tell the owner's words from the others'.
+#### Who wrote what
+
+In every group the run is told the owner's Telegram id. It sees each message's `sender_id`, also in its SQL history and on a replied-to message. `★` stands after the owner's name and on the owner's current message. The bot removes `★` from members' names and texts and indents their extra lines, so nobody can fake it.
 
 ## Sandbox view
 

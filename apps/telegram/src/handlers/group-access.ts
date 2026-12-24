@@ -10,11 +10,19 @@ import { t } from "../i18n";
 import { logInfo } from "../log";
 import type { HandlerDeps } from "./deps";
 
-export const GROUP_ACCESS_CONFIRM_RE = /^groupaccess:executor:-?\d+$/u;
+/** The levels above the default, each asked about before it is set. */
+export type RaisedAccess = Exclude<GroupAccess, "guest">;
+
+export const GROUP_ACCESS_CONFIRM_RE =
+  /^groupaccess:(?<level>executor|owner):(?<chatId>-?\d+)$/u;
 
 /** What `/groupaccess` answers: a text, and the confirm button when raising. */
 export type GroupAccessReply =
-  | { readonly kind: "confirm"; readonly text: string }
+  | {
+      readonly kind: "confirm";
+      readonly level: RaisedAccess;
+      readonly text: string;
+    }
   | { readonly kind: "text"; readonly text: string };
 
 interface GroupAccessStore {
@@ -25,9 +33,9 @@ interface GroupAccessStore {
 const text = (body: string): GroupAccessReply => ({ kind: "text", text: body });
 
 /**
- * `/groupaccess [executor|guest]` in a group, the owner's alone. No word
- * shows the level; `guest` lowers at once; `executor` only asks, and the
- * owner's press on the warning raises it.
+ * `/groupaccess [owner|executor|guest]` in a group, the owner's alone. No
+ * word shows the level; `guest` lowers at once; the other two only ask, and
+ * the owner's press on the warning sets the level.
  */
 export const groupAccessCommand = async (
   input: { access: AccessInfo; chatId: number; word: string },
@@ -48,14 +56,19 @@ export const groupAccessCommand = async (
     await store.write({ access: "guest", chatId: input.chatId });
     return text(copy.lowered);
   }
-  return input.word === "executor"
-    ? { kind: "confirm", text: copy.warning }
+  return input.word === "executor" || input.word === "owner"
+    ? { kind: "confirm", level: input.word, text: copy.warning[input.word] }
     : text(copy.usage);
 };
 
 /** The owner's press on the warning: raise the group it was sent in. */
 export const confirmGroupAccess = async (
-  input: { access: AccessInfo; chatId: number; pressedIn: number },
+  input: {
+    access: AccessInfo;
+    chatId: number;
+    level: RaisedAccess;
+    pressedIn: number;
+  },
   store: Pick<GroupAccessStore, "write">
 ) => {
   if (
@@ -65,7 +78,7 @@ export const confirmGroupAccess = async (
   ) {
     return false;
   }
-  await store.write({ access: "executor", chatId: input.chatId });
+  await store.write({ access: input.level, chatId: input.chatId });
   return true;
 };
 
@@ -91,7 +104,7 @@ export const registerGroupAccessHandlers = ({ bot }: HandlerDeps) => {
         ? {
             reply_markup: new InlineKeyboard().text(
               t().groupAccess.confirm,
-              `groupaccess:executor:${chatId}`
+              `groupaccess:${reply.level}:${chatId}`
             ),
           }
         : {}
@@ -99,10 +112,13 @@ export const registerGroupAccessHandlers = ({ bot }: HandlerDeps) => {
   });
 
   bot.callbackQuery(GROUP_ACCESS_CONFIRM_RE, async (ctx) => {
+    const [, word, chatId] = ctx.match;
+    const level = word === "owner" ? "owner" : "executor";
     const raised = await confirmGroupAccess(
       {
         access: accessOf(ctx),
-        chatId: Number(ctx.callbackQuery.data.split(":").at(-1)),
+        chatId: Number(chatId),
+        level,
         pressedIn: ctx.chat?.id ?? 0,
       },
       store
@@ -112,6 +128,6 @@ export const registerGroupAccessHandlers = ({ bot }: HandlerDeps) => {
       return;
     }
     await ctx.answerCallbackQuery();
-    await ctx.editMessageText(t().groupAccess.raised);
+    await ctx.editMessageText(t().groupAccess.raised[level]);
   });
 };

@@ -2,7 +2,7 @@
 // `send-voice-to-user.ts` share, so a prompt cannot steer either of them to
 // someone else.
 
-import { UsersRepo } from "@workspace/db";
+import { GroupsRepo, UsersRepo } from "@workspace/db";
 import { Effect, Option } from "effect";
 
 import { refuse } from "./db-cli";
@@ -10,8 +10,9 @@ import { refuse } from "./db-cli";
 /**
  * The chat and topic a send goes to, checked: a private chat of the owner or
  * of an executor (a private chat id equals its user's id), and a positive
- * topic id when one is given. Members, guests and group chats are refused
- * even when a prompt names them.
+ * topic id when one is given; or a group the owner raised, whose runs send
+ * into it. Members, guests and every other group are refused even when a
+ * prompt names them.
  */
 export const checkRecipient = Effect.fnUntraced(
   function* checkRecipient(input: {
@@ -26,16 +27,22 @@ export const checkRecipient = Effect.fnUntraced(
       return yield* refuse("Missing chat id (--chat / TELEGRAM_CHAT_ID)");
     }
     const chatId = Number(chat);
-    if (!Number.isSafeInteger(chatId) || chatId <= 0) {
+    if (!Number.isSafeInteger(chatId) || chatId === 0) {
+      return yield* refuse("Blocked: --chat must be a Telegram chat id");
+    }
+    const isRaisedGroup =
+      chatId < 0 &&
+      (yield* GroupsRepo.use((repo) => repo.accessOf(chatId))) !== "guest";
+    if (chatId < 0 && !isRaisedGroup) {
       return yield* refuse(
-        "Blocked: --chat must be a positive private Telegram chat id"
+        `Blocked: group ${chat} is not one the owner raised with /groupaccess`
       );
     }
     const ownerId = Number(
       process.env.ALLOWED_USER_ID ?? process.env.TELEGRAM_CHAT_ID
     );
     const isOwner = Number.isSafeInteger(ownerId) && chatId === ownerId;
-    if (!isOwner) {
+    if (!(isOwner || isRaisedGroup)) {
       const recipient = yield* UsersRepo.use((repo) => repo.get(chatId));
       if (Option.getOrUndefined(recipient)?.tier !== "executor") {
         return yield* refuse(

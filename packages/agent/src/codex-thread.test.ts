@@ -118,7 +118,11 @@ describe("buildCodexPrompt", () => {
 
   test("no lesser run is ever told where the skills are", () => {
     const prompt = buildCodexPrompt(
-      optsWith({ ...OWNER_ACCESS, adminScripts: false })
+      optsWith({
+        ...OWNER_ACCESS,
+        adminScripts: false,
+        workspaceMemory: "none",
+      })
     );
 
     expect(prompt).not.toContain("bot-*");

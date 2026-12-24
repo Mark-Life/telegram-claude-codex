@@ -38,6 +38,12 @@ export const OPENER_KINDS = {
     "export const groupMemoryText"
   ),
   identity: kind("identity", "Identity", RUN, "export const identityText"),
+  ownerGroup: kind(
+    "ownerGroup",
+    "Owner's run in a group",
+    RUN,
+    "export const ownerGroupText"
+  ),
   planMode: kind("planMode", "Plan mode", RUN, "export const planModeText"),
   routing: kind(
     "routing",
