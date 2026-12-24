@@ -56,7 +56,7 @@ export const BOT_SKILLS = [
 type BotSkill = (typeof BOT_SKILLS)[number];
 
 /**
- * What an operator run without `adminScripts` (an executor group) is
+ * What an operator run without `adminScripts` (a raised group) is
  * offered: sending into its chat. Reminders and tasks are the owner's own
  * lists, and the rest administers the bot.
  */
@@ -75,12 +75,12 @@ export const botSkillFile = (skill: BotSkill) =>
  * they can read the bot's repo at all.
  */
 export const isOperatorRun = (access: RunAccess) =>
-  access.adminScripts || access.workspaceMemory === "executor";
+  access.adminScripts || access.workspaceMemory !== "none";
 
 /**
  * The bot's skills a run is offered: all of them for the owner's and an
- * executor's runs, only the delivery ones without `adminScripts` (an
- * executor group), none for any other. `bot-api-keys` only with the Telegram
+ * executor's runs, only the delivery ones without `adminScripts` (a
+ * raised group), none for any other. `bot-api-keys` only with the Telegram
  * account: only such a run is told whom it works for (`BOT_TASK_AUTHOR_ID`,
  * `run-env.ts`), which the apikeys CLI needs. The workspace forum and a task
  * without the account use `/apikeys` in the private chat instead.

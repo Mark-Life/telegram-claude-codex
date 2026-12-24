@@ -72,13 +72,21 @@ const EXECUTOR_GROUP_DECISION = {
 } as const satisfies AccessDecision;
 
 /**
- * The owner's own run in a group they raised to `owner`: everything they have
- * in private, with that group's memory and its quiet rendering. No session is
- * kept: outside a topic it would be the project's, which the owner's private
- * chat resumes. Everyone else there stays on `GROUP_DECISION`.
+ * The owner's own run in a group they raised to `owner`: the machine and
+ * external tools (Executor included), with that group's memory and its quiet
+ * rendering, but no Telegram account and no bot administration, since other
+ * members' words reach its prompt. The shell reaches both anyway: these gates
+ * guard honest runs only. No session is kept: outside a topic it would be
+ * the project's, which the owner's private chat resumes. Everyone else there stays on `GROUP_DECISION`.
  */
 const OWNER_GROUP_DECISION = {
-  agent: { ...OWNER_ACCESS, groupMemory: "current", persistSession: false },
+  agent: {
+    ...OWNER_ACCESS,
+    adminScripts: false,
+    groupMemory: "current",
+    persistSession: false,
+    telegramAccount: false,
+  },
   forceQuiet: true,
   scratch: false,
 } as const satisfies AccessDecision;
@@ -251,12 +259,13 @@ const withoutExternalTools = (decision: AccessDecision): AccessDecision => ({
  * including the owner: no writes, no external tools, no session kept. A
  * group the owner raised to `executor` gives every sender there the
  * executor's machine, still without external tools or a kept session. One
- * raised to `owner` gives the owner alone their full profile there. The
+ * raised to `owner` gives the owner alone the machine and external tools. The
  * workspace forum keeps its normal filesystem posture but receives no account
  * apps, plugins or inherited MCP servers. Ordinary groups receive only the
- * current-chat memory server. Account tools, the owner's Telegram account
- * included, exist only in a private chat for the owner and Executor-enabled
- * users, and for the owner in a group raised to `owner`. Bot administration (`adminScripts`) is the owner's and executors'.
+ * current-chat memory server. External tools exist only in a private chat
+ * for the owner and Executor-enabled users, and for the owner in a group
+ * raised to `owner`; the owner's Telegram account only in the private chat.
+ * Bot administration (`adminScripts`) is the owner's and executors'.
  * Only the owner and Executor-enabled users get the main model
  * operators choose with /model; groups, guests and members run on the light one.
  */

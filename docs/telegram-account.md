@@ -2,7 +2,7 @@
 
 The bot can act as your own Telegram account. It can read your chats and public channels, search, and download media. It can also send, reply, forward, edit, delete, react, pin, archive, mute, post polls and vote, or leave a draft for you to send.
 
-Only the owner and executors get these tools, in their private chat with the bot and in scheduled tasks they set up. The owner also has them in a group raised to [`owner`](access.md#owner-level). Members, guests, everyone else in a group, the workspace forum and Business replies never get them. Grant `executor` only to people you trust to act as your account.
+Only the owner and executors get these tools, in their private chat with the bot and in scheduled tasks they set up. Members, guests, groups, the workspace forum and Business replies never get them. Grant `executor` only to people you trust to act as your account.
 
 ## Task rights
 

@@ -21,7 +21,7 @@ export const OPENERS = {
     groupMemory: "Your group_memory tools hold",
     identity: "Your name is ",
     ownerGroup:
-      "This is a group chat, and this run has the owner's full access",
+      "This is a group chat, and this run has full access to the owner's server",
     planMode: "If the user asks only for a plan,",
     routing: "User: ",
     silentTask: "Silent task:",
@@ -35,7 +35,8 @@ export const OPENERS = {
     executor: "Внешние сервисы (GitHub, Vercel, Cloudflare, Google, ...):",
     groupMemory: "Твои инструменты group_memory хранят",
     identity: "Тебя зовут ",
-    ownerGroup: "Это групповой чат, и у этого запуска полный доступ владельца",
+    ownerGroup:
+      "Это групповой чат, и у этого запуска полный доступ к серверу владельца",
     planMode: "Если пользователь просит только план,",
     routing: "Пользователь: ",
     silentTask: "Тихая задача:",

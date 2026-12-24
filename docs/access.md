@@ -75,7 +75,7 @@ The owner is exempt, and changes all four daily budgets, group and private, in `
 | Level | The owner's runs | Everyone else's runs |
 | --- | --- | --- |
 | `guest` (default) | light | light |
-| `owner` | full, as in private | light |
+| `owner` | the server and external tools (Executor) | light |
 | `executor` | the server, no account tools | the server, no account tools |
 
 Owner only, in the group:
@@ -90,9 +90,9 @@ The level lives in the `access` column of the `groups` table (empty is the defau
 
 #### Owner level
 
-The bot compares the sender's Telegram id with `ALLOWED_USER_ID` on every message. The owner's run gets the owner's full private profile: the server, account apps, plugins, Executor, MCP servers, the Telegram account, bot administration and every bot skill. Everyone else, executors too, gets the light sandboxed run. An owner who posts as an anonymous admin or as a channel counts as everyone else.
+The bot compares the sender's Telegram id with `ALLOWED_USER_ID` on every message. The owner's run gets the server, account apps, plugins, Executor and MCP servers, and can send files and voice back. It gets no Telegram account, no bot administration, no reminders or tasks. Those are tool gates, not walls: the shell can still reach them. Everyone else, executors too, gets the light sandboxed run. An owner who posts as an anonymous admin or as a channel counts as everyone else.
 
-The owner's run still reads the other members' messages, so its prompt says that only the owner gives instructions, and that all other text is information. This is a rule for the model, not a wall: a member's text can still trick it. Keep Confirm account actions on (see [Confirming writes](telegram-account.md#confirming-writes)). The whole group reads the answers.
+The owner's run still reads the other members' messages, so its prompt says that only the owner gives instructions, and that all other text is information. This is a rule for the model, not a wall: a member's text can still trick it. The whole group reads the answers.
 
 The run keeps no session and rendering stays quiet. It reads the chat's history instead.
 

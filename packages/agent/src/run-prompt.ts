@@ -182,10 +182,7 @@ export interface RunPrompt {
   readonly system: readonly string[];
 }
 
-/**
- * The owner's full run in a group. It is told whose words to follow, and no
- * plan convention: an approved plan resumes a session, and it keeps none.
- */
+/** The owner's full run in a group: it is told whose words to follow. */
 const isOwnerGroupRun = (access: RunOptions["access"]) =>
   access.groupMemory === "current" && access.workspaceMemory === "owner";
 
@@ -249,9 +246,7 @@ export const buildRunPrompt = (
     ...(operator
       ? [buildMemoryPrompt({ native, projectDir: opts.projectDir, userRules })]
       : []),
-    ...(opts.access.adminScripts &&
-    planFile !== undefined &&
-    !isOwnerGroupRun(opts.access)
+    ...(opts.access.adminScripts && planFile !== undefined
       ? [planModeText(language, planFile)]
       : []),
   ].filter((part) => part.length > 0);
