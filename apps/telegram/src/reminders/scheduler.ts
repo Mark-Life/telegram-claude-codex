@@ -13,7 +13,9 @@ import { logRejection } from "../handlers/helpers";
 import { workspaceChatId } from "../handlers/workspace";
 import { t } from "../i18n";
 import { logError, logWarning } from "../log";
+import { runtime } from "../runtime";
 import { TelegramBotError, sendTo, tg } from "../telegram/bridge";
+import { notePost } from "../telegram/note-post";
 import type { Route } from "../telegram/route";
 import { reminderButtons } from "./format";
 
@@ -37,6 +39,23 @@ const topicTitle = (reminder: ReminderEntry) => {
 
 const notificationText = (reminder: ReminderEntry) =>
   `⏰ ${t().reminders.notification(reminder.id)}\n\n${reminder.text}`;
+
+/** Send one reminder, and have the conversation there told of it. */
+const post = async (reminder: ReminderEntry, route: Route) => {
+  const text = notificationText(reminder);
+  const message = await sendTo(route, text, {
+    reply_markup: reminderButtons(reminder.id),
+  });
+  await runtime.runPromise(
+    notePost({
+      messageId: message.message_id,
+      postedBy: { name: `#${reminder.id}`, source: "reminder" },
+      route,
+      text,
+    })
+  );
+  return message;
+};
 
 /** Deliver due reminders to the immutable owner, creating one topic per row. */
 export const createReminderScheduler = (deps: HandlerDeps) => {
@@ -82,9 +101,8 @@ export const createReminderScheduler = (deps: HandlerDeps) => {
 
   const send = async (reminder: ReminderEntry) => {
     const destination = await destinationFor(reminder);
-    const other = { reply_markup: reminderButtons(reminder.id) };
     try {
-      return await sendTo(destination, notificationText(reminder), other);
+      return await post(reminder, destination);
     } catch (error) {
       if (destination.chatId === deps.ownerId) {
         throw error;
@@ -94,11 +112,7 @@ export const createReminderScheduler = (deps: HandlerDeps) => {
         error instanceof TelegramBotError ? undefined : error
       );
       await setReminderDestination({ chatId: deps.ownerId, id: reminder.id });
-      return await sendTo(
-        { chatId: deps.ownerId, threadId: null },
-        notificationText(reminder),
-        other
-      );
+      return await post(reminder, { chatId: deps.ownerId, threadId: null });
     }
   };
 

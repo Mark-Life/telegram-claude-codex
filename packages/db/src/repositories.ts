@@ -5,6 +5,7 @@ import { ApiKeyService, ApiKeysRepo } from "./api-keys";
 import { ApiRunsRepo } from "./api-runs";
 import { BackgroundRunsRepo } from "./background-runs";
 import { BusinessMemoryRepo } from "./business-memory";
+import { ChatPostsRepo } from "./chat-posts";
 import { ComposeRepo } from "./compose";
 import { GroupMemoryRepo } from "./group-memory";
 import { GroupsRepo } from "./groups";
@@ -33,6 +34,7 @@ const repositories = Layer.mergeAll(
   ApiRunsRepo.layer,
   BackgroundRunsRepo.layer,
   BusinessMemoryRepo.layer,
+  ChatPostsRepo.layer,
   ComposeRepo.layer,
   GroupMemoryRepo.layer,
   GroupsRepo.layer,

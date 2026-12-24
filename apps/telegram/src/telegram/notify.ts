@@ -1,6 +1,8 @@
-import { SettingsRepo } from "@workspace/db";
+import { ChatPostsRepo, SettingsRepo } from "@workspace/db";
+import type { PostSource } from "@workspace/db";
 import { Context, Effect, Layer, Option, Schema } from "effect";
 
+import { notePost } from "./note-post";
 import type { Route } from "./route";
 import { TelegramBot } from "./telegram-bot";
 import type { SendMessageOther } from "./telegram-bot";
@@ -36,6 +38,7 @@ export class NoWorkspace extends Schema.TaggedError<NoWorkspace>()(
 const makeNotify = Effect.gen(function* makeNotify() {
   const bot = yield* TelegramBot;
   const settings = yield* SettingsRepo;
+  const posts = yield* ChatPostsRepo;
 
   /** The route a target resolves to now; none for an unset workspace. */
   const routeOf = Effect.fn("NotifyService.routeOf")(function* routeOf(
@@ -61,10 +64,12 @@ const makeNotify = Effect.gen(function* makeNotify() {
    * bad request or not found) it lands in the chat itself rather than
    * nowhere. Any other failure (a rate limit, a network failure, a ban) would
    * hit the chat the same way, so it fails as is; the TelegramBot service has
-   * logged it once.
+   * logged it once. With `postedBy`, the conversation where it landed is told
+   * of it at its next turn.
    */
   const send = Effect.fn("NotifyService.send")(function* send(input: {
     readonly opts?: SendMessageOther;
+    readonly postedBy?: PostSource;
     readonly target: NotifyTarget;
     readonly text: string;
   }) {
@@ -73,7 +78,20 @@ const makeNotify = Effect.gen(function* makeNotify() {
       return yield* new NoWorkspace();
     }
     const route = found.value;
-    return yield* bot.sendTo(route, input.text, input.opts).pipe(
+    const { postedBy, text } = input;
+    const post = (to: Route) =>
+      bot
+        .sendTo(to, text, input.opts)
+        .pipe(
+          Effect.tap(({ message_id: messageId }) =>
+            postedBy === undefined
+              ? Effect.void
+              : notePost({ messageId, postedBy, route: to, text }).pipe(
+                  Effect.provideService(ChatPostsRepo, posts)
+                )
+          )
+        );
+    return yield* post(route).pipe(
       Effect.catchTag("TelegramBotError", (error) => {
         const topicGone =
           error.reason === "BadRequest" || error.reason === "NotFound";
@@ -82,15 +100,7 @@ const makeNotify = Effect.gen(function* makeNotify() {
         }
         return Effect.logWarning(
           "Workspace topic delivery failed, using the chat"
-        ).pipe(
-          Effect.andThen(
-            bot.sendTo(
-              { chatId: route.chatId, threadId: null },
-              input.text,
-              input.opts
-            )
-          )
-        );
+        ).pipe(Effect.andThen(post({ chatId: route.chatId, threadId: null })));
       })
     );
   });

@@ -54,6 +54,7 @@ export const NotifyLive = HttpApiBuilder.group(
         const sent = yield* notify
           .send({
             opts: { link_preview_options: { is_disabled: true } },
+            postedBy: { name: principal.keyName, source: "api" },
             target,
             text: payload.text,
           })

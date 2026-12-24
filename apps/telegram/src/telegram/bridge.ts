@@ -1,3 +1,4 @@
+import type { PostSource } from "@workspace/db";
 import { Effect, Option } from "effect";
 import type { Api } from "grammy";
 
@@ -72,6 +73,7 @@ export const sendTo = async (
  */
 export const sendNotice = async (input: {
   opts?: SendMessageOther;
+  postedBy?: PostSource;
   target: NotifyTarget;
   text: string;
 }) =>

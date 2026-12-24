@@ -81,6 +81,12 @@ export const KINDS = {
     BLOCKS,
     "export const carriedPrompt"
   ),
+  chatPosts: kind(
+    "chatPosts",
+    "Posts the conversation missed",
+    `${APP}/chat-posts.ts`,
+    "export const chatPostsBlock"
+  ),
   continuation: kind(
     "continuation",
     "Restart continuation",

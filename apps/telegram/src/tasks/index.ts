@@ -32,6 +32,7 @@ import { runtime } from "../runtime";
 import { safeSendRichMessage, TelegramBotError } from "../telegram/bridge";
 import { withDetail } from "../telegram/errors";
 import { splitText } from "../telegram/format";
+import { notePost, postedByTask } from "../telegram/note-post";
 import { sweepKeptSessions } from "./kept-sessions";
 import {
   forgetTaskPark,
@@ -213,11 +214,17 @@ export const createTaskScheduler = Effect.fnUntraced(function* (
       task.chatId === undefined
         ? undefined
         : { chatId: task.chatId, threadId: task.threadId ?? null };
+    const postedBy = postedByTask(task);
+    let firstId: number | undefined;
     for (const chunk of splitText(outcome.text)) {
       if (route !== undefined) {
         try {
           // oxlint-disable-next-line no-await-in-loop -- chunks must arrive in order
-          await safeSendRichMessage({ input: { markdown: chunk }, route });
+          const sent = await safeSendRichMessage({
+            input: { markdown: chunk },
+            route,
+          });
+          firstId ??= sent.message_id;
           continue;
         } catch (error) {
           const gone =
@@ -235,8 +242,15 @@ export const createTaskScheduler = Effect.fnUntraced(function* (
       // oxlint-disable-next-line no-await-in-loop -- chunks must arrive in order
       await sendToNotifyRoute({
         ownerId: deps.ownerId,
+        postedBy,
         text: chunk,
       });
+    }
+    if (route !== undefined && firstId !== undefined) {
+      const { text } = outcome;
+      await runtime.runPromise(
+        notePost({ messageId: firstId, postedBy, route, text })
+      );
     }
   };
 
@@ -353,6 +367,7 @@ export const createTaskScheduler = Effect.fnUntraced(function* (
         yield* Effect.promise(async () => {
           await sendToNotifyRoute({
             ownerId: deps.ownerId,
+            postedBy: postedByTask(task),
             text: `${task.title}\n\n${withDetail(t().tasks.run.failed, outcome.reason)}`,
           }).catch(logRejection(`task ${task.id}: failure notice not sent`));
         });

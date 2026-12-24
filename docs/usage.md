@@ -38,6 +38,7 @@ Every run is told the bot's name (and, in Russian, its gender) and its owner. Ev
 ### Files and replies
 
 - Reply to a message to add it as context. This includes the bot's own messages: a task report or a notice may come from another session, which this conversation has not seen.
+- With your next message, the agent is told once what the bot posted there on its own since its last turn: task reports and failures, reminders, and messages from the [HTTP API](http-api.md). It gets the newest three, up to 2,000 characters each, for up to a week. Groups are left out, and so are files and anything sent with the bot's token directly.
 - Documents and photos are saved into `<work dir>/user-sent-files`, and the agent gets the path.
 - The agent sends files back with `packages/agent/scripts/send-file-to-user.ts`.
 

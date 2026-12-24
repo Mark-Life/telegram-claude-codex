@@ -52,6 +52,7 @@ import type { TaskSurface } from "../runs/continuation";
 import { runHeadless, runnableProvider } from "../runs/headless-run";
 import type { RunEnding } from "../runs/headless-run";
 import { namedModel } from "../session-history";
+import { postedByTask } from "../telegram/note-post";
 import { discardKeptSession, noteKeptSession } from "./kept-sessions";
 import { pause, stillWanted } from "./route-run";
 import { TaskRunFailed } from "./run-failed";
@@ -540,6 +541,7 @@ const continuedPark = async (
     if (found.notice !== undefined) {
       await sendToNotifyRoute({
         ownerId: deps.ownerId,
+        postedBy: postedByTask(task),
         text: `${task.title}\n\n${found.notice()}`,
       }).catch(
         logUnlessTelegram(`task ${task.id}: not-resumed notice not sent`)

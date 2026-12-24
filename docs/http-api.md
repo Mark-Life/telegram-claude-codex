@@ -109,7 +109,7 @@ Same rules as `/tasks` and `/reminders` in Telegram. Tasks are shared by the own
 - A change to `payload`, `type`, `project`, `chatId` or `threadId` makes the task yours, and it runs with your powers.
 - A task without `chatId` is silent. Only its failures reach the owner.
 - A reminder's `at` is ISO 8601 with `Z` or an offset (`2026-09-08T09:00:00+03:00`). `tz` defaults to the home zone from `/settings`, else `DEFAULT_TZ`.
-- `notify.send` goes to your private chat, or the workspace topic for the owner. Plain text, up to 4096 characters. A user who never started the bot gets `Conflict`.
+- `notify.send` goes to your private chat, or the workspace topic for the owner. Plain text, up to 4096 characters. A user who never started the bot gets `Conflict`. The conversation there is told of the message with the user's next one. Let other agents and scripts report this way: a `sendMessage` call with the bot's token reaches the chat, but the conversation never learns of it.
 
 ```bash
 curl -s -X POST -H "Authorization: Bearer $KEY" -H 'content-type: application/json' \
