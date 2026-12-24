@@ -43,6 +43,8 @@ export {
   ApiRunsRepo,
 } from "./api-runs";
 export { BackgroundRunsRepo } from "./background-runs";
+export type { ChatPost, PostSource } from "./chat-posts";
+export { ChatPostsRepo } from "./chat-posts";
 export type {
   AccountActionEntry,
   AccountActionKind,

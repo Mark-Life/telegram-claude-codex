@@ -7,6 +7,7 @@ import type { AccessInfo, BotContext } from "../access/context";
 import { providerFor } from "../access/provider-access";
 import { runAccessFor, taskStampFor } from "../access/run-access";
 import { readToggle } from "../bot-settings";
+import { withUnseenPosts } from "../chat-posts";
 import { recordGroupMemory } from "../db/bridge";
 import { t } from "../i18n";
 import { logInfo } from "../log";
@@ -149,6 +150,23 @@ const maySteer = async (ctx: BotContext) => {
     return true;
   }
 };
+
+/**
+ * The request with what was posted here since the conversation's last turn. A
+ * group run reads its chat's recent messages instead.
+ */
+const toldOfPosts = async (
+  ctx: BotContext,
+  { chatId, threadId }: UserState,
+  request: string
+) =>
+  accessOf(ctx).surface === "group"
+    ? request
+    : await withUnseenPosts({
+        prompt: request,
+        repliedTo: ctx.message?.reply_to_message?.message_id,
+        route: { chatId, threadId },
+      });
 
 /** The reaction that tells the sender the running answer took their message. */
 const STEERED_REACTION = "👀";
@@ -615,7 +633,7 @@ export const createRunPipeline = (
           await cleanupQueueStatus(state, next.ctx);
         }
         // oxlint-disable-next-line no-await-in-loop -- notify before the next prompt starts
-        await notifyQueuedProcessing(next.ctx, currentPrompt, state);
+        await notifyQueuedProcessing(next.ctx, currentRouting.message, state);
       }
     } finally {
       state.draining = false;
@@ -664,8 +682,8 @@ export const createRunPipeline = (
   /** Send a prompt to the active provider and stream the response. */
   const handlePrompt = async (
     ctx: BotContext,
-    prompt: string,
-    routing?: PromptRouting
+    request: string,
+    requestRouting?: PromptRouting
   ) => {
     const state = await getState(ctx);
     const decision = runAccessFor(accessOf(ctx));
@@ -694,6 +712,10 @@ export const createRunPipeline = (
       });
       await setRouteProject(state, projectsDir, provider);
     }
+
+    // The router and the queue's preview read the sender's own words.
+    const routing = routingOf(request, requestRouting);
+    const prompt = await toldOfPosts(ctx, state, request);
 
     const pendingPlan = activePendingPlan(state);
     if (pendingPlan) {

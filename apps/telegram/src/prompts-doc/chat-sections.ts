@@ -3,6 +3,7 @@ import { continuationPrompt } from "@workspace/agent/prompts";
 import { currentMessageLine, groupMemoryText } from "../access/group-log";
 import type { GroupRunChat } from "../access/group-log";
 import { runAccessFor } from "../access/run-access";
+import { chatPostsBlock } from "../chat-posts";
 import {
   burstPrompt,
   forwardHeader,
@@ -267,6 +268,24 @@ export const turnSection = (
             repliedAttachment: undefined,
             replyText: token("messageText"),
           }),
+        };
+        return {
+          pieces: [block, USER_MESSAGE],
+          text: `${block.text}\n\n${USER_MESSAGE.text}`,
+        };
+      }),
+      turn("posts", "After a task's report", () => {
+        const block: Piece = {
+          kind: "chatPosts",
+          text: chatPostsBlock([
+            {
+              messageId: 90,
+              name: token("taskTitle"),
+              postedAt: FIXTURE_TIME,
+              source: "task",
+              text: token("messageText"),
+            },
+          ]),
         };
         return {
           pieces: [block, USER_MESSAGE],

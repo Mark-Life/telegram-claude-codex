@@ -10,6 +10,7 @@ import { t } from "../i18n";
 import { logWarning } from "../log";
 import { runtime } from "../runtime";
 import { TelegramBotError } from "../telegram/bridge";
+import { postedByTask } from "../telegram/note-post";
 
 /**
  * The success verdict on a delivered recurring report. It only ever adds one
@@ -79,6 +80,7 @@ export const checkTaskCompleted = async (input: {
   try {
     await sendToNotifyRoute({
       ownerId: input.ownerId,
+      postedBy: postedByTask(input.task),
       text: input.silent ? `${head}\n\n${headOf(input.answer)}` : head,
     });
   } catch (error) {

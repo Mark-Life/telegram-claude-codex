@@ -19,6 +19,7 @@ import {
   AccountActionsRepo,
   ApiKeyService,
   ApiRunsRepo,
+  ChatPostsRepo,
   TIERS,
 } from "@workspace/db";
 import type {
@@ -57,6 +58,7 @@ import type { PendingWork } from "../pending-work";
 import { runUserOf } from "../people";
 import { loadRunPersona } from "../persona";
 import { splitText } from "../telegram/format";
+import { notePost } from "../telegram/note-post";
 import { sendRichSafe } from "../telegram/send";
 import { TelegramBot } from "../telegram/telegram-bot";
 import { setApiRunStopper } from "./api-run-stops";
@@ -301,6 +303,7 @@ const make = (deps: {
     const keys = yield* ApiKeyService;
     const { allowedUserId: ownerId } = yield* AppConfig;
     const bot = yield* TelegramBot;
+    const posts = yield* ChatPostsRepo;
     // The bot's own context (logger, tracer, registry): every run is a
     // fiber of its own, outside the request that started it.
     const context = yield* Effect.context<RunRegistry>();
@@ -368,6 +371,14 @@ const make = (deps: {
               messageId: sent.message_id,
             });
           }
+        }
+        if (Option.isSome(first)) {
+          yield* notePost({
+            messageId: first.value.messageId,
+            postedBy: { name: input.keyName, source: "api" },
+            route,
+            text: input.text,
+          }).pipe(Effect.provideService(ChatPostsRepo, posts));
         }
         return first;
       }).pipe(

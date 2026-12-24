@@ -1,4 +1,5 @@
 import { parseChatId } from "@workspace/db";
+import type { PostSource } from "@workspace/db";
 
 import { syncAccessSnapshot } from "../access/audit";
 import { accessOf } from "../access/context";
@@ -56,10 +57,13 @@ export const notifyChatId = async (ownerId: number) => {
 export const sendToNotifyRoute = async (input: {
   opts?: SendMessageOther;
   ownerId: number;
+  /** Set for what the conversation there is told of at its next turn. */
+  postedBy?: PostSource;
   text: string;
 }) =>
   await sendNotice({
     opts: input.opts,
+    postedBy: input.postedBy,
     target: { kind: "notify", ownerId: input.ownerId },
     text: input.text,
   });
