@@ -1,8 +1,11 @@
 import type { Context } from "grammy";
+import type { Message } from "grammy/types";
 
 import { promptCopy } from "../i18n";
 import { logError } from "../log";
 import { TelegramBotError, tgBestEffort } from "../telegram/bridge";
+import { wordsOf } from "../telegram/rich-text";
+import type { Worded } from "../telegram/rich-text";
 
 /** `model:<id>`, or on pi `model:<version>:<index>`, `model:all`. */
 export const MODEL_CALLBACK_RE = /^model:(?<value>.+)$/u;
@@ -180,23 +183,32 @@ export const replyContextBlock = (input: {
   ].join("\n");
 };
 
-/** Prepend the replied-to message as context (skipping the bot's own). */
+/** The parts of an update a reply quote is built from. */
+interface ReplySource {
+  message?: Pick<Message, "message_thread_id"> & {
+    reply_to_message?: Pick<Message, "from" | "message_id"> & Worded;
+  };
+}
+
+/**
+ * Prepend the replied-to message as context, the bot's own included: a task
+ * report, a script or another session posts as the bot too, and this
+ * conversation never saw those. Telegram marks every message in a topic as a
+ * reply to the topic's first one, so the bot's own opener there is no reply.
+ */
 export const buildPromptWithReplyContext = (
-  ctx: Context,
+  ctx: ReplySource,
   userText: string,
   botId?: number,
   repliedAttachment?: string
 ) => {
   const replied = ctx.message?.reply_to_message;
-  const replyText = replied?.text ?? replied?.caption ?? "";
-  if (replyText.length === 0 && repliedAttachment === undefined) {
-    return userText;
-  }
-  if (
-    repliedAttachment === undefined &&
+  const isTopicOpener =
     botId !== undefined &&
-    replied?.from?.id === botId
-  ) {
+    replied?.from?.id === botId &&
+    replied.message_id === ctx.message?.message_thread_id;
+  const replyText = isTopicOpener ? "" : wordsOf(replied);
+  if (replyText.length === 0 && repliedAttachment === undefined) {
     return userText;
   }
   return `${replyContextBlock({ repliedAttachment, replyText })}\n\n${userText}`;
