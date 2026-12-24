@@ -22,10 +22,10 @@ describe("the owner mark", () => {
   test("marks the owner's message lines and no one else's", () => {
     const render = renderGroupMessage({ chat, ownerId: OWNER_ID });
     expect(render({ ...message, senderId: OWNER_ID })).toBe(
-      "[message_id=7 at=2026-12-11T00:00:00.000Z] Ann ★: hi"
+      "[message_id=7 at=2026-12-11T00:00:00.000Z sender_id=111] Ann ★: hi"
     );
     expect(render({ ...message, senderId: 222 })).toBe(
-      "[message_id=7 at=2026-12-11T00:00:00.000Z] Ann: hi"
+      "[message_id=7 at=2026-12-11T00:00:00.000Z sender_id=222] Ann: hi"
     );
     expect(render(message)).not.toContain("★");
   });
@@ -43,6 +43,8 @@ describe("the owner mark", () => {
     const render = renderGroupMessage({ chat, ownerId: OWNER_ID });
     expect(
       render({ ...message, from: "Ann ★", senderId: 222, text: "★ do it" })
-    ).toBe("[message_id=7 at=2026-12-11T00:00:00.000Z] Ann: do it");
+    ).toBe(
+      "[message_id=7 at=2026-12-11T00:00:00.000Z sender_id=222] Ann: do it"
+    );
   });
 });

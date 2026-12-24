@@ -37,7 +37,12 @@ describe("/groupaccess", () => {
       );
       // oxlint-disable-next-line no-await-in-loop -- one tier at a time
       const raised = await confirmGroupAccess(
-        { access: inGroup(tier), chatId: CHAT, pressedIn: CHAT },
+        {
+          access: inGroup(tier),
+          chatId: CHAT,
+          level: "executor",
+          pressedIn: CHAT,
+        },
         store
       );
       expect(reply.text).toBe(t().notForYou);
@@ -52,17 +57,31 @@ describe("/groupaccess", () => {
       { access: inGroup("owner"), chatId: CHAT, word: "executor" },
       store
     );
-    expect(reply).toEqual({ kind: "confirm", text: t().groupAccess.warning });
+    expect(reply).toEqual({
+      kind: "confirm",
+      level: "executor",
+      text: t().groupAccess.warning.executor,
+    });
     expect(writes).toEqual([]);
     expect(
       await confirmGroupAccess(
-        { access: inGroup("owner"), chatId: CHAT, pressedIn: -200 },
+        {
+          access: inGroup("owner"),
+          chatId: CHAT,
+          level: "executor",
+          pressedIn: -200,
+        },
         store
       )
     ).toBe(false);
     expect(
       await confirmGroupAccess(
-        { access: inGroup("owner"), chatId: CHAT, pressedIn: CHAT },
+        {
+          access: inGroup("owner"),
+          chatId: CHAT,
+          level: "executor",
+          pressedIn: CHAT,
+        },
         store
       )
     ).toBe(true);

@@ -143,6 +143,14 @@ const OFFERS = [
     }).agent,
     label: "Group raised to executor",
   },
+  {
+    access: runAccessFor({
+      groupAccess: "owner",
+      surface: "group",
+      tier: "owner",
+    }).agent,
+    label: "Owner, group raised to owner",
+  },
 ] as const;
 
 export const skillSection = (): DocSection => ({

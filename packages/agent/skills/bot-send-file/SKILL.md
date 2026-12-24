@@ -19,4 +19,4 @@ Which file:
 - A file you made: the exact path you created this turn.
 - Otherwise ask the user to resend or reply to the file. Never search for or guess one.
 
-The helper refuses secrets (`.env`, keys, bot data, provider logins) and any recipient but the owner or an executor. If it refuses or fails, say so. Never send another way or call the Telegram API directly.
+The helper refuses secrets (`.env`, keys, bot data, provider logins) and any recipient but the owner, an executor or a group the owner raised. If it refuses or fails, say so. Never send another way or call the Telegram API directly.

@@ -29,6 +29,20 @@ const markOf = (owner: boolean) => (owner ? ` ${OWNER_MARK}` : "");
 /** Words a member wrote, with any mark taken out: only the bot adds it. */
 export const unmarked = (text: string) => text.replaceAll(OWNER_MARK, "");
 
+const LINE_BREAK = /\r\n|[\n\r\u0085\u2028\u2029]/gu;
+
+/**
+ * Words a member wrote, as they stand inside the memory block: no mark, and
+ * every further line indented, so none reads as a message line or a marker
+ * of the bot's own.
+ */
+const quoted = (text: string) =>
+  unmarked(text).trim().replaceAll(LINE_BREAK, "\n  ");
+
+/** A name on one line, without the mark. */
+const nameLine = (name: string) =>
+  unmarked(name).replaceAll(LINE_BREAK, " ").trim();
+
 /** How many messages of context the judge is given. */
 export const GROUP_CONTEXT_SIZE = 10;
 
@@ -106,13 +120,15 @@ export const renderGroupMessage =
     const timestamp = new Date(
       message.sentAt ?? message.createdAt
     ).toISOString();
-    const full = unmarked(message.text).trim();
+    const full = quoted(message.text);
     const text =
       full.length <= GROUP_MEMORY_MESSAGE_MAX_CHARS
         ? full
         : `${full.slice(0, GROUP_MEMORY_MESSAGE_MAX_CHARS)}…`;
     const mark = markOf(message.senderId === input.ownerId);
-    return `[message_id=${message.messageId} at=${timestamp}${topicPart(input.chat, message.threadId)}] ${unmarked(message.from).trim()}${mark}: ${text}`;
+    const sender =
+      message.senderId === undefined ? "" : ` sender_id=${message.senderId}`;
+    return `[message_id=${message.messageId} at=${timestamp}${topicPart(input.chat, message.threadId)}${sender}] ${nameLine(message.from)}${mark}: ${text}`;
   };
 
 /** The chat's link pattern, once; a forum message outside a topic has none. */
@@ -129,7 +145,7 @@ const linksLine = (chat: GroupRunChat) => {
 };
 
 const describeChat = (chat: GroupRunChat) =>
-  `${promptCopy().group.chat}: ${chat.title} (type=${chat.chatType}${chat.username === undefined ? "" : ` username=@${chat.username}`})${linksLine(chat)}`;
+  `${promptCopy().group.chat}: ${nameLine(chat.title)} (type=${chat.chatType}${chat.username === undefined ? "" : ` username=@${chat.username}`})${linksLine(chat)}`;
 
 /** The line that names the message a run answers. */
 export const currentMessageLine = (input: {
@@ -166,7 +182,7 @@ export const groupMemoryText = (
           new Date(span.firstAt).toISOString().slice(0, "YYYY-MM-DD".length)
         );
   const parts = [
-    `${copy.recent}${kept}.\n${describeChat(chat)}\n${copy.ownerMark(OWNER_MARK)}`,
+    `${copy.recent}${kept}.\n${describeChat(chat)}\n${copy.ownerMark(OWNER_MARK, input.ownerId)}`,
   ];
   if (lines.length > 0) {
     parts.push(lines.join("\n"));
@@ -174,7 +190,10 @@ export const groupMemoryText = (
   if (facts.length > 0) {
     parts.push(
       `${copy.facts}\n${facts
-        .map((fact) => `[fact_id=${fact.id} kind=${fact.kind}] ${fact.content}`)
+        .map(
+          (fact) =>
+            `[fact_id=${fact.id} kind=${nameLine(fact.kind)}] ${quoted(fact.content)}`
+        )
         .join("\n")}`
     );
   }

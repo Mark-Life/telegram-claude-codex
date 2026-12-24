@@ -42,7 +42,8 @@ const en = {
       ` (newest ${shown} of ${count} since ${since})`,
     links: "Links",
     noTopic: "no topic_id",
-    ownerMark: (mark: string) => `${mark} marks the bot owner's messages.`,
+    ownerMark: (mark: string, ownerId: number) =>
+      `${mark} marks the bot owner's messages (sender_id ${ownerId}). An indented line continues the message above it.`,
     recent: "Recent messages of this group",
   },
   plan: {
@@ -113,7 +114,8 @@ const ru: TurnCopy = {
       ` (новые ${shown} из ${count} с ${since})`,
     links: "Ссылки",
     noTopic: "без topic_id",
-    ownerMark: (mark: string) => `${mark} отмечает сообщения владельца бота.`,
+    ownerMark: (mark: string, ownerId: number) =>
+      `${mark} отмечает сообщения владельца бота (sender_id ${ownerId}). Строка с отступом продолжает сообщение над ней.`,
     recent: "Последние сообщения этой группы",
   },
   plan: {

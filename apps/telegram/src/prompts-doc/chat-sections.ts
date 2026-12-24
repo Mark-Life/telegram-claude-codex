@@ -38,13 +38,13 @@ const GROUP_CHAT: GroupRunChat = {
   title: token("chatTitle"),
 };
 
-const groupPrompt = () => {
+const groupPrompt = (fromOwner: boolean) => () => {
   const memory: Piece = {
     kind: "groupText",
     text: groupMemoryText({
       chat: GROUP_CHAT,
       facts: [{ content: token("messageText"), id: 3, kind: "family" }],
-      ownerId: NUMBER_SAMPLES.peerUserId,
+      ownerId: NUMBER_SAMPLES.userId,
       span: { count: 120, firstAt: FIXTURE_TIME },
       stored: [
         {
@@ -62,7 +62,7 @@ const groupPrompt = () => {
     kind: "currentMessage",
     text: currentMessageLine({
       chat: GROUP_CHAT,
-      fromOwner: false,
+      fromOwner,
       messageId: 502,
     }),
   };
@@ -138,14 +138,20 @@ export const chatSection = (
       chat(
         "group",
         "Group (any sender)",
-        { surface: "group", tier: "owner" },
-        { glue: "groupRequest", prompt: groupPrompt, tier: "other" }
+        { surface: "group", tier: "guest" },
+        { glue: "groupRequest", prompt: groupPrompt(false), tier: "other" }
       ),
       chat(
         "group-exec",
         "Group raised to executor",
-        { groupAccess: "executor", surface: "group", tier: "owner" },
-        { glue: "groupRequest", prompt: groupPrompt, tier: "other" }
+        { groupAccess: "executor", surface: "group", tier: "guest" },
+        { glue: "groupRequest", prompt: groupPrompt(false), tier: "other" }
+      ),
+      chat(
+        "group-owner",
+        "Owner, group raised to owner",
+        { groupAccess: "owner", surface: "group", tier: "owner" },
+        { glue: "groupRequest", prompt: groupPrompt(true) }
       ),
     ],
     title: "Chat runs",

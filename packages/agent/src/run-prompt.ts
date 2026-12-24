@@ -12,6 +12,7 @@ import {
   groupMemoryText,
   identityText,
   OPENERS,
+  ownerGroupText,
   planModeText,
   routingText,
   silentTaskText,
@@ -181,6 +182,13 @@ export interface RunPrompt {
   readonly system: readonly string[];
 }
 
+/**
+ * The owner's full run in a group. It is told whose words to follow, and no
+ * plan convention: an approved plan resumes a session, and it keeps none.
+ */
+const isOwnerGroupRun = (access: RunOptions["access"]) =>
+  access.groupMemory === "current" && access.workspaceMemory === "owner";
+
 /** What of the run's context its prompt reads: which servers are wired. */
 export type PromptContext = Pick<RunContext, "telegramAccount"> &
   Partial<Pick<RunContext, "mcpServers">>;
@@ -229,6 +237,9 @@ export const buildRunPrompt = (
       operator,
       persona: opts.persona,
     }),
+    ...(isOwnerGroupRun(opts.access)
+      ? [ownerGroupText(language, opts.persona.owner)]
+      : []),
     ...(opts.access.telegramAccount && ctx?.telegramAccount !== undefined
       ? [accountText(language)]
       : []),
@@ -238,7 +249,9 @@ export const buildRunPrompt = (
     ...(operator
       ? [buildMemoryPrompt({ native, projectDir: opts.projectDir, userRules })]
       : []),
-    ...(opts.access.adminScripts && planFile !== undefined
+    ...(opts.access.adminScripts &&
+    planFile !== undefined &&
+    !isOwnerGroupRun(opts.access)
       ? [planModeText(language, planFile)]
       : []),
   ].filter((part) => part.length > 0);

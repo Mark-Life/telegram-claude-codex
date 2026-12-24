@@ -71,6 +71,39 @@ const EXECUTOR_GROUP_DECISION = {
   scratch: false,
 } as const satisfies AccessDecision;
 
+/**
+ * The owner's own run in a group they raised to `owner`: everything they have
+ * in private, with that group's memory and its quiet rendering. No session is
+ * kept: outside a topic it would be the project's, which the owner's private
+ * chat resumes. Everyone else there stays on `GROUP_DECISION`.
+ */
+const OWNER_GROUP_DECISION = {
+  agent: { ...OWNER_ACCESS, groupMemory: "current", persistSession: false },
+  forceQuiet: true,
+  scratch: false,
+} as const satisfies AccessDecision;
+
+/** What a group run may do, from the group's level and who sent it. */
+const groupDecision = (input: {
+  groupAccess: GroupAccess;
+  tier: Tier;
+}): AccessDecision => {
+  switch (input.groupAccess) {
+    case "executor": {
+      return EXECUTOR_GROUP_DECISION;
+    }
+    case "owner": {
+      return input.tier === "owner" ? OWNER_GROUP_DECISION : GROUP_DECISION;
+    }
+    case "guest": {
+      return GROUP_DECISION;
+    }
+    default: {
+      return GROUP_DECISION;
+    }
+  }
+};
+
 /** A tier-2 user: builds things in their scratch dir, no Executor to leak. */
 const MEMBER_DECISION = {
   agent: {
@@ -217,12 +250,13 @@ const withoutExternalTools = (decision: AccessDecision): AccessDecision => ({
  * Two rules, in this order. A group is lightweight by default, for everyone
  * including the owner: no writes, no external tools, no session kept. A
  * group the owner raised to `executor` gives every sender there the
- * executor's machine, still without external tools or a kept session. The
+ * executor's machine, still without external tools or a kept session. One
+ * raised to `owner` gives the owner alone their full profile there. The
  * workspace forum keeps its normal filesystem posture but receives no account
  * apps, plugins or inherited MCP servers. Ordinary groups receive only the
  * current-chat memory server. Account tools, the owner's Telegram account
  * included, exist only in a private chat for the owner and Executor-enabled
- * users. Bot administration (`adminScripts`) is the owner's and executors'.
+ * users, and for the owner in a group raised to `owner`. Bot administration (`adminScripts`) is the owner's and executors'.
  * Only the owner and Executor-enabled users get the main model
  * operators choose with /model; groups, guests and members run on the light one.
  */
@@ -232,9 +266,10 @@ export const runAccessFor = (input: {
   tier: Tier;
 }): AccessDecision => {
   if (input.surface === "group") {
-    return input.groupAccess === "executor"
-      ? EXECUTOR_GROUP_DECISION
-      : GROUP_DECISION;
+    return groupDecision({
+      groupAccess: input.groupAccess ?? "guest",
+      tier: input.tier,
+    });
   }
   const decision = (() => {
     switch (input.tier) {

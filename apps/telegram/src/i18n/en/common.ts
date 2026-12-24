@@ -64,14 +64,25 @@ export const common = {
       executor:
         "This group runs at the executor level. Back to the default: /groupaccess guest.",
       guest:
-        "This group runs in the default mode: no files, no code. Raise it to executor: /groupaccess executor.",
+        "This group runs in the default mode: no files, no code. Full access for you alone: /groupaccess owner. For every member: /groupaccess executor.",
+      owner:
+        "In this group you have full access and everyone else runs in the default mode. Back to the default for all: /groupaccess guest.",
     },
     lowered: "Done: the group runs in the default mode again.",
-    raised:
-      "Done: the group runs at the executor level. To undo: /groupaccess guest.",
-    usage: "Usage: /groupaccess executor or /groupaccess guest.",
-    warning:
-      "Warning. At the executor level I get full access to the server here: I can run code and change and send files. Any member of the group can ask for that, not only you. Through the server one can reach everything on it, your Telegram account and the bot's settings included. Turn it on only where you trust every member. Turn it on?",
+    raised: {
+      executor:
+        "Done: the group runs at the executor level. To undo: /groupaccess guest.",
+      owner:
+        "Done: you have full access here, everyone else runs in the default mode. To undo: /groupaccess guest.",
+    },
+    usage:
+      "Usage: /groupaccess owner, /groupaccess executor or /groupaccess guest.",
+    warning: {
+      executor:
+        "Warning. At the executor level I get full access to the server here: I can run code and change and send files. Any member of the group can ask for that, not only you. Through the server one can reach everything on it, your Telegram account and the bot's settings included. Turn it on only where you trust every member. Turn it on?",
+      owner:
+        "Warning. At this level I work for you here as in our private chat: the server, connected services, your Telegram account and the bot's settings. Everyone else stays in the default mode. Two things to know: the whole group sees my answers, and I read the other members' messages, so one of them may try to trick me through their text. I am told to follow only you, but that is not a full guarantee. Turn it on?",
+    },
   },
   languageName: "English",
   login: {

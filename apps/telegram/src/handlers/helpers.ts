@@ -1,5 +1,5 @@
 import type { Context } from "grammy";
-import type { Message } from "grammy/types";
+import type { Message, User } from "grammy/types";
 
 import { promptCopy } from "../i18n";
 import { logError } from "../log";
@@ -169,6 +169,8 @@ export const removedKeyboard = { remove_keyboard: true } as const;
 export const replyContextBlock = (input: {
   repliedAttachment: string | undefined;
   replyText: string;
+  /** Who wrote it, told where several people write. */
+  sender?: Pick<User, "first_name" | "id">;
 }) => {
   const truncated =
     input.replyText.length > REPLY_QUOTE_MAX_CHARS
@@ -177,6 +179,11 @@ export const replyContextBlock = (input: {
   const tag = promptCopy().reply;
   return [
     `[${tag}]`,
+    ...(input.sender === undefined
+      ? []
+      : [
+          `from=${JSON.stringify(input.sender.first_name)} sender_id=${input.sender.id}`,
+        ]),
     ...(truncated.length === 0 ? [] : [`text=${JSON.stringify(truncated)}`]),
     ...(input.repliedAttachment === undefined ? [] : [input.repliedAttachment]),
     `[/${tag}]`,
@@ -185,6 +192,7 @@ export const replyContextBlock = (input: {
 
 /** The parts of an update a reply quote is built from. */
 interface ReplySource {
+  chat?: { type: string };
   message?: Pick<Message, "message_thread_id"> & {
     reply_to_message?: Pick<Message, "from" | "message_id"> & Worded;
   };
@@ -211,5 +219,9 @@ export const buildPromptWithReplyContext = (
   if (replyText.length === 0 && repliedAttachment === undefined) {
     return userText;
   }
-  return `${replyContextBlock({ repliedAttachment, replyText })}\n\n${userText}`;
+  const sender =
+    ctx.chat === undefined || ctx.chat.type === "private"
+      ? undefined
+      : replied?.from;
+  return `${replyContextBlock({ repliedAttachment, replyText, sender })}\n\n${userText}`;
 };
