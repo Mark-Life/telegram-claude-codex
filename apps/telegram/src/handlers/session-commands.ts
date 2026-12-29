@@ -194,6 +194,10 @@ export const registerSessionCommands = (
     const parked = state.parkedQueue ?? [];
     state.parkedQueue = undefined;
     state.queue = [...parked, ...state.queue];
+    // An interrupted run still settling drains the queue itself, in order.
+    if (state.draining) {
+      return;
+    }
     const next = state.queue.shift();
     if (!next) {
       return;
