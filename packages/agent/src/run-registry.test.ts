@@ -37,7 +37,6 @@ const makeRuntime = (maxConcurrentRuns: number) => {
     eventLogPath: ".data/events.jsonl",
     executorApiKey: Option.none(),
     executorMcpUrl: Option.none(),
-    executorVersion: "v1",
     groqApiKey: Option.none(),
     maxBackgroundRuns: 20,
     maxConcurrentRuns,

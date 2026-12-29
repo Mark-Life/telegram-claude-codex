@@ -63,7 +63,7 @@ The bot speaks English by default. To switch to Russian, use `/settings`.
 | --- | --- |
 | Parallel conversations | A forum supergroup with the bot as admin, then `/setworkspace`. See [docs/access.md](docs/access.md) |
 | Other people | `/grant <id> <executor\|member>`, `/users` |
-| Gmail, Notion, GitHub and more | [Executor](https://executor.sh): `EXECUTOR_MCP_URL`, `EXECUTOR_API_KEY` |
+| Gmail, Notion, GitHub and more | [Executor](https://executor.sh): `EXECUTOR_MCP_URL` (`https://mcp.executor.sh/org/<org>/mcp`), `EXECUTOR_API_KEY` (`exp_…`) |
 | Voice replies | `ELEVENLABS_API_KEY` |
 | Automatic model routing, smarter group replies | `TYPESAFE_API_KEY` |
 | Act as your Telegram account | `TELEGRAM_API_ID`, `TELEGRAM_API_HASH`, then `/login`. See [docs/telegram-account.md](docs/telegram-account.md) |

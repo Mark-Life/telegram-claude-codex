@@ -321,8 +321,12 @@ export {
 export type { SettingControl, SettingValue } from "./provider-settings";
 export { BOT_RELIED_TOOLS, claudeDeniedBotTools } from "./claude-denies";
 export type { BotReliedTool, DeniedTool } from "./claude-denies";
-export type { ExecutionOutcome } from "./executor-outcome";
-export * from "./executor-rest";
+export {
+  EXECUTE_MAX_CODE_CHARS,
+  readExecutorTarget,
+  runExecutorScript,
+} from "./executor-script";
+export type { ExecutionOutcome } from "./executor-script";
 export * from "./registry";
 export * from "./reminder-intent";
 export * from "./run-registry";

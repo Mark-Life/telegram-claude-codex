@@ -1,4 +1,5 @@
 import {
+  EXECUTE_MAX_CODE_CHARS,
   isRestartCut,
   SKIP_OUTPUT,
   TASK_FAILED_PREFIX,
@@ -96,26 +97,15 @@ export const TASK_SKIP_OUTPUT = SKIP_OUTPUT;
 /** The longest prompt a gated script may hand its model run. */
 const GATED_PROMPT_MAX_CHARS = 100_000;
 
-/** The largest state a gated script may keep for its next fire, as JSON. */
-const SCRIPT_STATE_MAX_CHARS = 65_536;
-
 /** What the next fire wraps the state in: `const taskState = …;\n`. */
 const STATE_WRAPPER_CHARS = "const taskState = ;\n".length;
 
 /**
- * Room for the state in the next fire's code. An Executor with a code limit
- * (v2) also has to fit the wrapper and the payload in it.
+ * Room for the state in the next fire's code, which also has to fit the wrapper
+ * and the payload in Executor's limit.
  */
-const stateRoom = (
-  task: TaskEntry,
-  outcome: Extract<ExecutionOutcome, { kind: "ok" }>
-) =>
-  outcome.maxCodeChars === undefined
-    ? SCRIPT_STATE_MAX_CHARS
-    : Math.min(
-        SCRIPT_STATE_MAX_CHARS,
-        outcome.maxCodeChars - STATE_WRAPPER_CHARS - task.payload.length
-      );
+const stateRoom = (task: TaskEntry) =>
+  EXECUTE_MAX_CODE_CHARS - STATE_WRAPPER_CHARS - task.payload.length;
 
 const messageOf = (cause: unknown) =>
   cause instanceof Error ? cause.message : String(cause);
@@ -148,16 +138,13 @@ const executionBody = (outcome: Extract<ExecutionOutcome, { kind: "ok" }>) => {
 };
 
 /**
- * What a paused run tells the owner: the handle to continue it with, and on
- * v2, that only Executor's MCP `resume` continues it.
+ * What a paused run tells the owner: the request to answer, which only
+ * Executor's MCP `resume` continues.
  */
 const pausedNotice = (
   outcome: Extract<ExecutionOutcome, { kind: "paused" }>
 ) => {
   const id = outcome.executionId ?? t().tasks.run.unknownId;
-  if (outcome.resume === "rest") {
-    return t().tasks.run.awaitingApproval(id);
-  }
   return outcome.input === true
     ? t().tasks.run.awaitingMcpInput(id, outcome.asks)
     : t().tasks.run.awaitingMcpApproval(id, outcome.asks);
@@ -443,7 +430,7 @@ const fireGated = async (
   const { prompt, state } = gateOf(outcome);
   // `undefined` itself has no JSON; a returned `state: undefined` keeps none.
   const scriptState = state === undefined ? {} : { scriptState: state };
-  const room = stateRoom(task, outcome);
+  const room = stateRoom(task);
   if (state !== undefined && state.length > room) {
     return {
       ...failure(

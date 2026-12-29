@@ -111,8 +111,6 @@ export const schedule = {
       pickProvider: "Who runs this task:",
     },
     run: {
-      awaitingApproval: (id: string) =>
-        `Waiting for your approval (run ${id}).`,
       awaitingMcpApproval: (id: string, asks?: string) =>
         `Executor is waiting for your approval (request ${id})${asks === undefined ? "" : `: ${asks}`}. Send me "approve ${id}" or "decline ${id}" within 15 minutes and I will answer the request with Executor's resume. After that the request expires, and the script runs again only at its next fire or on Run.`,
       awaitingMcpInput: (id: string, asks?: string) =>

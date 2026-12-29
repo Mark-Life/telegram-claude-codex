@@ -355,7 +355,7 @@ A `script` task with a mode is a gate. Executor runs it with no model on every f
 
 The script sees what it kept last time as `taskState` (`null` at first; do not declare it yourself). It returns `{ state, prompt }`:
 
-- `state` is kept for the next fire, at most 64 KiB of JSON.
+- `state` is kept for the next fire: JSON, at most 64 KiB together with the script.
 - `prompt` is what the model is told.
 
 | Script output | Result |
@@ -412,7 +412,7 @@ To set a task's own provider, model and depth, use the Model button in `/tasks`,
 
 ### Executor setup
 
-Script tasks need `EXECUTOR_MCP_URL` and `EXECUTOR_API_KEY`. `EXECUTOR_VERSION` picks v1 or v2. Unset, it follows the url: `mcp.executor.sh` is v2, anything else v1.
+Script tasks need `EXECUTOR_MCP_URL` and `EXECUTOR_API_KEY`. The script goes to the MCP url itself, through the `execute` tool.
 
 ## Personal rules and skills
 

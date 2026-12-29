@@ -115,39 +115,6 @@ export const parseAccountWrites = (raw: string | undefined) => {
     : Result.succeed(known);
 };
 
-/** Which Executor generation a script task is replayed on. */
-export const EXECUTOR_VERSIONS = ["v1", "v2"] as const;
-
-export type ExecutorVersion = (typeof EXECUTOR_VERSIONS)[number];
-
-/** The host cloud Executor v2 serves its MCP endpoint from. */
-const EXECUTOR_V2_HOST = "mcp.executor.sh";
-
-/**
- * Parses `EXECUTOR_VERSION`. An explicit value wins; blank => `v2` when the
- * MCP url is on cloud v2's host, else `v1`, which is what every install ran
- * before v2 existed.
- */
-export const parseExecutorVersion = (
-  raw: string | undefined,
-  mcpUrl: string | undefined
-) => {
-  const version = raw?.trim() ?? "";
-  if (version.length === 0) {
-    const host =
-      mcpUrl !== undefined && URL.canParse(mcpUrl)
-        ? new URL(mcpUrl).hostname
-        : undefined;
-    return Result.succeed<ExecutorVersion>(
-      host === EXECUTOR_V2_HOST ? "v2" : "v1"
-    );
-  }
-  const known = EXECUTOR_VERSIONS.find((candidate) => candidate === version);
-  return known === undefined
-    ? Result.fail(`EXECUTOR_VERSION: expected v1 or v2, got "${version}"`)
-    : Result.succeed(known);
-};
-
 /**
  * The owner's own Telegram account (MTProto), from `TELEGRAM_API_ID` and
  * `TELEGRAM_API_HASH` (my.telegram.org). Both absent => the feature is off and
@@ -320,12 +287,10 @@ const load = Effect.gen(function* load() {
     (dir) => dir.trim().length > 0
   );
 
-  // Cloud Executor: the org-scoped MCP endpoint (v1 executor.sh, v2
-  // mcp.executor.sh) plus its key (a v1 API key, or a v2 personal access
-  // token) minted in its dashboard. Both optional — when either is absent, agent runs
-  // get no Executor MCP server wired. The key is a secret => redacted. Blank
-  // strings are treated as absent. EXECUTOR_VERSION picks how a script task
-  // is replayed: v1's REST `/api/executions` or v2's MCP `execute`.
+  // Executor: the org-scoped MCP endpoint plus its key (a personal access
+  // token) minted in its dashboard. Both optional — when either is absent,
+  // agent runs get no Executor MCP server wired. The key is a secret =>
+  // redacted. Blank strings are treated as absent.
   const executorMcpUrl = Option.filter(
     yield* Config.option(Config.String("EXECUTOR_MCP_URL")),
     (url) => url.trim().length > 0
@@ -334,16 +299,6 @@ const load = Effect.gen(function* load() {
     yield* Config.option(Config.Redacted("EXECUTOR_API_KEY")),
     (secret) => Redacted.value(secret).trim().length > 0
   );
-  const executorVersion = parseExecutorVersion(
-    Option.getOrUndefined(
-      yield* Config.option(Config.String("EXECUTOR_VERSION"))
-    ),
-    Option.getOrUndefined(executorMcpUrl)
-  );
-  if (Result.isFailure(executorVersion)) {
-    return yield* Effect.die(executorVersion.failure);
-  }
-
   // TypeSafe (typesafe.ai): the four Jev judgments run when a key is present.
   // Set per machine; absent => the model router answers Terra at medium
   // effort, the address judge falls back to the helper provider's cheap
@@ -427,7 +382,6 @@ const load = Effect.gen(function* load() {
     eventLogPath,
     executorApiKey,
     executorMcpUrl,
-    executorVersion: executorVersion.success,
     groqApiKey,
     maxBackgroundRuns,
     maxConcurrentRuns,

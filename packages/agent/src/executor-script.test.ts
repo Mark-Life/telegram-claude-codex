@@ -3,7 +3,7 @@ import { describe, expect, test } from "bun:test";
 import type { FetchLike } from "@modelcontextprotocol/sdk/shared/transport.js";
 import { Schema } from "effect";
 
-import { runExecutorMcpCode } from "./executor-v2";
+import { runExecutorScript } from "./executor-script";
 
 const MCP = { apiKey: "exp_test", url: "https://mcp.executor.sh/org/o/mcp" };
 
@@ -120,7 +120,7 @@ const stubFetch = (execute: ExecuteAnswer) => {
 
 const run = async (execute: ExecuteAnswer) => {
   const stub = stubFetch(execute);
-  const outcome = await runExecutorMcpCode({
+  const outcome = await runExecutorScript({
     code: "return 1 + 1",
     fetchImpl: stub.impl,
     mcp: MCP,
@@ -128,7 +128,7 @@ const run = async (execute: ExecuteAnswer) => {
   return { calls: stub.calls, outcome };
 };
 
-describe("runExecutorMcpCode", () => {
+describe("runExecutorScript", () => {
   test("initializes, then calls execute on the same session", async () => {
     const { calls } = await run(
       executed(completed({ ok: true, toolCalls: [], value: 2 }))
@@ -155,7 +155,6 @@ describe("runExecutorMcpCode", () => {
     );
     expect(outcome).toEqual({
       kind: "ok",
-      maxCodeChars: 65_536,
       structured: value,
       text: JSON.stringify(value),
     });
@@ -167,7 +166,6 @@ describe("runExecutorMcpCode", () => {
     );
     expect(outcome).toEqual({
       kind: "ok",
-      maxCodeChars: 65_536,
       structured: "3 unread",
       text: "3 unread",
     });
@@ -212,7 +210,6 @@ describe("runExecutorMcpCode", () => {
       executionId: "req_7",
       input: false,
       kind: "paused",
-      resume: "mcp",
       text: "Approve publish?",
     });
   });
@@ -256,14 +253,13 @@ describe("runExecutorMcpCode", () => {
     }));
     expect(outcome).toEqual({
       kind: "ok",
-      maxCodeChars: 65_536,
       structured: 2,
       text: "2",
     });
   });
 
   test("a rejected fetch fails", async () => {
-    const outcome = await runExecutorMcpCode({
+    const outcome = await runExecutorScript({
       code: "x",
       fetchImpl: async () => await Promise.reject(new Error("network down")),
       mcp: MCP,
