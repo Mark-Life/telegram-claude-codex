@@ -62,6 +62,7 @@ import {
   ownerOnly,
   parseScreen,
   renderScreen,
+  TRANSCRIBER,
   TZ_ASK,
   TZ_CANCEL,
   VOICE,
@@ -72,6 +73,7 @@ import {
   applyProviderSetting,
   renderSettingPicker,
 } from "./settings-providers";
+import { notReadyToast, TRANSCRIBER_KEY } from "./settings-transcriber";
 import { registerZoneInput } from "./settings-zone";
 
 /**
@@ -148,6 +150,9 @@ const patchOf = (key: string, value: string): BotPatch | undefined => {
     case LANGUAGE_KEY: {
       return { language: value };
     }
+    case TRANSCRIBER_KEY: {
+      return { transcriber: value };
+    }
     case "verbosity": {
       return { verbosity: value };
     }
@@ -175,6 +180,8 @@ const patchOf = (key: string, value: string): BotPatch | undefined => {
  */
 const applyPress = async (input: {
   key: string;
+  /** The words for a refused change. */
+  refusal: (refused: SettingRefused) => Promise<string>;
   store: (patch: BotPatch) => Promise<SettingRefused | undefined>;
   value: string;
 }): Promise<Press> => {
@@ -186,7 +193,7 @@ const applyPress = async (input: {
   try {
     const refused = await input.store(patch);
     if (refused !== undefined) {
-      return { stored: false, toast: copy.unknown };
+      return { stored: false, toast: await input.refusal(refused) };
     }
     return patch.workspace === null
       ? { stored: true, toast: copy.workspace.cleared }
@@ -249,6 +256,14 @@ export const registerSettingsHandlers = Effect.fnUntraced(function* (
   /** The account's voices, never a rejection: a failure is shown instead. */
   const readVoices = async () => await run(ports.voices);
 
+  const readTranscribers = async () => await run(ports.transcribers);
+
+  /** An engine that is not ready says what it lacks. */
+  const refusal = async ({ reason, value }: SettingRefused) =>
+    reason === "engineNotReady"
+      ? notReadyToast(value, await readTranscribers())
+      : t().settings.unknown;
+
   const store: StoreSetting = async (write) =>
     await run(
       write.pipe(
@@ -261,6 +276,7 @@ export const registerSettingsHandlers = Effect.fnUntraced(function* (
     account: async () => await Effect.runPromiseWith(context)(readAccount),
     envRunLimit: cfg.maxConcurrentRuns,
     envTz: deps.defaultTz,
+    transcribers: readTranscribers,
     voices: readVoices,
   };
 
@@ -357,6 +373,7 @@ export const registerSettingsHandlers = Effect.fnUntraced(function* (
     }
     const press = await applyPress({
       key,
+      refusal,
       store: async (patch) => await store(settings.updateBot(patch)),
       value,
     });
@@ -366,7 +383,7 @@ export const registerSettingsHandlers = Effect.fnUntraced(function* (
     if (press.stored && message) {
       await redraw(
         { chatId: message.chat.id, messageId: message.message_id },
-        BOT
+        key === TRANSCRIBER_KEY ? TRANSCRIBER : BOT
       );
     }
   });

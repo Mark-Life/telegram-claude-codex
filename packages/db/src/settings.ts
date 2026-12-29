@@ -115,6 +115,11 @@ export const SETTING_KEYS = [
   // them, as a JSON array of ids; written by the bot, which deletes at boot
   // the ones no `background_runs` row names (a fire the process died in).
   "task_kept_sessions",
+  // The engine that turns a voice note into text, one of `TRANSCRIBERS` in
+  // `packages/agent/src/transcribe`; unset or anything else is Groq.
+  // Owner-only, from `/settings`; read on every transcription, by
+  // `transcribe-audio.ts` too.
+  "transcriber",
   "trusted_group_ids",
   // The ElevenLabs model and voice a voice reply is spoken with: a model id
   // from `TTS_MODELS` and a voice id from the owner's ElevenLabs account.

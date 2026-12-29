@@ -25,6 +25,7 @@ export { routeRequest } from "./model-router";
 export { isNativeRun } from "./native-setup";
 export { PI_CAPABILITIES } from "./pi";
 export { piPrompt } from "./pi-prompt";
+export { voiceAudioText } from "./prompt-copy/run";
 export { reminderIntentRequest } from "./reminder-intent";
 export {
   apiInputPrompt,

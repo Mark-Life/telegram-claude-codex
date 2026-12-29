@@ -56,6 +56,7 @@ export const CACHED_KEYS = [
   "min_model",
   "private_runs_per_day",
   "private_runs_per_user",
+  "transcriber",
 ] as const satisfies readonly SettingKey[];
 
 export type CachedKey = (typeof CACHED_KEYS)[number];

@@ -1,97 +1,75 @@
-import { AppConfig } from "@workspace/env/bot";
 import {
-  Context,
-  Data,
-  Duration,
-  Effect,
-  Layer,
-  Option,
-  Redacted,
-} from "effect";
-import { Groq } from "groq-sdk";
+  canTranscribe,
+  cloudflareEngine,
+  codexEngine,
+  customEngine,
+  groqEngine,
+  hexEngine,
+  parseTranscriber,
+  sharesRecording,
+  transcribeOn,
+} from "@workspace/agent/transcribe";
+import type { Engines, EngineState } from "@workspace/agent/transcribe";
+import { SettingsRepo } from "@workspace/db";
+import { AppConfig } from "@workspace/env/bot";
+import { Context, Effect, Layer, Option, Record as Rec } from "effect";
 
-const TRANSCRIBE_TIMEOUT_SECONDS = 60;
-const TRANSCRIBE_TIMEOUT = Duration.seconds(TRANSCRIBE_TIMEOUT_SECONDS);
-const MODEL = "whisper-large-v3-turbo";
+import { TelegramAccount } from "./telegram/telegram-account";
+import { telegramEngine } from "./telegram/telegram-voice";
 
-/** Tagged failure for a Groq Whisper transcription (network, decode, or timeout). */
-export class TranscriptionError extends Data.TaggedError("TranscriptionError")<{
-  readonly cause: unknown;
-}> {}
-
-/** No `GROQ_API_KEY`: voice is not transcribed, and nothing was sent. */
-export class TranscriptionOff extends Data.TaggedError("TranscriptionOff") {
-  override readonly message =
-    "Voice transcription is off: GROQ_API_KEY is not set";
-}
-
-/** The Groq surface this service actually calls — lets tests inject a fake. */
-export type Transcriber = Pick<Groq, "audio">;
-
-/**
- * One timeout-bounded Groq Whisper transcription, errors tagged. Pure over the
- * client so a fake transcriber can drive it in tests with no network.
- *
- * Telegram caps bot file downloads at 20MB, so buffers always fit within Groq's
- * request limit in a single call.
- */
-export const transcribeWith = (
-  client: Transcriber,
-  buffer: Buffer,
-  filename: string,
-  timeout: Duration.Duration = TRANSCRIBE_TIMEOUT
-) =>
-  Effect.tryPromise({
-    catch: (cause) => new TranscriptionError({ cause }),
-    try: async () =>
-      await client.audio.transcriptions.create({
-        file: new File([new Uint8Array(buffer)], filename, {
-          type: "audio/ogg",
-        }),
-        model: MODEL,
-      }),
-  }).pipe(
-    Effect.timeoutOrElse({
-      duration: timeout,
-      orElse: () =>
-        Effect.fail(
-          new TranscriptionError({
-            cause: new Error(
-              `Groq transcription timed out after ${Duration.toSeconds(timeout)}s`
-            ),
-          })
-        ),
-    }),
-    Effect.map((response) => response.text),
-    Effect.withSpan("transcribe.audio")
-  );
+const gapOf = (state: EngineState) => (state.ready ? undefined : state.gap);
 
 const make = Effect.gen(function* make() {
   const cfg = yield* AppConfig;
-  // Construct with the key from AppConfig (not ambient env) so the client is
-  // decoupled from process.env and built lazily in the layer scope. No key,
-  // no client: every call fails with TranscriptionOff.
-  const client = Option.map(
-    cfg.groqApiKey,
-    (key) => new Groq({ apiKey: Redacted.value(key) })
+  const settings = yield* SettingsRepo;
+  const engines: Engines = {
+    cloudflare: cloudflareEngine(cfg.transcribe.cloudflare),
+    codex: codexEngine,
+    custom: customEngine(cfg.transcribe.custom),
+    groq: groqEngine(cfg.groqApiKey),
+    hex: hexEngine(cfg.transcribe.hex),
+    telegram: telegramEngine(yield* TelegramAccount),
+  };
+
+  /** The engine picked in `/settings`; a failed read is Groq, the default. */
+  const picked = settings.get("transcriber").pipe(
+    Effect.map((raw) => parseTranscriber(Option.getOrUndefined(raw))),
+    Effect.catch((error) =>
+      Effect.as(
+        Effect.logWarning("transcriber setting read failed, using Groq", error),
+        "groq" as const
+      )
+    )
   );
 
-  const transcribe = (buffer: Buffer, filename: string) =>
-    Effect.gen(function* transcribeOrOff() {
-      if (Option.isNone(client)) {
-        return yield* new TranscriptionOff();
-      }
-      return yield* transcribeWith(client.value, buffer, filename);
-    });
-
-  return { enabled: Option.isSome(client), transcribe } as const;
+  return {
+    /** Whether a voice note would be transcribed now. */
+    enabled: Effect.flatMap(picked, (engine) => canTranscribe(engines, engine)),
+    /** What each engine lacks now; undefined for one that is ready. */
+    gaps: Effect.map(Effect.all(engines), (states) => Rec.map(states, gapOf)),
+    /** `sharesRecording` of the picked engine; a failed read shares nothing. */
+    sharesRecording: settings.get("transcriber").pipe(
+      Effect.map((raw) =>
+        sharesRecording(parseTranscriber(Option.getOrUndefined(raw)))
+      ),
+      Effect.orElseSucceed(() => false)
+    ),
+    transcribe: (buffer: Buffer, filename: string) =>
+      Effect.flatMap(picked, (engine) =>
+        transcribeOn({
+          audio: { bytes: new Uint8Array(buffer), filename },
+          engines,
+          picked: engine,
+        })
+      ),
+  } as const;
 });
 
 /**
- * TranscribeService: Groq Whisper wrapped as a first-class Effect resource —
- * key from AppConfig, tagged TranscriptionError, tracing span, and an injectable
- * seam (transcribeWith) for tests. `enabled` is false without a key, and then
- * `transcribe` fails with TranscriptionOff.
+ * TranscribeService: voice to text on the engine the `transcriber` setting
+ * names, read on every call, so a change in `/settings` needs no restart.
+ * Fails with `TranscriptionError`, or with `TranscriptionOff` when neither
+ * that engine nor Groq is ready.
  */
 export class TranscribeService extends Context.Service<
   TranscribeService,

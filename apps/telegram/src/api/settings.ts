@@ -1,5 +1,7 @@
 import { MIN_TIERS } from "@workspace/agent";
 import type { MinTier, ProviderId, TtsVoice } from "@workspace/agent";
+import { TRANSCRIBERS } from "@workspace/agent/transcribe";
+import type { TranscriberId } from "@workspace/agent/transcribe";
 import {
   BotApi,
   Conflict,
@@ -9,6 +11,7 @@ import {
   SETTING_ACCOUNT_WRITES,
   SETTING_LANGUAGES,
   SETTING_MIN_MODELS,
+  SETTING_TRANSCRIBERS,
   SETTING_VERBOSITIES,
   Unavailable,
 } from "@workspace/api";
@@ -48,8 +51,10 @@ SETTING_LANGUAGES satisfies readonly Language[];
 SETTING_VERBOSITIES satisfies readonly Verbosity[];
 SETTING_ACCOUNT_WRITES satisfies readonly AccountWriteMode[];
 SETTING_MIN_MODELS satisfies readonly MinTier[];
+SETTING_TRANSCRIBERS satisfies readonly TranscriberId[];
 MIN_TIERS satisfies readonly (typeof SETTING_MIN_MODELS)[number][];
 LANGUAGES satisfies readonly (typeof SETTING_LANGUAGES)[number][];
+TRANSCRIBERS satisfies readonly (typeof SETTING_TRANSCRIBERS)[number][];
 VERBOSITY_LEVELS satisfies readonly (typeof SETTING_VERBOSITIES)[number][];
 ACCOUNT_WRITE_MODES satisfies readonly (typeof SETTING_ACCOUNT_WRITES)[number][];
 
@@ -71,6 +76,11 @@ const refusalOf = (error: SettingRefused) => {
           : "";
       return new InvalidInput({
         message: `\`${name}\` cannot be \`${value}\` now. It takes ${listOf(error.offered)}${byName}.`,
+      });
+    }
+    case "engineNotReady": {
+      return new Conflict({
+        message: `\`${value}\` cannot transcribe now: ${error.lacks ?? "it is not set up"}. \`options.transcriber\` lists the engines that can.`,
       });
     }
     case "unknownSetting": {
@@ -191,6 +201,7 @@ export const SettingsLive = HttpApiBuilder.group(
         options: bot.options,
         steer: bot.toggles.steer,
         timeZone: bot.timeZone,
+        transcriber: bot.transcriber,
         verbosity: bot.verbosity,
         voiceTranscript: bot.toggles.voiceTranscript,
         workspace:

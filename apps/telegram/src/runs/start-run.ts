@@ -138,7 +138,7 @@ export const startPromptRun = Effect.fn("Run.start")(function* (
     (unpicked?.document === true &&
       unpicked.provider === provider &&
       unpicked.project === state.activeProject);
-  const { images, ...route } = routing;
+  const { audio, images, ...route } = routing;
   const picked = yield* runModelFor({
     modelClass: decision.agent.modelClass,
     routing: { ...route, carriesDocument: document },
@@ -157,6 +157,7 @@ export const startPromptRun = Effect.fn("Run.start")(function* (
 
   const started = yield* runAgent(provider, {
     access: decision.agent,
+    audio,
     chatId: state.chatId,
     effort: picked?.effort,
     images,

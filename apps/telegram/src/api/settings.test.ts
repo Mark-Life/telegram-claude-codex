@@ -92,6 +92,15 @@ const config = {
   projectsDir: "/tmp",
   socatBin: Option.none(),
   telegramAccount: Option.none(),
+  transcribe: {
+    cloudflare: { accountId: Option.none(), token: Option.none() },
+    custom: {
+      apiKey: Option.none(),
+      baseUrl: Option.none(),
+      model: Option.none(),
+    },
+    hex: { bin: "hex", model: "parakeet_v3" },
+  },
   typesafeApiKey: Option.none(),
   workDir: Option.none(),
 } satisfies typeof AppConfig.Service;
@@ -109,6 +118,14 @@ const portsLayer = Layer.succeed(
       Effect.sync(() => {
         effects.push(`runLimit:${limit}`);
       }),
+    transcribers: Effect.succeed({
+      cloudflare: undefined,
+      codex: { kind: "noAudioModel" },
+      custom: { kind: "env", names: ["TRANSCRIBE_URL"] },
+      groq: undefined,
+      hex: { kind: "noHex" },
+      telegram: { kind: "accountOff" },
+    }),
     voices: Effect.succeed({ kind: "off" }),
     workspaceCleared: Effect.sync(() => {
       effects.push("workspaceCleared");

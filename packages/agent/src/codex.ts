@@ -14,8 +14,8 @@ import {
 } from "./codex-account";
 import { turnReader } from "./codex-app-events";
 import type { TurnIds } from "./codex-app-events";
-import { AnyResult, openAppServer } from "./codex-app-server";
-import type { AppServer } from "./codex-app-server";
+import { AnyResult, handshake, openAppServer } from "./codex-app-server";
+import type { AppServer, JsonValue } from "./codex-app-server";
 import { compact } from "./codex-compact";
 import { pastSessions, readRolloutTokenTotal } from "./codex-history";
 import { appServerLaunch } from "./codex-launch";
@@ -27,6 +27,7 @@ import {
   codexResolveStored,
   EFFORT_LEVELS,
   codexTierModels,
+  hearsAudio,
 } from "./codex-models";
 import { inView, openCodexSandbox } from "./codex-sandbox";
 import {
@@ -40,6 +41,7 @@ import {
 import { codexOneTurn } from "./codex-turns";
 import { codexUsage } from "./codex-usage";
 import { ProviderCrashed } from "./errors";
+import { voiceAudioText } from "./prompt-copy/run";
 import { runKeyOf } from "./run-registry";
 import { codexStateRoots } from "./state-roots";
 import type {
@@ -77,12 +79,26 @@ const textInput = (text: string, images: readonly RunImage[] = []) => [
     text_elements: [],
     type: "text",
   },
-  // A data URL, so the server inside the view reads no path for it.
+  // Data URLs, so the server inside the view reads no path for them.
   ...images.map((image) => ({
     type: "image",
     url: `data:${image.mimeType};base64,${image.data}`,
   })),
 ];
+
+/**
+ * The recording a message was spoken in, with a line that says what it is;
+ * nothing when the run's model takes no audio. Codex keeps it in the thread:
+ * it drops the oldest recordings once they pass 64 MiB decoded (about 23
+ * minutes), and gives a model without audio a line of text in their place.
+ */
+const audioInput = ({ audio, model, persona }: RunOptions) =>
+  audio === undefined || model === undefined || !hearsAudio(model)
+    ? []
+    : [
+        ...textInput(voiceAudioText(persona.language, audio.transcribed)),
+        { type: "audio", url: `data:${audio.mimeType};base64,${audio.data}` },
+      ];
 
 /** `thread/start` answers with the thread. */
 const ThreadAnswer = Schema.Struct({
@@ -255,9 +271,8 @@ const startThread = async (
  */
 const streamTurn = async function* streamTurn(input: {
   followUps: RunContext["followUps"];
-  images: readonly RunImage[] | undefined;
+  input: readonly JsonValue[];
   launch: CodexLaunch;
-  prompt: string;
   resume: string | undefined;
   signal: AbortSignal;
   start: number;
@@ -298,19 +313,11 @@ const streamTurn = async function* streamTurn(input: {
   try {
     await untilAborted(
       signal,
-      server.request(
-        "initialize",
-        {
-          capabilities: {
-            experimentalApi: false,
-            optOutNotificationMethods: STREAMED_NOTIFICATIONS,
-          },
-          clientInfo: { name: "owner-telegram-bot", title: null, version: "1" },
-        },
-        AnyResult
-      )
+      handshake(server, {
+        experimentalApi: false,
+        optOutNotificationMethods: STREAMED_NOTIFICATIONS,
+      })
     );
-    server.notify("initialized");
     if (launch.skillRoots.length > 0) {
       // A root no flag can add: the server's own, for this run alone.
       await untilAborted(
@@ -332,11 +339,7 @@ const streamTurn = async function* streamTurn(input: {
     yield { kind: "session_init", sessionId: threadId };
     const started = await untilAborted(
       signal,
-      server.request(
-        "turn/start",
-        { input: textInput(input.prompt, input.images), threadId },
-        TurnAnswer
-      )
+      server.request("turn/start", { input: input.input, threadId }, TurnAnswer)
     );
     turn = { threadId, turnId: started.turn.id };
     // A steer still unanswered when the turn ends is not waited for: the
@@ -434,9 +437,8 @@ const run = async function* run(
       () =>
         streamTurn({
           followUps: ctx.followUps,
-          images: opts.images,
+          input: [...textInput(prompt, opts.images), ...audioInput(opts)],
           launch,
-          prompt,
           resume: opts.sessionId,
           signal,
           start,
@@ -472,6 +474,7 @@ export const codexProvider: AgentProvider = {
   deviceLogin: codexDeviceLogin,
   displayName: "Codex",
   effortLevels: EFFORT_LEVELS.map((id) => ({ id, label: id })),
+  hearsAudio,
   homeBinDirs: CODEX_HOME_BIN_DIRS,
   id: "codex",
   lightPick: codexLightPick,

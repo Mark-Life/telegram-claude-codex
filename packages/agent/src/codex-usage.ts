@@ -1,6 +1,6 @@
 import { Effect, Option, Predicate, Schema } from "effect";
 
-import { AnyResult, openAppServer } from "./codex-app-server";
+import { handshake, openAppServer } from "./codex-app-server";
 import type { AppServer } from "./codex-app-server";
 import { vendoredCodexBin } from "./codex-sandbox";
 import { logOutside } from "./log-sink";
@@ -175,15 +175,7 @@ const SERVER_ARGS = [
  * there is no reading, for the log.
  */
 const ask = async (server: AppServer): Promise<ProviderUsage> => {
-  await server.request(
-    "initialize",
-    {
-      capabilities: null,
-      clientInfo: { name: "owner-telegram-bot", title: null, version: "1" },
-    },
-    AnyResult
-  );
-  server.notify("initialized");
+  await handshake(server);
   const login = loginOf(
     decodeAccount(await server.request("account/read", {}, Schema.Unknown))
   );

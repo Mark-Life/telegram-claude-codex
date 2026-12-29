@@ -57,6 +57,15 @@ const makeRuntime = (eventLogPath: string) => {
     projectsDir: "/tmp",
     socatBin: Option.none(),
     telegramAccount: Option.none(),
+    transcribe: {
+      cloudflare: { accountId: Option.none(), token: Option.none() },
+      custom: {
+        apiKey: Option.none(),
+        baseUrl: Option.none(),
+        model: Option.none(),
+      },
+      hex: { bin: "hex", model: "parakeet_v3" },
+    },
     typesafeApiKey: Option.none(),
     workDir: Option.none(),
   } satisfies typeof AppConfig.Service;

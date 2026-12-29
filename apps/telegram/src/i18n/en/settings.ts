@@ -259,6 +259,49 @@ export const settings = {
         label: "Voice transcripts",
       },
     },
+    transcriber: {
+      engines: {
+        cloudflare: {
+          hint: "Cloudflare's cloud, the Whisper model. Usually 3–8 seconds a voice note.",
+          name: "Cloudflare",
+        },
+        codex: {
+          hint: "GPT-6.3 Astra through Codex, on your ChatGPT subscription and its limits. Usually 4–6 seconds, about 40 for two minutes of audio.",
+          name: "ChatGPT (Codex)",
+        },
+        custom: {
+          hint: "Any server with the same API as OpenAI: in a cloud or on your own machine.",
+          name: "Own server",
+        },
+        groq: {
+          hint: "Groq's cloud, the Whisper model.",
+          name: "Groq",
+        },
+        hex: {
+          hint: "A program on the bot's own machine: the audio stays there. Fast on a Mac, slow on a small server.",
+          name: "Hex",
+        },
+        telegram: {
+          hint: "Your Telegram account with Premium. Usually 2–7 seconds, up to 1 MB of audio. After many voice notes in a row Telegram asks to wait.",
+          name: "Telegram Premium",
+        },
+      },
+      gaps: {
+        accountOff:
+          'the Telegram account is not set up on this server (README, section "Telegram account")',
+        env: (names: readonly string[]) =>
+          `${names.join(", ")} not set in .env`,
+        loggedOut: "the Telegram account is not connected, log in with /login",
+        noAudioModel:
+          "Codex does not list GPT-6.3 Astra with audio for your ChatGPT account",
+        noHex: 'Hex is not on this machine (README, section "Hex")',
+        noPremium: "the Telegram account has no Premium",
+      },
+      hint: "What turns voice notes into text. When the picked one is not ready or fails, I use Groq if its key is set. A model that hears audio itself (GPT-6.3 Astra in Codex) also gets the recording, but not when Hex is picked.",
+      label: "Voice transcription",
+      notReady: (gap: string) => `Not ready: ${gap}.`,
+      unready: (name: string) => `${name} (not ready)`,
+    },
     unknown: "No such setting",
     verbosity: {
       hint: 'Detail: what you see while I work. "With steps" shows the steps, drafts and a footer with time and cost: the debugging view.',

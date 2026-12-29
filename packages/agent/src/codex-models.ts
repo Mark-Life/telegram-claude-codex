@@ -54,40 +54,68 @@ const ENV_TIER_MODELS = envTierModels(process.env.CODEX_TIER_MODELS);
 /** The part of `models_cache.json` this module reads. */
 const ModelsCache = Schema.fromJsonString(
   Schema.Struct({
-    models: Schema.Array(Schema.Struct({ slug: Schema.String })),
+    models: Schema.Array(
+      Schema.Struct({
+        input_modalities: Schema.optional(Schema.Array(Schema.String)),
+        slug: Schema.String,
+      })
+    ),
   })
 );
 
 const decodeModelsCache = Schema.decodeUnknownOption(ModelsCache);
 
-let slugsRead: { mtimeMs: number; slugs: ReadonlySet<string> } | undefined;
+/** What each listed model takes as input, by slug. */
+type OfferedModels = ReadonlyMap<string, readonly string[]>;
+
+let modelsRead: { models: OfferedModels; mtimeMs: number } | undefined;
+
+const modelsCacheFile = () => path.join(codexHome(), "models_cache.json");
 
 /**
- * The slugs the logged-in account offers, as Codex last cached them in
+ * The models the logged-in account offers, as Codex last cached them in
  * `$CODEX_HOME/models_cache.json`; reread when the file changes. Undefined
- * when the file is missing, unreadable or lists nothing: then nothing is
- * filtered, as before the list was read.
+ * when the file is missing, unreadable or lists nothing.
  */
-export const offeredSlugs = (
-  file = path.join(codexHome(), "models_cache.json")
-): ReadonlySet<string> | undefined => {
+const offeredModels = (file: string): OfferedModels | undefined => {
   try {
     const { mtimeMs } = statSync(file);
-    if (slugsRead?.mtimeMs !== mtimeMs) {
-      const slugs = Option.match(
+    if (modelsRead?.mtimeMs !== mtimeMs) {
+      const models = Option.match(
         decodeModelsCache(readFileSync(file, "utf-8")),
         {
-          onNone: () => new Set<string>(),
-          onSome: (cache) => new Set(cache.models.map(({ slug }) => slug)),
+          onNone: () => new Map<string, readonly string[]>(),
+          onSome: (cache) =>
+            new Map(
+              cache.models.map((model) => [
+                model.slug,
+                model.input_modalities ?? [],
+              ])
+            ),
         }
       );
-      slugsRead = { mtimeMs, slugs };
+      modelsRead = { models, mtimeMs };
     }
-    return slugsRead.slugs.size === 0 ? undefined : slugsRead.slugs;
+    return modelsRead.models.size === 0 ? undefined : modelsRead.models;
   } catch {
     return undefined;
   }
 };
+
+/**
+ * The slugs the account offers. Undefined when there is no list: then
+ * nothing is filtered, as before the list was read.
+ */
+export const offeredSlugs = (
+  file = modelsCacheFile()
+): ReadonlySet<string> | undefined => {
+  const models = offeredModels(file);
+  return models === undefined ? undefined : new Set(models.keys());
+};
+
+/** Whether the list says the account's `model` takes audio as input. */
+export const hearsAudio = (model: string) =>
+  offeredModels(modelsCacheFile())?.get(model)?.includes("audio") === true;
 
 /**
  * `tierMap` narrowed to the slugs `offered` lists, so a tier the account

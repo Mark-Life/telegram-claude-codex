@@ -289,6 +289,31 @@ export const taskRunFor = async (input: {
   }
 };
 
+/** A stored slug as the provider can run it now; see `resolveStored`. */
+const currentModel = (provider: ProviderId, stored: string) => {
+  const target = getProvider(provider);
+  return target.resolveStored(stored) ?? target.defaultModel();
+};
+
+/**
+ * The model a `main` run of this conversation would get without asking the
+ * router; undefined when the router decides it, from words not there yet.
+ */
+export const settledModelFor = Effect.fn("settledModelFor")(function* (
+  state: RouteState,
+  runDir?: RunDir
+) {
+  const provider = state.activeProvider;
+  const kept = yield* threadPickFor(state, runDir);
+  if (kept.model !== undefined) {
+    return currentModel(provider, kept.model);
+  }
+  const wanted = yield* wantedBy(state.userId);
+  return wanted.model === AUTO && wanted.models[provider] === undefined
+    ? undefined
+    : pickFor({ kept, provider, routed: undefined, wanted }).model;
+});
+
 /** Routes a `main` run's conversation; see `runModelFor`. */
 const mainRunModel = Effect.fn("runModelFor")(function* (args: {
   routing: PromptRouting;
@@ -300,10 +325,9 @@ const mainRunModel = Effect.fn("runModelFor")(function* (args: {
   if (stored.effort !== undefined && stored.model !== undefined) {
     // The same pick as the provider can run it now: a slug it has since
     // dropped moves to its family's current one, else to its default.
-    const target = getProvider(state.activeProvider);
     const kept: RoutedRun = {
       effort: stored.effort,
-      model: target.resolveStored(stored.model) ?? target.defaultModel(),
+      model: currentModel(state.activeProvider, stored.model),
     };
     return kept;
   }

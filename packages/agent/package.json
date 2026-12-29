@@ -10,6 +10,7 @@
     "./providers": "./src/providers.ts",
     "./sandbox": "./src/sandbox/host.ts",
     "./scope": "./src/agent-scope.ts",
+    "./transcribe": "./src/transcribe/index.ts",
     "./protected-files": "./src/protected-files.ts",
     "./prompts": "./src/prompts.ts",
     "./group-memory-tools": "./scripts/lib/group-memory-tools.ts",
@@ -31,6 +32,7 @@
     "@workspace/db": "workspace:*",
     "@workspace/env": "workspace:*",
     "effect": "4.0.0",
+    "groq-sdk": "^0.37.0",
     "zod": "4.5.4"
   },
   "devDependencies": {

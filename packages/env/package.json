@@ -6,7 +6,8 @@
   "exports": {
     "./web": "./src/web.ts",
     "./bot": "./src/bot.ts",
-    "./paths": "./src/paths.ts"
+    "./paths": "./src/paths.ts",
+    "./transcribe": "./src/transcribe.ts"
   },
   "scripts": {
     "typecheck": "tsrs --noEmit --fast"

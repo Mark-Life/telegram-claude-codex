@@ -58,6 +58,12 @@ export const OPENER_KINDS = {
     "export const silentTaskText"
   ),
   taskWait: kind("taskWait", "Task wait", RUN, "export const taskWaitText"),
+  voiceAudio: kind(
+    "voiceAudio",
+    "Voice recording",
+    RUN,
+    "export const voiceAudioText"
+  ),
 } as const satisfies Record<keyof (typeof OPENERS)["en"], Kind>;
 
 const MEMORY_KIND = kind(

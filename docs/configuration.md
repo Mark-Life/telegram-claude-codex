@@ -10,7 +10,14 @@ Never put a comment on the same line as a value. systemd keeps a trailing `# ...
 | --- | --- | --- |
 | `BOT_TOKEN` | yes | BotFather token. |
 | `ALLOWED_USER_ID` | yes | Your numeric Telegram id. The only owner. |
-| `GROQ_API_KEY` | no | [Groq](https://console.groq.com) key for voice transcription. Unset or blank: voice is off, a voice note in a private chat gets a short notice, groups get nothing. |
+| `GROQ_API_KEY` | no | [Groq](https://console.groq.com) key for voice transcription, the default engine and the fallback of the others. With no engine ready, voice is off: a voice note in a private chat gets a short notice, groups get nothing. |
+| `TRANSCRIBE_URL` | no | Base URL of a server with OpenAI's `POST /audio/transcriptions`, e.g. `http://127.0.0.1:8080/v1`. For the Own server engine. A value that is not an http(s) URL stops the bot at boot. |
+| `TRANSCRIBE_MODEL` | no | Model name sent to that server. Needed together with the URL. |
+| `TRANSCRIBE_API_KEY` | no | The server's key. Leave it out if the server has none. |
+| `TRANSCRIBE_CLOUDFLARE_ACCOUNT_ID` | no | Account id for the Cloudflare engine. |
+| `TRANSCRIBE_CLOUDFLARE_TOKEN` | no | API token of that account with the Workers AI permission. |
+| `HEX_BIN` | no | Path or name of the [Hex](../README.md#hex) command. Default `hex`. |
+| `HEX_MODEL` | no | Hex model. Default `parakeet_v3`. Install it first: `hex model install <id>`. |
 | `WORK_DIR` | yes | Where all runs work, e.g. `/home/bot/workspace`. This repo is cloned at `<WORK_DIR>/owner-telegram-bot`. |
 | `ELEVENLABS_API_KEY` | no | [ElevenLabs](https://elevenlabs.io) key for voice replies. Pick voice and model in `/settings` → Voice replies. Needs `ffmpeg`. |
 

@@ -1,5 +1,5 @@
 import type { RouteInput } from "@workspace/agent";
-import type { ProviderId, RunImage } from "@workspace/agent/types";
+import type { ProviderId, RunAudio, RunImage } from "@workspace/agent/types";
 import type { Bot } from "grammy";
 
 import type { AccessInfo, BotContext } from "../access/context";
@@ -38,6 +38,12 @@ export type PresentPlan = (
  * handler that has it passes it here. Absent, the whole prompt is the message.
  */
 export interface PromptRouting extends RouteInput {
+  /**
+   * The recording a voice note was spoken in, for a model that takes audio.
+   * A note with a transcript still steers a working run, on its words alone;
+   * one without starts a run of its own, as images do.
+   */
+  audio?: RunAudio;
   /**
    * Photos the run sees inline, for a conversation that cannot open files.
    * They travel with the prompt through the queue; the router never reads

@@ -4,6 +4,7 @@ import type {
   ProviderId,
   TtsModel,
 } from "@workspace/agent";
+import type { EngineGap, TranscriberId } from "@workspace/agent/transcribe";
 
 import type { LimitKey } from "../../access/rate-limit";
 import type { ToggleKey } from "../../bot-settings";
@@ -280,6 +281,51 @@ export const settings = {
         label: "Текст голосовых",
       },
     } satisfies Record<ToggleKey, { hint: string; label: string }>,
+    /** «Расшифровка голосовых»: what turns a voice note into text. */
+    transcriber: {
+      engines: {
+        cloudflare: {
+          hint: "Облако Cloudflare, модель Whisper. Обычно 3–8 секунд на голосовое.",
+          name: "Cloudflare",
+        },
+        codex: {
+          hint: "GPT-6.3 Astra через Codex, по вашей подписке ChatGPT и в счёт её лимитов. Обычно 4–6 секунд, на две минуты звука — около 40.",
+          name: "ChatGPT (Codex)",
+        },
+        custom: {
+          hint: "Любой сервер с таким же API, как у OpenAI: облачный или на вашей машине.",
+          name: "Свой сервер",
+        },
+        groq: {
+          hint: "Облако Groq, модель Whisper.",
+          name: "Groq",
+        },
+        hex: {
+          hint: "Программа на машине, где работает бот: звук никуда не уходит. На Mac быстро, на слабом сервере медленно.",
+          name: "Hex",
+        },
+        telegram: {
+          hint: "Ваш аккаунт Telegram с Premium. Обычно 2–7 секунд, до 1 МБ звука. Если голосовых много подряд, Telegram просит подождать.",
+          name: "Telegram Premium",
+        },
+      } satisfies Record<TranscriberId, { hint: string; name: string }>,
+      gaps: {
+        accountOff:
+          "аккаунт Telegram не настроен на сервере (README, раздел «Telegram account»)",
+        env: (names: readonly string[]) => `в .env нет ${names.join(", ")}`,
+        loggedOut: "аккаунт Telegram не подключён, войти: /login",
+        noAudioModel:
+          "у Codex в списке моделей вашего аккаунта ChatGPT нет GPT-6.3 Astra со звуком",
+        noHex: "на этой машине нет программы Hex (README, раздел «Hex»)",
+        noPremium: "у аккаунта Telegram нет Premium",
+      } satisfies Record<Exclude<EngineGap["kind"], "env">, string> & {
+        env: (names: readonly string[]) => string;
+      },
+      hint: "Чем я перевожу голосовые в текст. Если выбранный способ не готов или не сработал, я беру Groq, когда задан его ключ. Модели, которая сама слышит звук (GPT-6.3 Astra в Codex), я передаю и саму запись, но не когда выбран Hex.",
+      label: "Расшифровка голосовых",
+      notReady: (gap: string) => `Не готово: ${gap}.`,
+      unready: (name: string) => `${name} (не готово)`,
+    },
     unknown: "Такой настройки нет",
     verbosity: {
       hint: "Подробность — что видно, пока я работаю. «С ходом работы» показывает шаги, черновики и итог со временем и расходом: это вид для отладки.",

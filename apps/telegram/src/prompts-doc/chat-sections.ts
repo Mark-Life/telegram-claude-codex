@@ -1,4 +1,4 @@
-import { continuationPrompt } from "@workspace/agent/prompts";
+import { continuationPrompt, voiceAudioText } from "@workspace/agent/prompts";
 
 import { currentMessageLine, groupMemoryText } from "../access/group-log";
 import type { GroupRunChat } from "../access/group-log";
@@ -299,6 +299,12 @@ export const turnSection = (
         };
       }),
       turn("upload", "PDF attachment", () => plain(USER_MESSAGE, upload())()),
+      turn("voice", "Voice note, model with audio (Codex)", () =>
+        plain(USER_MESSAGE, {
+          kind: "voiceAudio",
+          text: voiceAudioText(currentLanguage(), true),
+        })()
+      ),
       turn("forwards", "Forwarded messages", forwards),
       turn("carried", "New message after a parked run", () => {
         const carried: Piece = {

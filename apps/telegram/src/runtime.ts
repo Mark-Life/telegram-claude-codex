@@ -63,7 +63,6 @@ const coreLayer = Layer.mergeAll(
   DbLive,
   TelegramBot.layer,
   Observability.layer,
-  TranscribeService.layer,
   // One client per process: this is the only ManagedRuntime, so every judgment
   // the bot makes on Jev shares the layer built in its scope.
   TypeSafeAi.layer,
@@ -104,6 +103,8 @@ const accountLayer = AccountMcpServerLive.pipe(
  * the account layer below it.
  */
 const appLayer = RunRegistry.layer.pipe(
+  // Voice to text, over the settings its engine is picked in.
+  Layer.provideMerge(TranscribeService.layer),
   Layer.provideMerge(accountLayer),
   // Notices to a target, over the bot and the settings it reads them from.
   Layer.provideMerge(NotifyService.layer),
