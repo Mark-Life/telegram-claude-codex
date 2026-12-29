@@ -59,20 +59,14 @@ export const TASK_STOP_RE = /^taskstop:(?<value>\d+)$/u;
 /**
  * Whether a task runs a model whose choice is its own: a prompt task, unless
  * it runs in its chat's conversation, whose own choice applies; and a gated
- * script with its own conversation, for the model it wakes.
+ * script with its own conversation, for the model it wakes. The same tasks
+ * fire in a slot of their own, which Stop reaches, also while they wait there
+ * on background work; one in its chat's conversation has that chat's /stop.
  */
 const hasModelChoice = (task: TaskEntry) =>
   task.type === "prompt"
     ? task.sessionMode !== "route"
     : task.sessionMode === "own";
-
-/**
- * Whether a task's fire runs the model in a slot of its own that Stop
- * reaches, and may wait there on background work: the same tasks that have
- * a model of their own. One in its chat's conversation has that chat's
- * /stop.
- */
-const hasStop = hasModelChoice;
 
 /**
  * Buttons for one task: pause or resume it, run it now, stop its running
@@ -86,7 +80,7 @@ const taskButtons = (task: TaskEntry) => {
       `taskflip:${task.id}`
     )
     .text(t().tasks.buttons.run, `taskrun:${task.id}`);
-  if (hasStop(task)) {
+  if (hasModelChoice(task)) {
     keyboard.text(t().tasks.buttons.stop, `taskstop:${task.id}`);
   }
   keyboard.text(t().tasks.buttons.delete, `taskdel:${task.id}`).row();

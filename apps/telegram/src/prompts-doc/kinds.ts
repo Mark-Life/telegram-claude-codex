@@ -66,13 +66,6 @@ export const OPENER_KINDS = {
   ),
 } as const satisfies Record<keyof (typeof OPENERS)["en"], Kind>;
 
-const MEMORY_KIND = kind(
-  "memory",
-  "Inlined rules",
-  `${AGENT}/rules-prompt.ts`,
-  "export const buildMemoryPrompt"
-);
-
 export const KINDS = {
   ...OPENER_KINDS,
   burst: kind(
@@ -135,7 +128,12 @@ export const KINDS = {
     `${APP}/access/group-log.ts`,
     "export const groupMemoryText"
   ),
-  memory: MEMORY_KIND,
+  memory: kind(
+    "memory",
+    "Inlined rules",
+    `${AGENT}/rules-prompt.ts`,
+    "export const buildMemoryPrompt"
+  ),
   planApproved: kind(
     "planApproved",
     "Plan approved",

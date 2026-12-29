@@ -48,14 +48,11 @@ import { startProviderOf } from "./route-provider";
 
 const DEFAULTS_FIELDS = ["effort", "model", "provider"] as const;
 
-type DefaultsField = (typeof DEFAULTS_FIELDS)[number];
+export type DefaultsField = (typeof DEFAULTS_FIELDS)[number];
 
 /** A picker's field from callback data; anything else is the way back. */
 export const parseDefaultsField = (raw: string | undefined) =>
   DEFAULTS_FIELDS.find((field) => field === raw);
-
-/** The value of the provider picker's first row: the detected provider. */
-const DETECTED = AUTO;
 
 const callbackOf = (field: DefaultsField | "back", value?: string) =>
   value === undefined
@@ -78,7 +75,6 @@ export const readDefaultsView = async (viewer: {
   return {
     choice,
     chosen: choice.kind === "chosen" ? choice.provider : undefined,
-    detected: providers.default,
     pi:
       provider === "pi"
         ? {
@@ -90,7 +86,6 @@ export const readDefaultsView = async (viewer: {
     pick,
     provider,
     providers,
-    userId: viewer.userId,
   };
 };
 
@@ -188,7 +183,7 @@ const providerChoices = (view: DefaultsView): readonly Choice[] =>
   optionsOf(view).provider.map((id) => {
     const copy = t().settings.defaults;
     if (id === AUTO) {
-      return { id, label: copy.detected(nameOf(view.detected)) };
+      return { id, label: copy.detected(nameOf(view.providers.default)) };
     }
     const provider = Option.getOrUndefined(decodeProviderId(id));
     if (provider === undefined) {
@@ -227,10 +222,10 @@ const shownModel = (view: DefaultsView) => {
 };
 
 /** One picker: what it lists and marks, and its prompt. */
-interface FieldSpec {
-  readonly choices: (view: DefaultsView) => readonly Choice[];
-  readonly current: (view: DefaultsView) => string;
-  readonly text: (view: DefaultsView) => string;
+export interface FieldSpec<View> {
+  readonly choices: (view: View) => readonly Choice[];
+  readonly current: (view: View) => string;
+  readonly text: (view: View) => string;
 }
 
 const FIELDS = {
@@ -254,10 +249,10 @@ const FIELDS = {
     // Nothing chosen is its own row, not "Авто": `/new` then leaves the
     // provider alone.
     current: (view) =>
-      view.chosen ?? (view.choice.kind === "detected" ? DETECTED : NONE),
+      view.chosen ?? (view.choice.kind === "detected" ? AUTO : NONE),
     text: () => t().settings.defaults.pickProvider,
   },
-} as const satisfies Record<DefaultsField, FieldSpec>;
+} as const satisfies Record<DefaultsField, FieldSpec<DefaultsView>>;
 
 /**
  * What a row shows for its current value: a tier by its model's plain name

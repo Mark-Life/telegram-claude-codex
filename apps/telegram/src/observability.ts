@@ -353,11 +353,11 @@ const make = Effect.gen(function* make() {
 });
 
 /**
- * Observability service: best-effort durable ledger. `recordRun`, `recordUser`,
- * `recordJudge`, `recordTurn`, `recordAccount` and `recordApi` append one JSON line to `eventLogPath`
- * (creating the parent dir on demand) and mirror the record through the logger. A serializer or disk
- * error is logged once at warn and then swallowed, so recording can never abort
- * or mask a user's chat — but a silently missing ledger line is still visible.
+ * Observability service: best-effort durable ledger. Appends one JSON line per
+ * record to `eventLogPath` and mirrors it through the logger. A serializer or
+ * disk error is logged once at warn and then swallowed, so recording can never
+ * abort or mask a user's chat, but a silently missing ledger line is still
+ * visible.
  */
 export class Observability extends Context.Service<
   Observability,

@@ -67,7 +67,7 @@ const probe = (id: ProviderId, override: string | undefined) =>
 /** One boot-log line per provider; a missing CLI is a warning. */
 const logSnapshot = (snapshot: ProviderSnapshot) => {
   const { command, displayName } = getProvider(snapshot.id);
-  const line = Effect.annotateLogs(
+  return Effect.annotateLogs(
     snapshot.status === "missing"
       ? Effect.logWarning(
           `${displayName} CLI not found — install ${command} to use it`
@@ -75,7 +75,6 @@ const logSnapshot = (snapshot: ProviderSnapshot) => {
       : Effect.log(`${displayName} CLI: ${snapshot.bin}`),
     { provider: snapshot.id, status: snapshot.status }
   );
-  return line;
 };
 
 const make = Effect.gen(function* () {

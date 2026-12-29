@@ -1,8 +1,8 @@
 import { describe, expect, test } from "bun:test";
 
+import { parseChatId } from "@workspace/db";
 import type { Context } from "grammy";
 
-import { parseChatId } from "../handlers/workspace";
 import {
   requireRoute,
   routeKey,

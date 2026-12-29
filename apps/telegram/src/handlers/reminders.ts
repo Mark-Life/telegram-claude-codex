@@ -62,13 +62,9 @@ export const closeReminderTopic = (topic: ReminderTopic) =>
 /** Shared operational guard: owner and executor, never ordinary members. */
 const mayManage = (ctx: BotContext) => canManageTasks(accessOf(ctx).tier);
 
-const savePageContext = async (
-  ctx: BotContext,
-  page: number,
-  ids: readonly number[]
-) => {
+const savePageContext = async (ctx: BotContext, ids: readonly number[]) => {
   const state = await getState(ctx);
-  state.lastReminderPage = { ids: [...ids], page, shownAt: Date.now() };
+  state.lastReminderIds = [...ids];
 };
 
 const renderPage = async (pageRequested: number, envTz: string) => {
@@ -95,7 +91,7 @@ export const registerReminderHandlers = ({ bot, defaultTz }: HandlerDeps) => {
       return;
     }
     const view = await renderPage(0, defaultTz);
-    await savePageContext(ctx, view.page, view.ids);
+    await savePageContext(ctx, view.ids);
     await ctx.reply(view.text, { reply_markup: view.markup });
   });
 
@@ -106,7 +102,7 @@ export const registerReminderHandlers = ({ bot, defaultTz }: HandlerDeps) => {
     }
     const requested = callbackNumber(ctx);
     const view = await renderPage(requested ?? 0, defaultTz);
-    await savePageContext(ctx, view.page, view.ids);
+    await savePageContext(ctx, view.ids);
     await ctx.answerCallbackQuery();
     await ctx.editMessageText(view.text, { reply_markup: view.markup });
   });

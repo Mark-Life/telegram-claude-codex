@@ -162,10 +162,6 @@ export const DOC_VARS: readonly DocVar[] = [
   },
 ];
 
-const samples = new Map(DOC_VARS.map((v) => [v.key, v.sample]));
-
-export const sampleOf = (key: string) => samples.get(key) ?? key;
-
 /** Swap each literal (a fixture path, a sample number) for its token, in order. */
 export const tokenize = (
   text: string,
@@ -177,12 +173,3 @@ export const tokenize = (
   }
   return out;
 };
-
-/** The text a model receives with the sample values in place. */
-export const withSamples = (text: string) =>
-  text.replaceAll(TOKEN_RE, (_, key: string) => sampleOf(key));
-
-/** Which variables a text holds, in order of first use. */
-export const varsIn = (text: string) => [
-  ...new Set([...text.matchAll(TOKEN_RE)].map((m) => m.groups?.key ?? "")),
-];

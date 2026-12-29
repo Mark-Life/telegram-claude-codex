@@ -11,7 +11,6 @@ import { Option } from "effect";
 
 import { t } from "../i18n";
 import { helperOptions, OWN } from "../settings/options";
-import type { ChoicePatch, SettingRefused } from "../settings/service";
 import { effectiveProviders } from "./agent-bridge";
 import {
   autoHelper,
@@ -21,7 +20,6 @@ import {
   readHelperChoice,
 } from "./light-defaults";
 import {
-  applyChoice,
   currentModel,
   piChoices,
   readLightPi,
@@ -30,6 +28,7 @@ import {
 import { piPickerNote } from "./pi-model-menu";
 import { nameOf } from "./provider";
 import { pickRows, tierChoices } from "./settings-defaults";
+import type { DefaultsField, FieldSpec } from "./settings-defaults";
 
 /**
  * The «Служебные проходы» screens of the owner's `/settings`, under
@@ -42,20 +41,12 @@ import { pickRows, tierChoices } from "./settings-defaults";
  * the list in hand.
  */
 
-const HELPER_FIELDS = ["effort", "model", "provider"] as const;
-
-type HelperField = (typeof HELPER_FIELDS)[number];
-
-/** A picker's field from callback data; anything else is the way back. */
-export const parseHelperField = (raw: string | undefined) =>
-  HELPER_FIELDS.find((field) => field === raw);
-
 /** A helper pass from callback data, or undefined. */
 export const parseHelperUse = (raw: string | undefined) =>
   ONE_TURN_USES.find((use) => use === raw);
 
 const callbackOf =
-  (use: OneTurnUse) => (field: HelperField | "back", value?: string) =>
+  (use: OneTurnUse) => (field: DefaultsField | "back", value?: string) =>
     value === undefined
       ? `help:${use}:${field}`
       : `help:${use}:${field}:${value}`;
@@ -149,13 +140,6 @@ const providerChoices = (view: HelperView): readonly Choice[] =>
     };
   });
 
-/** One picker: what it lists and marks, and its prompt. */
-interface FieldSpec {
-  readonly choices: (view: HelperView) => readonly Choice[];
-  readonly current: (view: HelperView) => string;
-  readonly text: (view: HelperView) => string;
-}
-
 const useName = (view: HelperView) => t().settings.helpers.uses[view.use];
 
 /** The owner's provider by name; the model and depth open only with one. */
@@ -206,10 +190,10 @@ const FIELDS = {
     current: (view) => view.choice.provider ?? OWN,
     text: (view) => t().settings.helpers.pickProvider(useName(view)),
   },
-} as const satisfies Record<HelperField, FieldSpec>;
+} as const satisfies Record<DefaultsField, FieldSpec<HelperView>>;
 
 /** What a row shows: the marked choice's name, a tier without its hint. */
-const rowValue = (field: HelperField, view: HelperView) => {
+const rowValue = (field: DefaultsField, view: HelperView) => {
   const spec = FIELDS[field];
   const current = spec.current(view);
   const own = view.choice.provider;
@@ -242,7 +226,7 @@ export const helperRows = (view: HelperView) => {
 };
 
 /** The text and keyboard of the picker for `field`. */
-export const renderHelperPicker = (field: HelperField, view: HelperView) => {
+export const renderHelperPicker = (field: DefaultsField, view: HelperView) => {
   const spec = FIELDS[field];
   const dataOf = callbackOf(view.use);
   return renderChoicePicker({
@@ -253,27 +237,6 @@ export const renderHelperPicker = (field: HelperField, view: HelperView) => {
     text: spec.text(view),
   });
 };
-
-/**
- * Store a press through `SettingsService`; else answer the toast to show
- * (`applyChoice`). On Auto the model and depth are not on offer. A press on
- * another provider, Auto included, forgets the pass's model and depth,
- * which belonged to the provider before; the provider already chosen keeps
- * them (the service does both). The next pass reads it; nothing running
- * moves.
- */
-export const applyHelper = async (input: {
-  field: HelperField;
-  save: (patch: ChoicePatch) => Promise<SettingRefused | undefined>;
-  value: string;
-  view: HelperView;
-}) =>
-  await applyChoice({
-    field: input.field,
-    pi: input.field === "model" ? input.view.pi?.list : undefined,
-    save: input.save,
-    value: input.value,
-  });
 
 /**
  * Where each pass runs now: the overview's text, and a row per pass that

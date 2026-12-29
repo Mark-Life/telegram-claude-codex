@@ -382,7 +382,6 @@ const main = Effect.gen(function* () {
     Effect.forkScoped
   );
   kickStartupWork(cfg.allowedUserId, pipeline);
-  // The task loop is registered before the reminder poll starts.
   const taskCount = yield* scheduler.start;
   if (Option.isSome(taskCount)) {
     yield* Effect.log(`Recurring tasks scheduled: ${taskCount.value}`);

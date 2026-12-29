@@ -105,7 +105,7 @@ const makeNotify = Effect.gen(function* makeNotify() {
     );
   });
 
-  return { routeOf, send } as const;
+  return { send } as const;
 });
 
 /**

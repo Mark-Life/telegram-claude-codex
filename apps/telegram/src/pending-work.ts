@@ -4,9 +4,9 @@ import { Context, Effect, Fiber, FiberSet, Layer, Option } from "effect";
 /**
  * Tracks work intentionally detached from grammY's middleware promise, as
  * fibers in one `FiberSet` owned by the scope that builds it. The bot uses it
- * only to drain accepted work before a graceful shutdown; Codex remains the
- * source of truth for conversation history. Closing the scope interrupts what
- * is still tracked, so the entrypoint closes it only after the drain.
+ * only to drain accepted work before a graceful shutdown. Closing the scope
+ * interrupts what is still tracked, so the entrypoint closes it only after the
+ * drain.
  */
 const make = Effect.gen(function* make() {
   const set = yield* FiberSet.make();

@@ -22,7 +22,6 @@ import type {
 } from "../settings/service";
 import { escapeHtml } from "../telegram/format";
 import { VERBOSITY_LEVELS } from "../telegram/render-policy";
-import type { Verbosity } from "../telegram/render-policy";
 import {
   addPickRows,
   defaultsRows,
@@ -160,19 +159,9 @@ export const TZ_CANCEL = "cancel";
 const nextUp = (ladder: readonly number[], current: number) =>
   ladder.find((value) => value > current) ?? ladder[0] ?? current;
 
-/** The language a press on the language row switches to. */
-const nextLanguage = () => {
-  const index = LANGUAGES.indexOf(currentLanguage());
-  return LANGUAGES[(index + 1) % LANGUAGES.length] ?? currentLanguage();
-};
-
-const nextVerbosity = (current: Verbosity) => {
-  const index = VERBOSITY_LEVELS.indexOf(current);
-  return VERBOSITY_LEVELS[(index + 1) % VERBOSITY_LEVELS.length] ?? current;
-};
-
-const nextMinModel = (current: MinTier) =>
-  MIN_TIERS[(MIN_TIERS.indexOf(current) + 1) % MIN_TIERS.length] ?? current;
+/** The value a press on a cycling row moves to, wrapping to the first. */
+const cycle = <T>(list: readonly T[], current: T) =>
+  list[(list.indexOf(current) + 1) % list.length] ?? current;
 
 /** The stored `min_model`; a failed read rejects, like a toggle's. */
 const readMinModel = async () => parseMinTier(await readCached("min_model"));
@@ -265,14 +254,18 @@ const botKeyboard = (state: MenuState) => {
   row(
     `${copy.language.label}: ${t().languageName}`,
     LANGUAGE_KEY,
-    nextLanguage()
+    cycle(LANGUAGES, currentLanguage())
   );
   row(
     `${copy.verbosity.label}: ${copy.verbosity.values[state.verbosity]}`,
     "verbosity",
-    nextVerbosity(state.verbosity)
+    cycle(VERBOSITY_LEVELS, state.verbosity)
   );
-  row(minModelLine(state.minModel), "min_model", nextMinModel(state.minModel));
+  row(
+    minModelLine(state.minModel),
+    "min_model",
+    cycle(MIN_TIERS, state.minModel)
+  );
   for (const { key, limit } of state.limits) {
     row(
       `${copy.limits.labels[key]}: ${limitText(limit)}`,

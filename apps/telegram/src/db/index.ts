@@ -28,9 +28,3 @@ export {
   isStoredTier,
   PRESENCE_TTL_MS,
 } from "@workspace/db";
-export type {
-  ThreadEntry,
-  ThreadKey,
-  ThreadPick,
-  ThreadRecord,
-} from "./threads";

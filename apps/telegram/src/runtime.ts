@@ -39,10 +39,6 @@ const loggingLayer = Layer.mergeAll(
   telemetryLayer.pipe(Layer.provide(loggerLayer))
 );
 
-/**
- * Infrastructure layer: config, logging (+ optional OTLP forwarder), and the
- * Bun platform services (FileSystem, Path, etc.) the rest builds on.
- */
 const infraLayer = Layer.mergeAll(
   AppConfig.layer,
   loggingLayer,
@@ -118,5 +114,3 @@ const appLayer = RunRegistry.layer.pipe(
  * through runPromise, and the main program disposes it as its last finalizer.
  */
 export const runtime = ManagedRuntime.make(appLayer);
-export const { runPromise } = runtime;
-export const { runFork } = runtime;

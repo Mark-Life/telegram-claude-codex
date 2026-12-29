@@ -60,7 +60,7 @@ import { isSqlError } from "effect/sql/SqlError";
 
 import { runtime } from "../runtime";
 import { ThreadsRepo } from "./threads";
-import type { ThreadKey, ThreadPick, ThreadRecord } from "./threads";
+import type { ThreadKey, ThreadRecord } from "./threads";
 
 /**
  * The cause of a `PersistenceError` as one log-safe line. A SQL failure gives
@@ -105,18 +105,14 @@ export const logPersistenceError = (error: PersistenceError) =>
   );
 
 /**
- * The db ops as Promises, for handlers that are still grammy closures. Same
- * names and return shapes as the old sync ops — `Option` becomes
- * `T | undefined` — so a call site changes only by an `await`. A failure
- * rejects with the `PersistenceError` itself, the way a sync throw did.
+ * The db ops as Promises, for handlers that are still grammy closures. `Option`
+ * becomes `T | undefined`, and a failure rejects with the `PersistenceError`
+ * itself.
  *
  * Only the ops some handler calls are here; the group-memory write and search
  * ops that only the MCP server uses are not. The composites
- * (`applySettings`, `adoptThreadSession`) replace pairs of writes that were
- * atomic only because they were sync.
+ * (`applySettings`, `adoptThreadSession`) are atomic.
  *
- * Every import of this module is a crossing into the runtime; step 6 turns the
- * handlers into Effects that call the repositories directly and deletes it.
  * `runtime.runSync` is never used: it throws while a transaction holds the
  * client.
  */
@@ -239,9 +235,6 @@ export const countContinuation = async (runKey: string) => {
 };
 
 // ---------------------------------------------------------------------------
-// One person's settings
-
-// ---------------------------------------------------------------------------
 // Forum topics
 
 /** A forum topic's pinned project, provider and session. */
@@ -252,10 +245,6 @@ export const getThread = async (key: ThreadKey) =>
 export const pinThread = async (
   entry: ThreadKey & Pick<ThreadRecord, "projectPath" | "provider">
 ) => await runDb(ThreadsRepo.use((repo) => repo.pin(entry)));
-
-/** Record the model and effort a topic runs on; an unset half clears the pick. */
-export const setThreadPick = async (entry: ThreadKey & ThreadPick) =>
-  await runDb(ThreadsRepo.use((repo) => repo.setPick(entry)));
 
 /** Forget a topic's session, keeping its project pin. */
 export const clearThreadSession = async (key: ThreadKey) => {
@@ -282,10 +271,10 @@ export const nameTopic = async (
 
 /**
  * The tier granted to a user, or undefined when they are a guest. A row whose
- * tier this build does not know (left by a rollback) reads as a guest too, the
- * way the sync ops read it, so the owner can still repair it from chat:
- * `/grant` overwrites the row and `/revoke` deletes it. `UsersRepo.get` itself
- * stays strict for callers that want the `Decode`.
+ * tier this build does not know (left by a rollback) reads as a guest too, so
+ * the owner can still repair it from chat: `/grant` overwrites the row and
+ * `/revoke` deletes it. `UsersRepo.get` itself stays strict for callers that
+ * want the `Decode`.
  */
 export const getUser = async (userId: number) =>
   await runDb(

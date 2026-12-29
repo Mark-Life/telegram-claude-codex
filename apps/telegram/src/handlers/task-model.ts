@@ -15,6 +15,7 @@ import { t } from "../i18n";
 import { intendedProvider } from "../tasks/prompt-run";
 import { escapeHtml } from "../telegram/format";
 import { effectiveProviders } from "./agent-bridge";
+import { renderChoicePicker } from "./light-picker";
 import { nameOf } from "./provider";
 import { addPickRows, pickRows, tierChoices } from "./settings-defaults";
 
@@ -163,19 +164,13 @@ export const renderTaskPick = (view: TaskPickView) => {
 /** The text and keyboard of the picker for `field`. */
 export const renderTaskPicker = (field: TaskPickField, view: TaskPickView) => {
   const spec = FIELDS[field];
-  const current = spec.current(view) ?? FOLLOW;
-  const keyboard = new InlineKeyboard();
-  for (const choice of spec.choices(view)) {
-    const mark = choice.id === current ? "✓ " : "";
-    keyboard
-      .text(
-        `${mark}${choice.label}`,
-        callbackData(view.task.id, field, choice.id)
-      )
-      .row();
-  }
-  keyboard.text(t().settings.defaults.back, `taskpick:${view.task.id}`);
-  return { keyboard, text: spec.text(view) };
+  return renderChoicePicker({
+    back: `taskpick:${view.task.id}`,
+    choices: spec.choices(view),
+    current: spec.current(view) ?? FOLLOW,
+    data: (id) => callbackData(view.task.id, field, id),
+    text: spec.text(view),
+  });
 };
 
 /** The value a field holds on the row, before any clamping. */

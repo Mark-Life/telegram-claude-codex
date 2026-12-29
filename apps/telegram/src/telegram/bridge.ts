@@ -1,5 +1,5 @@
 import type { PostSource } from "@workspace/db";
-import { Effect, Option } from "effect";
+import { Effect } from "effect";
 import type { Api } from "grammy";
 
 import { logPersistenceError } from "../db/bridge";
@@ -79,15 +79,6 @@ export const sendNotice = async (input: {
 }) =>
   await runtime.runPromise(
     NotifyService.use((notify) => notify.send(input)).pipe(
-      Effect.tapErrorTag("PersistenceError", logPersistenceError)
-    )
-  );
-
-/** Where a notice to `target` would go now; undefined for no workspace. */
-export const noticeRoute = async (target: NotifyTarget) =>
-  await runtime.runPromise(
-    NotifyService.use((notify) => notify.routeOf(target)).pipe(
-      Effect.map(Option.getOrUndefined),
       Effect.tapErrorTag("PersistenceError", logPersistenceError)
     )
   );

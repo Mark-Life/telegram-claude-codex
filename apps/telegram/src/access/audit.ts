@@ -15,6 +15,7 @@ import {
 import { t } from "../i18n";
 import { logWarning } from "../log";
 import type { PendingWork } from "../pending-work";
+import { trustedIds } from "./group-gate";
 import { tierLabel, TIERS } from "./tier";
 
 /**
@@ -69,13 +70,6 @@ const SnapshotSchema = Schema.Struct({
 });
 
 const decodeSnapshot = Schema.decodeUnknownOption(SnapshotSchema);
-
-/** Ids in the comma-separated trusted list, blanks dropped. */
-const trustedIds = (stored: string | undefined) =>
-  (stored ?? "")
-    .split(",")
-    .map((id) => id.trim())
-    .filter((id) => id.length > 0);
 
 /** The workspace as one comparable string; the topic only when there is one. */
 const workspaceOf = async () => {

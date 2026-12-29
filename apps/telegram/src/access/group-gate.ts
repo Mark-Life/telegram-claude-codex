@@ -21,14 +21,18 @@ export const PRESENT_STATUSES = [
 export const isPresentStatus = (status: string) =>
   PRESENT_STATUSES.some((present) => present === status);
 
+/** Ids in the comma-separated trusted list, blanks dropped. */
+export const trustedIds = (stored: string | undefined) =>
+  (stored ?? "")
+    .split(",")
+    .map((id) => id.trim())
+    .filter((id) => id.length > 0);
+
 /** Whether a group id is in the owner's comma-separated trusted list. */
 export const isTrustedGroup = (input: {
   chatId: number;
   storedIds: string | undefined;
-}) =>
-  (input.storedIds ?? "")
-    .split(",")
-    .some((storedId) => Number(storedId.trim()) === input.chatId);
+}) => trustedIds(input.storedIds).some((id) => Number(id) === input.chatId);
 
 /** The slice of the Telegram API the gate needs; a test hands it a stub. */
 export interface PresenceApi {

@@ -239,12 +239,6 @@ export const renderSettingPicker = async (input: {
   };
 };
 
-/** The value a button carries, read back; undefined when it is no value. */
-const decode = (control: SettingControl, raw: string) => {
-  const value = settingValues(control).find((known) => encode(known) === raw);
-  return value === undefined ? undefined : { value };
-};
-
 /**
  * Store a press through `SettingsService` (`save`) when the setting offers
  * its value; `unset` forgets the setting. The next run of that provider
@@ -257,10 +251,13 @@ export const applyProviderSetting = async (input: {
   save: (patch: ProviderPatch) => Promise<SettingRefused | undefined>;
 }) => {
   const { key, raw } = input;
-  const picked = raw === UNSET ? { value: null } : decode(input.control, raw);
+  const picked =
+    raw === UNSET
+      ? null
+      : settingValues(input.control).find((known) => encode(known) === raw);
   if (picked === undefined) {
     return false;
   }
-  const value = picked.value === defaultOf(input.control) ? null : picked.value;
+  const value = picked === defaultOf(input.control) ? null : picked;
   return (await input.save({ [key]: value })) === undefined;
 };

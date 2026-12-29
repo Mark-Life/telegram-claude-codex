@@ -629,7 +629,6 @@ export const createRunPipeline = (
         }
         const next = state.queue.shift();
         if (!next) {
-          state.draining = false;
           break;
         }
         currentPrompt = next.prompt;
@@ -713,11 +712,7 @@ export const createRunPipeline = (
     // A sandboxed run works in its own scratch directory, so the project the
     // conversation is pointed at never comes up.
     if (!state.activeProject && decision.scratch === false) {
-      const { provider } = await routeProvider({
-        access: accessOf(ctx),
-        state,
-      });
-      await setRouteProject(state, projectsDir, provider);
+      await setRouteProject(state, projectsDir, verdict.route.provider);
     }
 
     // The router and the queue's preview read the sender's own words.

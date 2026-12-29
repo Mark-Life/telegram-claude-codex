@@ -45,8 +45,7 @@ export interface RunEventMeta {
 /**
  * Fold a completed stream result into the run record: economics are populated
  * only when the provider reported them, and an in-stream error (surfaced on the
- * result rather than thrown) is mapped to its outcome, nulling economics on any
- * degraded (non-errored) outcome.
+ * result rather than thrown) is mapped to its outcome.
  */
 export const applyResultEconomics = (result: StreamResult, rec: RunRecord) => {
   rec.costUsd = result.cost ?? null;
@@ -60,11 +59,6 @@ export const applyResultEconomics = (result: StreamResult, rec: RunRecord) => {
   if (rec.outcome === "errored") {
     rec.errorClass = result.errorClass._tag;
     rec.errorMessage = clipError(classifyOutcome(result.errorClass).copy);
-  } else {
-    rec.costUsd = null;
-    rec.turns = null;
-    rec.totalTokens = null;
-    rec.durationMs = null;
   }
 };
 

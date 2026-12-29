@@ -96,15 +96,6 @@ const make = Effect.gen(function* makeThreadsRepo() {
           WHERE chat_id = ${key.chatId} AND thread_id = ${key.threadId}
             AND provider IN ${sql.in(PROVIDER_IDS)}`,
   });
-  const selectByChat = SqlSchema.findAll({
-    Request: Schema.Int,
-    Result: ThreadRow,
-    execute: (chatId) =>
-      sql`SELECT chat_id, thread_id, project_path, provider, session_id, model, effort, updated_at
-          FROM threads
-          WHERE chat_id = ${chatId} AND provider IN ${sql.in(PROVIDER_IDS)}
-          ORDER BY updated_at DESC`,
-  });
   // The session survives only while the topic keeps working on the same project
   // with the same provider: a switch makes the stored id unresumable.
   // A pin that starts a fresh conversation starts a fresh routing decision
@@ -153,12 +144,6 @@ const make = Effect.gen(function* makeThreadsRepo() {
           WHERE chat_id = ${row.chatId} AND thread_id = ${row.threadId}
           RETURNING chat_id`,
   });
-  const remove = SqlSchema.void({
-    Request: ThreadKeySchema,
-    execute: (key) =>
-      sql`DELETE FROM threads WHERE chat_id = ${key.chatId} AND thread_id = ${key.threadId}`,
-  });
-
   // The raw writes, shared by the single methods and the transactions below.
   const writePin = Effect.fnUntraced(function* writePin(
     entry: ThreadKey & Pick<ThreadRecord, "projectPath" | "provider">
@@ -223,11 +208,6 @@ const make = Effect.gen(function* makeThreadsRepo() {
     return yield* selectOne(key);
   }, persistence("ThreadsRepo.get"));
 
-  /** Every topic of a chat, most recently used first. */
-  const list = Effect.fn("ThreadsRepo.list")(function* list(chatId: number) {
-    return yield* selectByChat(chatId);
-  }, persistence("ThreadsRepo.list"));
-
   /**
    * Pin a topic to a project and provider, creating the row on first use.
    * Returns the row as it now stands, so a caller sees at once whether the
@@ -280,21 +260,6 @@ const make = Effect.gen(function* makeThreadsRepo() {
   );
 
   /**
-   * Record the model and effort this topic runs on — the router's pick, or the
-   * human's own choice. Either half may be unset, which means "still to route".
-   */
-  const setPick = Effect.fn("ThreadsRepo.setPick")(function* setPick(
-    entry: ThreadKey & ThreadPick
-  ) {
-    return yield* writePick(entry);
-  }, persistence("ThreadsRepo.setPick"));
-
-  /** Drop a topic entirely (the user deleted it). */
-  const drop = Effect.fn("ThreadsRepo.drop")(function* drop(key: ThreadKey) {
-    yield* remove(key);
-  }, persistence("ThreadsRepo.drop"));
-
-  /**
    * Pin the topic and record the session it continues on, as one transaction:
    * a run that ended on a session must never leave a pin without it. False,
    * with nothing written, when the row is on another provider.
@@ -344,13 +309,10 @@ const make = Effect.gen(function* makeThreadsRepo() {
   return {
     adopt,
     clearSession,
-    drop,
     get,
-    list,
     pin,
     pinForRun,
     pinWithPick,
-    setPick,
     setSession,
   } as const;
 });

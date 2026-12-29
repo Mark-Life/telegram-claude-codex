@@ -16,8 +16,6 @@ import { projectPathOr } from "../work-dir";
 import { isRunning } from "./agent-bridge";
 import type { PromptRouting } from "./deps";
 
-export type { ComposeMessage } from "../db";
-
 export interface QueuedMessage {
   /**
    * Set while the message is steered into a run: resolves true once it
@@ -36,12 +34,6 @@ export interface PendingPlan {
   /** The provider the plan was written on; its session lives there. */
   provider: ProviderId;
   sessionId?: string;
-}
-
-export interface ReminderPageContext {
-  ids: number[];
-  page: number;
-  shownAt: number;
 }
 
 /** Who is talking, and in which chat and forum topic. */
@@ -67,7 +59,7 @@ export interface UserState extends StateKey {
    */
   draining: boolean;
   /** Stable visible ordinal -> reminder id mapping from the latest list page. */
-  lastReminderPage?: ReminderPageContext;
+  lastReminderIds?: number[];
   /** Messages held aside while compaction owns the process slot. */
   parkedQueue?: QueuedMessage[];
   pendingPlan?: PendingPlan;
@@ -190,11 +182,6 @@ export const getState = async (ctx: Context) => {
   return await stateFor({ ...requireRoute(ctx), userId });
 };
 
-/** Open a compose buffer. An empty draft has no rows yet, so it stays in memory. */
-export const startCompose = (state: UserState) => {
-  state.composeMessages = [];
-};
-
 /** Whether a compose buffer is open. A call, so a re-read after an await is not narrowed away. */
 export const isComposing = (state: UserState) =>
   state.composeMessages !== undefined;
@@ -219,9 +206,7 @@ export const addComposeMessage = async (
     await clearCompose(key);
     return false;
   }
-  const messages = state.composeMessages ?? [];
-  messages.push(message);
-  state.composeMessages = messages;
+  state.composeMessages?.push(message);
   return true;
 };
 

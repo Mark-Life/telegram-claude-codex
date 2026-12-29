@@ -8,23 +8,13 @@ import { Effect, Option, Schema } from "effect";
 
 import { runtime } from "./runtime";
 
-// oxlint-disable-next-line no-magic-numbers -- a schema version is the literal
-const STATE_VERSION = 2 as const;
-
 /**
  * What survives a restart. Model and effort are deliberately absent: they
  * belong to one thread, not to the bot, and live beside that thread's session
- * (the `threads` row, or the `sessions` row outside a topic). A file written
- * by an older build still carries them; they are read as unknown keys and
- * dropped. So is an older `activeProvider`: a topic reads its provider from
- * its `threads` row, the owner's private chat from the `owner_provider`
- * setting, and an older build reads a missing one as Codex.
+ * (the `threads` row, or the `sessions` row outside a topic). The provider is
+ * absent too: a topic reads it from its `threads` row, the owner's private chat
+ * from the `owner_provider` setting.
  */
-interface PersistedState {
-  activeProject: string;
-  version?: number;
-}
-
 export interface BotState {
   activeProject: string;
 }
@@ -138,11 +128,9 @@ export const loadPersistedState = () => {
 /** Persist the active project atomically. */
 const saveState = (state: BotState) => {
   mkdirSync(DATA_DIR, { recursive: true });
-  const data: PersistedState = {
+  const { bytes, durationMs } = writeJsonAtomic(STATE_FILE, {
     activeProject: state.activeProject,
-    version: STATE_VERSION,
-  };
-  const { bytes, durationMs } = writeJsonAtomic(STATE_FILE, data);
+  });
   logEvent({ bytes, durationMs, event: "state.save" });
 };
 

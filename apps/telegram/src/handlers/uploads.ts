@@ -70,9 +70,6 @@ export const assertWithinUploadCap = (bytes: number | undefined) => {
   }
 };
 
-/** What a sender reads when their runs here have no tool to open a file. */
-const filesUnreadableText = () => t().uploads.unreadable;
-
 /**
  * Whether this sender's runs here can open a saved file. A provider that
  * cannot enforce a read-only view runs it with no local tools, so a file
@@ -506,7 +503,7 @@ export const registerUploadHandlers = (
       return;
     }
     if (!(await canOpenFiles(ctx))) {
-      await ctx.reply(filesUnreadableText());
+      await ctx.reply(t().uploads.unreadable);
       return;
     }
     const filename = ctx.message.document.file_name ?? `file_${Date.now()}`;
@@ -543,7 +540,7 @@ export const registerUploadHandlers = (
     }
     if (!(await canOpenFiles(ctx))) {
       if (firstOfAlbum(ctx.message.media_group_id)) {
-        await ctx.reply(filesUnreadableText());
+        await ctx.reply(t().uploads.unreadable);
       }
       return;
     }

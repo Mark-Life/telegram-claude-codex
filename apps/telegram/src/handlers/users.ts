@@ -4,6 +4,7 @@ import type { Message } from "grammy/types";
 import { syncAccessSnapshot } from "../access/audit";
 import { accessOf } from "../access/context";
 import type { BotContext } from "../access/context";
+import { trustedIds } from "../access/group-gate";
 import { isOwner, tierLabel } from "../access/tier";
 import { isStoredTier } from "../db";
 import type { StoredTier, UserEntry } from "../db";
@@ -97,10 +98,7 @@ const sendUserList = async (ctx: BotContext) => {
 
 /** Trusted-group and workspace lines of /access, as the db has them. */
 const describeSurfaces = async () => {
-  const trusted = ((await getSetting("trusted_group_ids")) ?? "")
-    .split(",")
-    .map((id) => id.trim())
-    .filter((id) => id.length > 0);
+  const trusted = trustedIds(await getSetting("trusted_group_ids"));
   const chatId = await getSetting("workspace_chat_id");
   const threadId = await getSetting("workspace_thread_id");
   const copy = t().users.overview;

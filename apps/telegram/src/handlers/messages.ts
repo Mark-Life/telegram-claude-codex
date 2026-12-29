@@ -137,7 +137,7 @@ const reminderContextFor = async (ctx: BotContext, userText: string) => {
       threadId: state.threadId,
     });
   }
-  const page = await describeReminderPage(state.lastReminderPage?.ids);
+  const page = await describeReminderPage(state.lastReminderIds);
   // The verdict gates the skill line, so Jev is asked whenever the word misses.
   const reminderIntent =
     REMINDER_RE.test(userText) || (await judgeReminderIntentFor(ctx, userText));

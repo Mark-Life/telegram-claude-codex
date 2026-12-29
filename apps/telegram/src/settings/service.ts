@@ -46,7 +46,6 @@ import {
   Layer,
   Match,
   Option,
-  Predicate,
   Record as Rec,
   Schema,
 } from "effect";
@@ -303,10 +302,6 @@ const offeredOr = (input: {
 const limitValueOf = (limit: number): LimitValue =>
   Number.isFinite(limit) ? limit : "off";
 
-/** Changes keyed by setting, the last one for a key winning. */
-const changeList = (changes: ReadonlyMap<SettingKey, string | null>) =>
-  [...changes].map(([key, value]): SettingChange => ({ key, value }));
-
 const runnableIn = (providers: EffectiveProviders) => (id: ProviderId) =>
   isRunnable(snapshotOf(providers.snapshots, id).status);
 
@@ -382,7 +377,7 @@ const make = Effect.gen(function* makeSettingsService() {
     if (changes.size === 0) {
       return;
     }
-    const list = changeList(changes);
+    const list = [...changes].map(([key, value]) => ({ key, value }));
     yield* repo.apply(list);
     yield* ports.written(list);
   });
@@ -640,7 +635,7 @@ const make = Effect.gen(function* makeSettingsService() {
             field: `limits.${field}`,
             offered: limitLadder(key).map(formatLimit),
             // A number as written, so `NaN` or a fraction is never read as off.
-            value: limit === "off" ? "off" : String(limit),
+            value: String(limit),
           })
         );
       }
@@ -952,10 +947,8 @@ const make = Effect.gen(function* makeSettingsService() {
     };
   });
 
-  const readProviders = Effect.fn("SettingsService.readProviders")(
-    function* () {
-      return yield* Effect.forEach(PROVIDER_IDS, readProvider);
-    }
+  const readProviders = Effect.fn("SettingsService.readProviders")(() =>
+    Effect.forEach(PROVIDER_IDS, readProvider)
   );
 
   const updateProvider = Effect.fn("SettingsService.updateProvider")(function* (
@@ -971,7 +964,7 @@ const make = Effect.gen(function* makeSettingsService() {
           field: key,
           offered: settings.map((setting) => setting.key),
           reason: "unknownSetting",
-          value: value === null ? "null" : String(value),
+          value: String(value),
         }));
       if (value === null) {
         next.delete(key);
@@ -982,7 +975,7 @@ const make = Effect.gen(function* makeSettingsService() {
           field: key,
           offered: settingValues(control).map(String),
           reason: "notOffered",
-          value: Predicate.isString(value) ? value : String(value),
+          value: String(value),
         });
       }
     }
