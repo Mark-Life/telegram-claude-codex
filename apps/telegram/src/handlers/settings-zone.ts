@@ -35,6 +35,8 @@ interface ZoneQuestion {
   readonly until: number;
 }
 
+type Prompt = Pick<ZoneQuestion, "chatId" | "promptId">;
+
 const isCommand = (text: string | undefined) => text?.startsWith("/") ?? false;
 
 /** Whether a text could be meant as a zone at all, right or wrong. */
@@ -48,7 +50,7 @@ const looksLikeZone = (text: string) => {
 };
 
 /** Take the Cancel button off the question, best effort. */
-const closePrompt = async (question: ZoneQuestion, text?: string) => {
+const closePrompt = async (question: Prompt, text?: string) => {
   await tgBestEffort(
     text === undefined ? "editMessageReplyMarkup" : "editMessageText",
     async (api) =>
@@ -84,6 +86,7 @@ export const registerZoneInput = (input: {
         `settings:default_tz:${TZ_CANCEL}`
       ),
     });
+    const previous = open;
     open = {
       chatId: menu.chatId,
       menuId: menu.menuId,
@@ -91,15 +94,17 @@ export const registerZoneInput = (input: {
       threadId: menu.threadId,
       until: Date.now() + WAIT_MS,
     };
+    if (previous !== undefined) {
+      await closePrompt(previous, t().settings.timeZone.cancelled);
+    }
   };
 
-  const cancel = async (chatId: number | undefined) => {
-    const question = open;
-    if (question === undefined || question.chatId !== chatId) {
-      return;
+  /** Cancel the question whose button was pressed; a newer one stays open. */
+  const cancel = async (prompt: Prompt) => {
+    if (open?.chatId === prompt.chatId && open.promptId === prompt.promptId) {
+      open = undefined;
     }
-    open = undefined;
-    await closePrompt(question, t().settings.timeZone.cancelled);
+    await closePrompt(prompt, t().settings.timeZone.cancelled);
   };
 
   /**

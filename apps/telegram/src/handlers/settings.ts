@@ -360,7 +360,12 @@ export const registerSettingsHandlers = Effect.fnUntraced(function* (
     }
     if (key === "default_tz" && value === TZ_CANCEL) {
       await ctx.answerCallbackQuery();
-      await zone.cancel(message?.chat.id);
+      if (message) {
+        await zone.cancel({
+          chatId: message.chat.id,
+          promptId: message.message_id,
+        });
+      }
       return;
     }
     const press = await applyPress({
