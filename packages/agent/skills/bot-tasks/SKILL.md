@@ -27,8 +27,7 @@ delete --id <id>
 
 **script** (prefer for deterministic fetches): the payload is an Executor program run with no model. Test the code with the Executor tools first.
 
-- Executor v1: full 5-segment addresses `tools.<integration>.<owner>.<connection>.<tool>`; tools return `{ ok, data }`, so check `ok`; approvals are automatic.
-- v2 (`EXECUTOR_MCP_URL` on `mcp.executor.sh`, or `EXECUTOR_VERSION=v2`): use the exact `path` and input from `search`/`describe`; tools return the body and throw on failure; an approval pauses the task, so stay read-only; plain JavaScript only, no type syntax.
+- Use the exact `path` and input from `search`/`describe`; tools return the body and throw on failure; an approval pauses the task, so stay read-only; plain JavaScript only, no type syntax.
 - Output gets a cheap formatting pass unless `--raw`. Output exactly `__TASK_SKIP__` sends nothing.
 
 **prompt** (only when judgment is needed; costs tokens): the payload runs as an agent prompt each fire. For `fresh`, make it self-contained. On Claude with full access a fire may wait on background work; do not ask it to schedule wake-ups.
@@ -43,7 +42,7 @@ delete --id <id>
 **Gate**: a `script` with `own` or `route` runs each fire without a model and wakes it only when needed.
 
 - `taskState` is predeclared (never declare it): the last kept state, `null` first.
-- End with `return { state, prompt }`. `state` is JSON, at most 64 KiB (v2: including the script). `prompt` goes to the model, whose answer is the report. No `prompt`, `null` or `__TASK_SKIP__`: nothing happens.
+- End with `return { state, prompt }`. `state` is JSON, at most 64 KiB including the script. `prompt` goes to the model, whose answer is the report. No `prompt`, `null` or `__TASK_SKIP__`: nothing happens.
 - Adding a mode to a plain script turns its output into model instructions. Going back to `fresh` needs a `--payload` that works without `taskState`.
 
 ## Delivery

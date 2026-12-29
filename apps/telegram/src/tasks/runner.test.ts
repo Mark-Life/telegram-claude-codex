@@ -162,7 +162,6 @@ describe("fireTask: script tasks", () => {
           await Promise.resolve({
             executionId: "exec_42",
             kind: "paused",
-            resume: "rest",
             text: "",
           }),
       })

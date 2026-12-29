@@ -1,27 +1,51 @@
-// Model-free replay of stored code through Executor v2 (mcp.executor.sh).
+// Model-free replay of stored code through Executor.
 //
-// v2 has no REST door that runs code: its only one is the MCP `execute` tool.
-// So the scheduler connects an MCP client to the same endpoint an agent run
-// talks to and calls `execute` once. No model is involved, so a saved script
-// still costs no tokens. v2 has no `autoApprove`: a program that reaches an
-// approval-gated tool pauses, and only the MCP `resume` tool continues it.
+// The scheduler connects an MCP client to the same endpoint an agent run talks
+// to and calls `execute` once. No model is involved, so a saved script costs no
+// tokens. A program that reaches an approval-gated tool pauses, and only the
+// MCP `resume` tool continues it.
 
 import type { FetchLike } from "@modelcontextprotocol/sdk/shared/transport.js";
-import { Option, Schema } from "effect";
+import { AppConfig } from "@workspace/env/bot";
+import { Effect, Option, Redacted, Schema } from "effect";
 
-import {
-  messageOf,
-  REPORTED_ERROR,
-  UNREADABLE_ANSWER,
-} from "./executor-outcome";
-import type { ExecutionOutcome } from "./executor-outcome";
 import { CALL_TIMEOUT_MS, connectUpstream } from "./mcp-proxy";
 
-/** Credentials one MCP replay needs: the `EXECUTOR_MCP_URL` and its key. */
+/** Credentials one replay needs: the `EXECUTOR_MCP_URL` and its key. */
 export interface ExecutorMcp {
   apiKey: string;
   url: string;
 }
+
+/**
+ * What one execution did. Every failure is data — a rejected fetch, a non-2xx
+ * answer and an `isError` result all arrive as `failed` — so a caller never has
+ * to catch anything.
+ */
+export type ExecutionOutcome =
+  | { kind: "failed"; message: string }
+  | { kind: "ok"; structured?: unknown; text: string }
+  | {
+      /** What Executor asks: the tool and its question. */
+      asks?: string;
+      /** The request id `resume` answers. */
+      executionId?: string;
+      /** The pause wants form input, not a yes or no. */
+      input?: boolean;
+      kind: "paused";
+      text: string;
+    };
+
+/** The longest code `execute` takes. */
+export const EXECUTE_MAX_CODE_CHARS = 65_536;
+
+const UNREADABLE_ANSWER = "Executor answered in an unknown shape.";
+
+/** An error Executor flagged without saying what went wrong. */
+const REPORTED_ERROR = "Executor reported an error.";
+
+const messageOf = (cause: unknown) =>
+  cause instanceof Error ? cause.message : String(cause);
 
 /** A text block of a `tools/call` result. */
 const ContentBlock = Schema.Struct({
@@ -82,9 +106,6 @@ type ToolResultValue = typeof ToolResult.Type;
 
 const decodeToolResult = Schema.decodeUnknownOption(ToolResult);
 const decodeString = Schema.decodeUnknownOption(Schema.String);
-
-/** The longest code v2's `execute` takes. */
-const EXECUTE_MAX_CODE_CHARS = 65_536;
 
 /** Status of a program waiting for form input rather than a yes or no. */
 const INPUT_REQUIRED = "input-required";
@@ -154,7 +175,6 @@ const outcomeOf = (tool: ToolResultValue): ExecutionOutcome => {
       executionId: outcome.requestId,
       input: outcome.status === INPUT_REQUIRED,
       kind: "paused",
-      resume: "mcp",
       text,
     };
   }
@@ -183,20 +203,30 @@ const outcomeOf = (tool: ToolResultValue): ExecutionOutcome => {
   }
   return {
     kind: "ok",
-    maxCodeChars: EXECUTE_MAX_CODE_CHARS,
     structured: execution.value,
     text: asString ?? JSON.stringify(execution.value) ?? "",
   };
 };
 
+/** Read where scripts replay; undefined when Executor is not configured. */
+export const readExecutorTarget = Effect.map(
+  AppConfig,
+  (cfg): ExecutorMcp | undefined => {
+    const url = Option.getOrUndefined(cfg.executorMcpUrl);
+    const apiKey = Option.getOrUndefined(
+      Option.map(cfg.executorApiKey, Redacted.value)
+    );
+    return url !== undefined && apiKey !== undefined && URL.canParse(url)
+      ? { apiKey, url }
+      : undefined;
+  }
+);
+
 /**
- * Run stored code through Executor v2's MCP `execute` and report what
- * happened. Every failure is data — a rejected fetch, a non-2xx answer, a
- * JSON-RPC error and an `isError` result all arrive as `failed` — so a caller
- * never has to catch anything. A run that stops for an approval or input
- * comes back as `paused` with the request id `resume` answers.
+ * Run stored code through Executor's MCP `execute` and report what happened. A
+ * run that stops for an approval or input comes back as `paused`.
  */
-export const runExecutorMcpCode = async (args: {
+export const runExecutorScript = async (args: {
   code: string;
   fetchImpl?: FetchLike;
   mcp: ExecutorMcp;

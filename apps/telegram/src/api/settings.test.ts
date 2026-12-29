@@ -85,7 +85,6 @@ const config = {
   eventLogPath: "/dev/null",
   executorApiKey: Option.none(),
   executorMcpUrl: Option.none(),
-  executorVersion: "v1",
   groqApiKey: Option.none(),
   maxBackgroundRuns: 20,
   maxConcurrentRuns: 4,

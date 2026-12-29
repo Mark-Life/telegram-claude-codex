@@ -118,8 +118,6 @@ export const schedule = {
     },
     /** What a fire reports when it did not deliver a result. */
     run: {
-      awaitingApproval: (id: string) =>
-        `Жду вашего подтверждения (запуск ${id}).`,
       awaitingMcpApproval: (id: string, asks?: string) =>
         `Executor ждёт вашего подтверждения (запрос ${id})${asks === undefined ? "" : `: ${asks}`}. Пришлите мне «подтвердить ${id}» или «отклонить ${id}» в ближайшие 15 минут, и я отвечу на запрос через resume в Executor. Потом запрос истечёт, и скрипт снова запустится только по расписанию или по кнопке «Запустить».`,
       awaitingMcpInput: (id: string, asks?: string) =>

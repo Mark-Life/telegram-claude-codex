@@ -51,9 +51,8 @@ The bot hides a tier your account does not offer. For example, a ChatGPT Go logi
 
 | Variable | Default | What it does |
 | --- | --- | --- |
-| `EXECUTOR_MCP_URL` | unset | [Executor](https://executor.sh) MCP endpoint. v1: `https://executor.sh/<org>/mcp`. v2: `https://mcp.executor.sh/org/<org>/mcp`. |
-| `EXECUTOR_API_KEY` | unset | A v1 API key, or a v2 personal access token (`exp_…`). |
-| `EXECUTOR_VERSION` | `v2` for `mcp.executor.sh`, else `v1` | Set it for a self-hosted Executor. |
+| `EXECUTOR_MCP_URL` | unset | [Executor](https://executor.sh) MCP endpoint, for example `https://mcp.executor.sh/org/<org>/mcp`. |
+| `EXECUTOR_API_KEY` | unset | A personal access token (`exp_…`). |
 
 Executor needs both the URL and the key. A run that gets Executor is told to search it for a service's tool before it calls the service directly.
 

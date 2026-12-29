@@ -144,15 +144,15 @@ const scriptCode = (task: TaskEntry) =>
 
 /** Replay a script task's code, or say why Executor could not be reached. */
 const executeScript = async (task: TaskEntry) => {
-  const target = await runtime.runPromise(readExecutorTarget);
-  if (target === undefined) {
+  const mcp = await runtime.runPromise(readExecutorTarget);
+  if (mcp === undefined) {
     return {
       kind: "failed" as const,
       message:
         "Executor is not configured (EXECUTOR_MCP_URL, EXECUTOR_API_KEY)",
     };
   }
-  return await runExecutorScript({ code: scriptCode(task), target });
+  return await runExecutorScript({ code: scriptCode(task), mcp });
 };
 
 /**
