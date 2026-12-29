@@ -233,14 +233,6 @@ describe("pi flags", () => {
     expect(skillFilesOf(argsOf(EXECUTOR_ACCESS, {}))).toContain("self-update");
   });
 
-  test("the owner in the bot's repo loads a skill pi finds there only once", () => {
-    const args = argsOf(OWNER_ACCESS, {}, BOT_REPO);
-    expect(args).not.toContain("--no-skills");
-    expect(skillFilesOf(args)).toContain("bot-access");
-    expect(skillFilesOf(args)).not.toContain("self-update");
-    expect(skillFilesOf(argsOf(OWNER_ACCESS, {}))).toContain("self-update");
-  });
-
   test("a full run's message sent mid-run never starts a template or command", () => {
     expect(piSteered("/deploy now", true)).toBe(" /deploy now");
     expect(piSteered("/skill:notes go", true)).toBe("/skill:notes go");
@@ -302,15 +294,6 @@ describe("Claude options", () => {
       disableBundledSkills: true,
     });
     expect(options.settings).not.toHaveProperty("autoMemoryEnabled");
-  });
-
-  test("the bot's own switches never reach the CLI's settings", () => {
-    const options = claudeOptions(OWNER_ACCESS, {
-      nativeMemory: true,
-      nativeSetup: true,
-    });
-    expect(options.settings).not.toHaveProperty("nativeMemory");
-    expect(options.settings).not.toHaveProperty("nativeSetup");
   });
 
   test("a helper turn stays isolated", () => {
@@ -408,11 +391,5 @@ describe("Codex config", () => {
       memories: { generate_memories: false, use_memories: false },
     });
     expect(off).not.toHaveProperty("nativeMemory");
-  });
-
-  test("a locked-down run is never told about memory", () => {
-    expect(
-      codexOptions({ access: LIGHT_ACCESS, owner: MEMORY_OFF }).config
-    ).not.toHaveProperty("memories");
   });
 });

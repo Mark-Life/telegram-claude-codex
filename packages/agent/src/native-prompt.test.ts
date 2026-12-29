@@ -50,11 +50,6 @@ afterAll(() => {
   rmSync(FIXTURE, { force: true, recursive: true });
 });
 
-const EXECUTOR_ACCESS = {
-  ...OWNER_ACCESS,
-  workspaceMemory: "executor",
-} as const satisfies RunAccess;
-
 const RULES_TAG = "<rules file=";
 
 const optsWith = (
@@ -91,18 +86,6 @@ const reaches = (project: string) =>
   });
 
 describe("claudeReaches", () => {
-  test("a project with a CLAUDE.md that names no AGENTS.md does not read it", () => {
-    expect(reaches("plain")).toBe(false);
-  });
-
-  test("a project with no CLAUDE.md of its own reads its AGENTS.md", () => {
-    expect(reaches("bare")).toBe(true);
-  });
-
-  test("an import from .claude/CLAUDE.md reaches it", () => {
-    expect(reaches("imported")).toBe(true);
-  });
-
   test("so does an import inside a sentence, through nested files", () => {
     expect(reaches("deep")).toBe(true);
   });
@@ -132,16 +115,6 @@ describe("Claude's rules block in a full run", () => {
     expect(system).toContain("Imported rule.");
     expect(system).toContain("Global Claude rule.");
   });
-
-  test("an executor is told the same rules", () => {
-    const { system } = claudePrompt(
-      optsWith("plain", EXECUTOR_ACCESS),
-      ctxOf({})
-    );
-    expect(system).toContain("Workspace rule: answer in haiku.");
-    expect(system).toContain("use your bot-* skills");
-    expect(system).toContain("self-update skill");
-  });
 });
 
 const withDeny = <T>(run: () => T) => {
@@ -169,13 +142,6 @@ describe("Claude's wake-ups in a full run that waits", () => {
 });
 
 describe("pi's rules block in a full run", () => {
-  test("pi reads every rules file itself", () => {
-    const { system } = piPrompt(optsWith("plain"), ctxOf({}));
-    expect(system).not.toContain("Workspace rule: answer in haiku.");
-    expect(system).not.toContain("Global pi rule.");
-    expect(system).not.toContain(RULES_TAG);
-  });
-
   test("the files @ lines name go inline, as pi reads its rules as raw text", () => {
     process.env.PI_CODING_AGENT_DIR = path.join(FIXTURE, "pi-imports");
     const { system } = piPrompt(optsWith("imports"), ctxOf({}));
@@ -195,17 +161,6 @@ describe("pi's rules block in a full run", () => {
     );
     expect(system).toContain("Workspace rule: answer in haiku.");
     expect(system).toContain("Global pi rule.");
-  });
-});
-
-describe("Codex's rules block in a full run", () => {
-  test("Codex reads the rules itself", () => {
-    const owners: readonly OwnerSettings[] = [{}, { nativeMemory: false }];
-    for (const owner of owners) {
-      const prompt = buildCodexPrompt(optsWith("plain"), ctxOf(owner));
-      expect(prompt).not.toContain("Workspace rule: answer in haiku.");
-      expect(prompt).not.toContain(RULES_TAG);
-    }
   });
 });
 

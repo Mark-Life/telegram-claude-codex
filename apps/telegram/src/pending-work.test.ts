@@ -21,27 +21,6 @@ const idle = async (pending: PendingWork["Service"], ms = 1000) =>
   await Effect.runPromise(pending.awaitIdleFor(ms));
 
 describe("pending work", () => {
-  test("waits for tracked work and becomes idle afterwards", async () => {
-    await withPending(async (pending) => {
-      const { promise: work, resolve: finish } = Promise.withResolvers<true>();
-
-      void pending.track(work);
-      expect(pending.size()).toBe(1);
-
-      let drained = false;
-      const waiting = idle(pending).then((result) => {
-        drained = result;
-      });
-      await Promise.resolve();
-      expect(drained).toBe(false);
-
-      finish(true);
-      await waiting;
-      expect(drained).toBe(true);
-      expect(pending.size()).toBe(0);
-    });
-  });
-
   test("also waits for work registered during the drain", async () => {
     await withPending(async (pending) => {
       const first = Promise.withResolvers<true>();

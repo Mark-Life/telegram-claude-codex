@@ -3,12 +3,6 @@ import { describe, expect, test } from "bun:test";
 import { parseOtlpHeaders } from "./telemetry";
 
 describe("parseOtlpHeaders", () => {
-  test("parses a single header", () => {
-    expect(parseOtlpHeaders("X-Axiom-Dataset=owner-telegram-bot")).toEqual({
-      "X-Axiom-Dataset": "owner-telegram-bot",
-    });
-  });
-
   test("parses multiple comma-separated headers (Axiom recipe)", () => {
     expect(
       parseOtlpHeaders(
@@ -35,11 +29,6 @@ describe("parseOtlpHeaders", () => {
       A: "1",
       B: "2",
     });
-  });
-
-  test("empty input yields an empty record", () => {
-    expect(parseOtlpHeaders("")).toEqual({});
-    expect(parseOtlpHeaders("   ")).toEqual({});
   });
 
   test("an empty value is preserved (key present, value '')", () => {

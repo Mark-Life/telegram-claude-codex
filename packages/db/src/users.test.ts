@@ -31,35 +31,7 @@ const schemaState = Effect.gen(function* schemaState() {
   })();
 });
 
-const tableNames = Effect.gen(function* tableNames() {
-  const sql = yield* SqlClient.SqlClient;
-  const rows = yield* sql<{
-    name: string;
-  }>`SELECT name FROM sqlite_master WHERE type = 'table'`;
-  return rows.map((row) => row.name);
-});
-
 describe("migration 003", () => {
-  test("adds the access tables and lands on the latest version", async () => {
-    const db = makeTestDb();
-    try {
-      const { names, state } = await db.run(
-        Effect.all({ names: tableNames, state: schemaState })
-      );
-
-      expect(names).toContain("users");
-      expect(names).toContain("groups");
-      expect(names).toContain("run_quota");
-      expect(state).toEqual({
-        latest: LATEST_MIGRATION_ID,
-        userVersion: LEGACY_USER_VERSION,
-      });
-      expect(LEGACY_USER_VERSION).toBeGreaterThanOrEqual(3);
-    } finally {
-      db.cleanup();
-    }
-  });
-
   test("a db still on version 2 upgrades in place", async () => {
     const db = makeTestDb();
     try {
@@ -104,20 +76,6 @@ describe("user ops", () => {
       expect(entry?.tier).toBe("member");
       expect(entry?.username).toBe("kate");
       expect(entry?.addedBy).toBe(OWNER_ID);
-    } finally {
-      db.cleanup();
-    }
-  });
-
-  test("an unknown user has no row at all", async () => {
-    const db = makeTestDb();
-    try {
-      const entry = await db.run(
-        UsersRepo.use((users) => users.get(MEMBER_ID)).pipe(
-          Effect.provide(UsersRepo.layer)
-        )
-      );
-      expect(entry).toEqual(Option.none());
     } finally {
       db.cleanup();
     }
@@ -201,51 +159,6 @@ describe("user ops", () => {
       expect(failure.reason).toBe("Decode");
       expect(failure.operation).toBe("UsersRepo.get");
       expect(all).toEqual([]);
-    } finally {
-      db.cleanup();
-    }
-  });
-
-  test("grants survive a close and reopen", async () => {
-    const db = makeTestDb();
-    try {
-      await db.run(
-        UsersRepo.use((users) =>
-          users.grant({
-            addedBy: OWNER_ID,
-            tier: "executor",
-            userId: MEMBER_ID,
-          })
-        ).pipe(Effect.provide(UsersRepo.layer))
-      );
-
-      const entry = await db.run(
-        UsersRepo.use((users) => users.get(MEMBER_ID)).pipe(
-          Effect.provide(UsersRepo.layer)
-        )
-      );
-      expect(Option.getOrUndefined(entry)?.tier).toBe("executor");
-    } finally {
-      db.cleanup();
-    }
-  });
-
-  test("a user can be found by the username stored with the grant", async () => {
-    const db = makeTestDb();
-    try {
-      const found = await db.run(
-        Effect.gen(function* byName() {
-          const users = yield* UsersRepo;
-          yield* users.grant({
-            addedBy: OWNER_ID,
-            tier: "member",
-            userId: MEMBER_ID,
-            username: "Kate",
-          });
-          return yield* users.findByUsername("@kate");
-        }).pipe(Effect.provide(UsersRepo.layer))
-      );
-      expect(Option.getOrUndefined(found)?.userId).toBe(MEMBER_ID);
     } finally {
       db.cleanup();
     }

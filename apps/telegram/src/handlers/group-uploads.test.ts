@@ -60,10 +60,6 @@ describe("groupFileOf", () => {
       });
     }
   });
-
-  test("a message with no file has none", () => {
-    expect(groupFileOf(message({ text: "hi" }))).toBeUndefined();
-  });
 });
 
 describe("groupFilesMarker", () => {

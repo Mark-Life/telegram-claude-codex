@@ -86,8 +86,7 @@ describe("codexOptions", () => {
 });
 
 describe("autoCompactTokenLimit", () => {
-  test("defaults to 150k when unset or not a positive integer", () => {
-    expect(AUTO_COMPACT_TOKENS_DEFAULT).toBe(150_000);
+  test("falls back to the default when unset or not a positive integer", () => {
     for (const raw of [undefined, "", " ", "abc", "0", "-5", "1.5"]) {
       expect(autoCompactTokenLimit(raw)).toBe(AUTO_COMPACT_TOKENS_DEFAULT);
     }

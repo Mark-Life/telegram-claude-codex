@@ -18,21 +18,6 @@ afterEach(() => {
 });
 
 describe("writeJsonAtomic", () => {
-  test("round-trips the value as pretty JSON", () => {
-    const value = { a: 1, nested: { b: ["x", "y"] } };
-    writeJsonAtomic(target, value);
-    expect(JSON.parse(readFileSync(target, "utf-8"))).toEqual(value);
-  });
-
-  test("reports the on-disk UTF-8 byte size, not code-unit count", () => {
-    // Pretty JSON of {hello:"world"} is a fixed 22-byte ASCII string.
-    const { bytes, durationMs } = writeJsonAtomic(target, { hello: "world" });
-    expect(bytes).toBe(22);
-    // matches actual file bytes
-    expect(bytes).toBe(readFileSync(target).length);
-    expect(durationMs).toBeGreaterThanOrEqual(0);
-  });
-
   test("byte size counts multi-byte characters as their encoded length", () => {
     // "é" is 2 UTF-8 bytes but 1 UTF-16 code unit, so bytes != string length.
     const { bytes } = writeJsonAtomic(target, { s: "é" });

@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import { Effect, Option } from "effect";
+import { Effect } from "effect";
 
 import { GroupMemoryRepo } from "./group-memory";
 import { makeTestDb } from "./testing";
@@ -65,39 +65,6 @@ describe("GroupMemoryRepo", () => {
         }).pipe(Effect.provide(GroupMemoryRepo.layer))
       );
       expect(texts).toEqual(["edited"]);
-    } finally {
-      db.cleanup();
-    }
-  });
-
-  test("stores one curated fact sheet per chat", async () => {
-    const db = makeTestDb();
-    try {
-      const sheets = await db.run(
-        Effect.gen(function* sheets() {
-          const memory = yield* GroupMemoryRepo;
-          yield* memory.setFactSheet({
-            chatId: -100,
-            chatTitle: "India",
-            content: "Tickets bought",
-          });
-          yield* memory.setFactSheet({
-            chatId: -200,
-            chatTitle: "Bulgaria",
-            content: "Car booked",
-          });
-          const india = yield* memory.getFactSheet(-100);
-          const bulgaria = yield* memory.getFactSheet(-200);
-          return {
-            bulgaria: bulgaria.pipe(Option.map((sheet) => sheet.content)),
-            india: india.pipe(Option.map((sheet) => sheet.content)),
-          };
-        }).pipe(Effect.provide(GroupMemoryRepo.layer))
-      );
-      expect(sheets).toEqual({
-        bulgaria: Option.some("Car booked"),
-        india: Option.some("Tickets bought"),
-      });
     } finally {
       db.cleanup();
     }

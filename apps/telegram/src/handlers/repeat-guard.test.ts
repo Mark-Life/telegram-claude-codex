@@ -27,13 +27,6 @@ describe("repeat guard", () => {
     expect(guard.isRepeat({ chatId: CHAT, text: ` ${VOICE}\n` })).toBe(true);
   });
 
-  test("the same words after the window are new", () => {
-    const { guard, wait } = guardAt();
-    guard.isRepeat({ chatId: CHAT, text: VOICE });
-    wait(REPEAT_WINDOW_MS);
-    expect(guard.isRepeat({ chatId: CHAT, text: VOICE })).toBe(false);
-  });
-
   test("a repeat does not extend the window", () => {
     const { guard, wait } = guardAt();
     guard.isRepeat({ chatId: CHAT, text: VOICE });

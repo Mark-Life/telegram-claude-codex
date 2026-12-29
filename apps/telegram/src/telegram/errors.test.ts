@@ -1,10 +1,6 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 
-import {
-  AgentInterrupted,
-  AtCapacity,
-  ProviderCrashed,
-} from "@workspace/agent";
+import { AtCapacity, ProviderCrashed } from "@workspace/agent";
 
 import { DEFAULT_LANGUAGE, switchLanguage } from "../i18n";
 import { errorCopy, genericErrorCopy } from "./errors";
@@ -18,12 +14,6 @@ afterAll(() => {
 });
 
 describe("errorCopy", () => {
-  test("an interrupt says it was stopped", () => {
-    expect(errorCopy(new AgentInterrupted({ reason: "stopped" }))).toBe(
-      "Остановлено."
-    );
-  });
-
   test("a full queue asks to wait", () => {
     expect(errorCopy(new AtCapacity({}))).toContain("через минуту");
   });

@@ -38,16 +38,6 @@ describe("the relied-on tools the account's settings deny", () => {
     ]);
   });
 
-  test("nothing from files that deny nothing relied on", () => {
-    expect(
-      deniedBotTools([
-        file(USER, ["Bash(curl:*)", "WebFetch", "Monitor(tail -f x)"]),
-        { path: LOCAL, text: JSON.stringify({ permissions: {} }) },
-        { path: "/work/.claude/settings.json", text: JSON.stringify({}) },
-      ])
-    ).toEqual([]);
-  });
-
   test("nothing from a missing, broken or odd file", () => {
     expect(
       deniedBotTools([

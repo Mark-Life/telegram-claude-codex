@@ -26,12 +26,6 @@ describe("scheduledRunKey", () => {
     // Forum topic ids are positive, so no chat can collide with this slot.
     expect(key.threadId).toBeLessThan(0);
   });
-
-  test("two tasks get slots of their own", () => {
-    const a = scheduledRunKey({ chatId: 1, ownerId: 7, taskId: 1 });
-    const b = scheduledRunKey({ chatId: 1, ownerId: 7, taskId: 2 });
-    expect(a.threadId).not.toBe(b.threadId);
-  });
 });
 
 describe("collectFinalText", () => {

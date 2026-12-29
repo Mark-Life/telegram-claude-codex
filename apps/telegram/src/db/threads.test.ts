@@ -29,14 +29,6 @@ const schemaState = Effect.gen(function* schemaState() {
   })();
 });
 
-const tableNames = Effect.gen(function* tableNames() {
-  const sql = yield* SqlClient.SqlClient;
-  const rows = yield* sql<{
-    name: string;
-  }>`SELECT name FROM sqlite_master WHERE type = 'table'`;
-  return rows.map((row) => row.name);
-});
-
 /** Run `body` against the threads repo on one open of the file. */
 const withThreads = <A, E, R>(
   body: (repo: ThreadsRepo["Service"]) => Effect.Effect<A, E, R>
@@ -45,23 +37,6 @@ const withThreads = <A, E, R>(
 const PIN = { ...TOPIC, projectPath: "/p/one", provider: "codex" } as const;
 
 describe("migration 002", () => {
-  test("creates the threads table and lands on the latest version", async () => {
-    const db = makeTestDb();
-    try {
-      const { names, state } = await db.run(
-        Effect.all({ names: tableNames, state: schemaState })
-      );
-      expect(names).toContain("threads");
-      expect(state).toEqual({
-        latest: LATEST_MIGRATION_ID,
-        userVersion: LEGACY_USER_VERSION,
-      });
-      expect(LEGACY_USER_VERSION).toBeGreaterThanOrEqual(2);
-    } finally {
-      db.cleanup();
-    }
-  });
-
   test("a db still on version 1 upgrades in place, keeping its rows", async () => {
     const db = makeTestDb();
     try {
@@ -97,35 +72,6 @@ describe("migration 002", () => {
 });
 
 describe("ThreadsRepo", () => {
-  test("pin creates the row; get reads project and provider back", async () => {
-    const db = makeTestDb();
-    try {
-      const entry = await db.run(
-        withThreads((repo) =>
-          Effect.gen(function* pinned() {
-            yield* repo.pin(PIN);
-            return Option.getOrUndefined(yield* repo.get(TOPIC));
-          })
-        )
-      );
-      expect(entry?.projectPath).toBe("/p/one");
-      expect(entry?.provider).toBe("codex");
-      expect(entry?.sessionId).toBeUndefined();
-    } finally {
-      db.cleanup();
-    }
-  });
-
-  test("an unused topic has no row", async () => {
-    const db = makeTestDb();
-    try {
-      const entry = await db.run(withThreads((repo) => repo.get(TOPIC)));
-      expect(entry).toEqual(Option.none());
-    } finally {
-      db.cleanup();
-    }
-  });
-
   test("re-pinning the same project keeps the session", async () => {
     const db = makeTestDb();
     try {

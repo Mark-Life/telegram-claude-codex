@@ -15,8 +15,13 @@ import { Providers } from "@workspace/agent";
 import type { EffectiveProviders } from "@workspace/agent";
 import { ApiAuth, BotApi, CurrentPrincipal } from "@workspace/api";
 import type { Principal } from "@workspace/api";
-import { Database, SettingsRepo, UserSettingsRepo } from "@workspace/db";
-import type { SettingChange, SettingKey } from "@workspace/db";
+import {
+  Database,
+  SETTING_KEYS,
+  SettingsRepo,
+  UserSettingsRepo,
+} from "@workspace/db";
+import type { SettingChange } from "@workspace/db";
 import { AppConfig } from "@workspace/env/bot";
 import {
   Effect,
@@ -195,23 +200,7 @@ beforeEach(async () => {
   await runtime.runPromise(
     Effect.gen(function* () {
       const repo = yield* SettingsRepo;
-      const keys = [
-        "bot_language",
-        "codex_settings",
-        "default_tz",
-        "helper_title_effort",
-        "helper_title_model",
-        "helper_title_pi_model",
-        "helper_title_provider",
-        "light_model",
-        "light_provider",
-        "max_concurrent_runs",
-        "steer",
-        "tts_model",
-        "workspace_chat_id",
-        "workspace_thread_id",
-      ] as const satisfies readonly SettingKey[];
-      yield* repo.apply(keys.map((key) => ({ key, value: null })));
+      yield* repo.apply(SETTING_KEYS.map((key) => ({ key, value: null })));
     })
   );
 });

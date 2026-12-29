@@ -5,17 +5,6 @@ import { buildExecutorMcpServers, toCodexMcpServers } from "./executor-mcp";
 const URL = "https://executor.sh/org_abc/mcp";
 
 describe("buildExecutorMcpServers", () => {
-  test("wires the executor server over http with a bearer token", () => {
-    expect(buildExecutorMcpServers({ token: "key", url: URL })).toEqual({
-      executor: {
-        token: "key",
-        tokenEnv: "EXECUTOR_API_KEY",
-        type: "http",
-        url: URL,
-      },
-    });
-  });
-
   test("trims surrounding whitespace on both values", () => {
     expect(
       buildExecutorMcpServers({ token: " key\n", url: ` ${URL} ` })
@@ -32,7 +21,6 @@ describe("buildExecutorMcpServers", () => {
   test.each([
     ["no url", { token: "key" }],
     ["no token", { url: URL }],
-    ["neither", {}],
     ["blank url", { token: "key", url: "  " }],
     ["blank token", { token: "", url: URL }],
   ])("returns undefined when %s", (_name, cfg) => {

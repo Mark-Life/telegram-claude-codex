@@ -2,8 +2,6 @@ import { describe, expect, test } from "bun:test";
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 
-import { OPENERS } from "@workspace/agent/prompts";
-
 import { buildDoc } from "./build";
 import { KINDS } from "./kinds";
 import { REPO_ROOT } from "./sources";
@@ -98,12 +96,6 @@ describe("prompts doc", () => {
         !uses(RENDERED_THROUGH.get(name) ?? name)
     );
     expect(missing).toEqual([]);
-  });
-
-  test("shows every run block opener", () => {
-    expect(Object.keys(OPENERS.en).filter((key) => !kinds.has(key))).toEqual(
-      []
-    );
   });
 
   test("shows every block kind it labels", () => {

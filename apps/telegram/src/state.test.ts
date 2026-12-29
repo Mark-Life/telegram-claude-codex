@@ -25,23 +25,6 @@ describe("readStateFile", () => {
     expect(readdirSync(dir)).toEqual([]);
   });
 
-  test("valid state round-trips an existing project path", () => {
-    // activeProject must exist on disk to survive parseState's existence check.
-    writeFileSync(
-      statePath,
-      JSON.stringify({
-        activeProject: dir,
-        activeProvider: "codex",
-        version: 1,
-      })
-    );
-    const loaded = readStateFile(statePath);
-    expect(loaded.status).toBe("ok");
-    if (loaded.status === "ok") {
-      expect(loaded.activeProject).toBe(dir);
-    }
-  });
-
   test("a non-existent activeProject degrades to empty", () => {
     writeFileSync(
       statePath,

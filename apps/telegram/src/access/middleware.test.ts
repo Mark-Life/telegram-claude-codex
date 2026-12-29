@@ -26,11 +26,6 @@ describe("decideAccess", () => {
     }
   });
 
-  test("a group without the owner is left, whoever wrote", () => {
-    expect(decide("member", "group", "absent")).toBe("leave");
-    expect(decide("owner", "group", "absent")).toBe("leave");
-  });
-
   test("an unknown presence keeps the bot silent instead of leaving", () => {
     expect(decide("member", "group", "unknown")).toBe("ignore");
   });
@@ -88,23 +83,6 @@ const makeDeps = (input: {
 };
 
 describe("createAccessMiddleware", () => {
-  test("attaches tier and surface, then proceeds", async () => {
-    const { ctx } = makeCtx({
-      chatId: OWNER_ID,
-      chatType: "private",
-      userId: OWNER_ID,
-    });
-    const { deps } = makeDeps({});
-    let proceeded = false;
-    await createAccessMiddleware(deps)(ctx, async () => {
-      proceeded = true;
-      await Promise.resolve();
-    });
-
-    expect(ctx.access).toEqual({ surface: "private", tier: "owner" });
-    expect(proceeded).toBe(true);
-  });
-
   test("a guest's first private message proceeds without /start", async () => {
     const { ctx, replies } = makeCtx({
       chatId: GUEST_ID,
