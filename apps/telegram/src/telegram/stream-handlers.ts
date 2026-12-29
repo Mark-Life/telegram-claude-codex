@@ -80,6 +80,7 @@ const handleThinkingDone = (s: StreamCtx) =>
     if (s.mode === "thinking" && s.thinkingText) {
       const { html, plain } = renderThinking(s.thinkingText);
       yield* sendRichSafe({ input: { html }, plain, route: s.route });
+      s.technicalSinceFooter = true;
     }
     s.thinkingText = "";
     s.mode = "none";
