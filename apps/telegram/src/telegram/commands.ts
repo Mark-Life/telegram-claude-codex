@@ -10,10 +10,14 @@ import { t } from "../i18n";
 import { tgBestEffort } from "./bridge";
 import type { RetryPolicy } from "./bridge";
 
+/** A command that ends the text or is followed by a space: not `/new-word`. */
+const WHOLE_COMMAND_RE = /^\/\w+(?:@\w+)?(?!\S)/u;
+
 /**
  * Tell whether an update is a command the bot handles. It records every
  * `bot.command` registration made after this call, hidden ones included, so
- * there is no second list to keep in step.
+ * there is no second list to keep in step. Telegram also marks `/new` in
+ * `/new-word` as a command; here that is plain text.
  */
 export const trackHandledCommands = (bot: Bot<BotContext>) => {
   const names = new Set<string>();
@@ -24,7 +28,9 @@ export const trackHandledCommands = (bot: Bot<BotContext>) => {
     }
     return register(command, ...middleware);
   };
-  return (ctx: BotContext): boolean => ctx.hasCommand([...names]);
+  return (ctx: BotContext): boolean =>
+    WHOLE_COMMAND_RE.test(ctx.message?.text ?? "") &&
+    ctx.hasCommand([...names]);
 };
 
 /**
