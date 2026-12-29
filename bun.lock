@@ -3,7 +3,7 @@
   "configVersion": 1,
   "workspaces": {
     "": {
-      "name": "netxjs-monorepo",
+      "name": "telegram-claude-codex",
       "devDependencies": {
         "@oxlint/plugins": "1.94.0",
         "@types/bun": "^1.4.1",
