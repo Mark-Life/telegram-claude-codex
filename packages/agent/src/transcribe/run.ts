@@ -33,7 +33,7 @@ export const transcribeOn = Effect.fn("transcribe.audio")(function* (input: {
   const groq = yield* engines.groq;
   if (picked === "groq") {
     return groq.ready
-      ? yield* groq.transcribe(audio)
+      ? yield* attempt(picked, groq, audio)
       : yield* new TranscriptionOff({ reason: describeGap(groq.gap) });
   }
   const state = yield* engines[picked];
@@ -41,7 +41,7 @@ export const transcribeOn = Effect.fn("transcribe.audio")(function* (input: {
     return yield* attempt(picked, state, audio).pipe(
       Effect.catchTag("TranscriptionError", (error) =>
         Effect.logWarning(`${error.message}; using Groq instead`).pipe(
-          Effect.andThen(groq.transcribe(audio))
+          Effect.andThen(attempt("groq", groq, audio))
         )
       )
     );
