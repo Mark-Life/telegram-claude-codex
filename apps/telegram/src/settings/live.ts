@@ -10,6 +10,7 @@ import { logRejection } from "../handlers/helpers";
 import { switchLanguage } from "../i18n";
 import { syncAllCommands } from "../telegram/commands";
 import { TelegramAccount } from "../telegram/telegram-account";
+import { TranscribeService } from "../transcribe";
 import { SettingsPorts, SettingsService } from "./service";
 import type { AccountView, VoiceList } from "./service";
 
@@ -24,6 +25,7 @@ const make = Effect.gen(function* makeSettingsPorts() {
   const cfg = yield* AppConfig;
   const account = yield* TelegramAccount;
   const elevenLabs = yield* ElevenLabs;
+  const transcribe = yield* TranscribeService;
   const registry = yield* Effect.context<RunRegistry>();
 
   const voices: Effect.Effect<VoiceList> = elevenLabs.configured
@@ -55,6 +57,7 @@ const make = Effect.gen(function* makeSettingsPorts() {
     piModels: Effect.promise(loadPiModels),
     runLimitChanged: (limit) =>
       resizeRuns(limit).pipe(Effect.provideContext(registry)),
+    transcribers: transcribe.gaps,
     voices,
     // The bot's own write is the access watcher's new baseline.
     workspaceCleared: Effect.tryPromise(syncAccessSnapshot).pipe(

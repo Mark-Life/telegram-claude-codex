@@ -25,6 +25,12 @@ import type {
   SettingValue,
   TtsVoice,
 } from "@workspace/agent";
+import {
+  describeGap,
+  parseTranscriber,
+  TRANSCRIBERS,
+} from "@workspace/agent/transcribe";
+import type { EngineGap, TranscriberId } from "@workspace/agent/transcribe";
 import { SettingsRepo, UserSettingsRepo } from "@workspace/db";
 import type {
   PersistenceError,
@@ -95,6 +101,8 @@ export const SETTING_REFUSALS = [
   "accountOff",
   // A helper pass on Auto has no model or depth of its own.
   "noProvider",
+  // The voice transcription engine lacks something it needs.
+  "engineNotReady",
   // The value is not one the setting offers now.
   "notOffered",
   // The provider is offered but cannot run now.
@@ -119,6 +127,8 @@ export class SettingRefused extends Schema.TaggedError<SettingRefused>()(
     byName: Schema.optional(Schema.Boolean),
     /** The setting, in the field names of the service's patches. */
     field: Schema.String,
+    /** What the value lacks, in English, for an engine that is not ready. */
+    lacks: Schema.optional(Schema.String),
     /** Every value it offers now; a pi model also by name when `byName`. */
     offered: Schema.Array(Schema.String),
     reason: Schema.Literals(SETTING_REFUSALS),
@@ -138,6 +148,11 @@ export type VoiceList =
   | { readonly kind: "off" }
   | { readonly kind: "ready"; readonly voices: readonly TtsVoice[] };
 
+/** What each voice transcription engine lacks; undefined for a ready one. */
+export type TranscriberGaps = Readonly<
+  Record<TranscriberId, EngineGap | undefined>
+>;
+
 /**
  * What the service needs from the running bot, beyond the tables: the
  * process's own state it reads (pi's models, the voices, the account) and
@@ -154,6 +169,8 @@ export class SettingsPorts extends Context.Service<
     readonly piModels: Effect.Effect<PiModelList>;
     /** The next run that starts honours the new limit. */
     readonly runLimitChanged: (limit: number) => Effect.Effect<void>;
+    /** What each voice transcription engine lacks now. */
+    readonly transcribers: Effect.Effect<TranscriberGaps>;
     /** The owner's ElevenLabs voices; never fails. */
     readonly voices: Effect.Effect<VoiceList>;
     /** The workspace was forgotten: the access watcher's new baseline. */
@@ -235,6 +252,8 @@ export interface BotPatch {
   readonly steer?: boolean;
   /** An IANA zone or a city only one zone ends in. */
   readonly timeZone?: string;
+  /** A voice transcription engine that is ready, one of `TRANSCRIBERS`. */
+  readonly transcriber?: string;
   readonly verbosity?: string;
   readonly voiceTranscript?: boolean;
   /** `null` forgets the workspace; nothing else sets one. */
@@ -253,6 +272,7 @@ export type ProviderPatch = Readonly<Record<string, SettingValue | null>>;
 const refuse = (input: {
   byName?: boolean;
   field: string;
+  lacks?: string;
   offered?: readonly string[];
   reason: SettingRefusalReason;
   value: string;
@@ -261,6 +281,7 @@ const refuse = (input: {
     new SettingRefused({
       byName: input.byName,
       field: input.field,
+      lacks: input.lacks,
       offered: input.offered ?? [],
       reason: input.reason,
       value: input.value,
@@ -522,6 +543,8 @@ const make = Effect.gen(function* makeSettingsService() {
       writes,
       workspace,
       account,
+      transcriber,
+      gaps,
     ] = yield* Effect.all([
       stored("bot_language"),
       stored("verbosity"),
@@ -531,6 +554,8 @@ const make = Effect.gen(function* makeSettingsService() {
       stored("account_writes"),
       repo.workspace(),
       ports.account,
+      stored("transcriber"),
+      ports.transcribers,
     ]);
     const accountWrites: AccountWriteMode | undefined = accountFeature
       ? writesModeOf(writes, envWritesMode(cfg.telegramAccount))
@@ -547,16 +572,48 @@ const make = Effect.gen(function* makeSettingsService() {
           limitLadder(key).map(limitValueOf)
         ),
         maxConcurrentRuns: RUN_LIMIT_PRESETS,
+        transcriber: TRANSCRIBERS.filter((id) => gaps[id] === undefined),
       },
       timeZone:
         zone === undefined
           ? cfg.defaultTz
           : (resolveZone(zone) ?? cfg.defaultTz),
       toggles,
+      transcriber: parseTranscriber(transcriber),
       verbosity: parseVerbosity(verbosity),
       workspace: Option.getOrUndefined(workspace),
     };
   });
+
+  /** `value` when it names an engine that can transcribe now. */
+  const readyTranscriber = Effect.fnUntraced(function* (value: string) {
+    const gaps = yield* ports.transcribers;
+    const engine = TRANSCRIBERS.find((id) => id === value);
+    const gap = engine === undefined ? undefined : gaps[engine];
+    if (gap !== undefined) {
+      yield* refuse({
+        field: "transcriber",
+        lacks: describeGap(gap),
+        reason: "engineNotReady",
+        value,
+      });
+    }
+    return yield* offeredOr({
+      field: "transcriber",
+      offered: TRANSCRIBERS.filter((id) => gaps[id] === undefined),
+      value,
+    });
+  });
+
+  /** `value` when it is a write mode and the account feature is on. */
+  const offeredWriteMode = (value: string) =>
+    accountFeature
+      ? offeredOr({
+          field: "accountWrites",
+          offered: ACCOUNT_WRITE_MODES,
+          value,
+        })
+      : refuse({ field: "accountWrites", reason: "accountOff", value });
 
   const updateBot = Effect.fn("SettingsService.updateBot")(function* (
     patch: BotPatch
@@ -611,21 +668,13 @@ const make = Effect.gen(function* makeSettingsService() {
           }))
       );
     }
+    if (patch.transcriber !== undefined) {
+      changes.set("transcriber", yield* readyTranscriber(patch.transcriber));
+    }
     if (patch.accountWrites !== undefined) {
-      if (!accountFeature) {
-        yield* refuse({
-          field: "accountWrites",
-          reason: "accountOff",
-          value: patch.accountWrites,
-        });
-      }
       changes.set(
         "account_writes",
-        yield* offeredOr({
-          field: "accountWrites",
-          offered: ACCOUNT_WRITE_MODES,
-          value: patch.accountWrites,
-        })
+        yield* offeredWriteMode(patch.accountWrites)
       );
     }
     if (patch.workspace === null) {

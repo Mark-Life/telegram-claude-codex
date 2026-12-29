@@ -7,7 +7,8 @@ import type { RawEntry } from "./raw-schema";
  *
  * - `deny`, whatever the writes mode: bot-only methods, the wrappers that
  *   would carry another call past this check, whole namespaces (logins,
- *   payments, calls, uploads, SMS jobs, Fragment, mtcute's own), the
+ *   payments, the TON wallet, calls, uploads, SMS jobs, Fragment, the
+ *   feed, mtcute's own), the
  *   account's password, sessions, takeout, email, phone, passport and push
  *   methods, deleting the account or a chat, handing a channel over, web
  *   views and URL logins, pressing a bot's button, voting (the typed `vote`
@@ -47,6 +48,7 @@ export const RAW_NAMESPACES: ReadonlyMap<string, "classify" | "deny"> = new Map(
     ["communities", "classify"],
     ["contacts", "classify"],
     ["ephemeral", "classify"],
+    ["feed", "deny"],
     ["folders", "classify"],
     ["fragment", "deny"],
     ["help", "classify"],
@@ -61,9 +63,11 @@ export const RAW_NAMESPACES: ReadonlyMap<string, "classify" | "deny"> = new Map(
     ["stats", "classify"],
     ["stickers", "classify"],
     ["stories", "classify"],
+    ["toncenter", "deny"],
     ["updates", "classify"],
     ["upload", "deny"],
     ["users", "classify"],
+    ["wallet", "deny"],
   ]
 );
 
@@ -80,6 +84,8 @@ const DENIED_METHODS: ReadonlyMap<string, string> = new Map([
   // Counts a view on the link's owner's business link.
   ["account.resolveBusinessChatLink", ACTS_TOO],
   ["account.setAccountTTL", IRREVERSIBLE],
+  // Sends the query to a bot.
+  ["bots.getProfileWidgetQueryAnswer", ACTS_TOO],
   ["channels.deleteChannel", IRREVERSIBLE],
   ["channels.editCreator", IRREVERSIBLE],
   // Can publish the owner's location.
@@ -88,6 +94,8 @@ const DENIED_METHODS: ReadonlyMap<string, string> = new Map([
   ["messages.deleteChat", IRREVERSIBLE],
   ["messages.editChatCreator", IRREVERSIBLE],
   ["messages.getBotCallbackAnswer", IRREVERSIBLE],
+  // Sends the query to a bot.
+  ["messages.getBotWidgetQueryAnswer", ACTS_TOO],
   // Sends the query, and maybe the location, to a bot.
   ["messages.getInlineBotResults", ACTS_TOO],
   // Its `increment` flag counts a view.

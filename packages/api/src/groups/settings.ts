@@ -18,6 +18,16 @@ import { TASK_EFFORTS, TASK_PROVIDERS } from "./tasks";
 /** The languages the bot speaks, as `/settings` cycles through them. */
 export const SETTING_LANGUAGES = ["ru", "en"] as const;
 
+/** The engines that turn a voice note into text. */
+export const SETTING_TRANSCRIBERS = [
+  "groq",
+  "custom",
+  "cloudflare",
+  "telegram",
+  "codex",
+  "hex",
+] as const;
+
 /** How much of a run the chat shows. */
 export const SETTING_VERBOSITIES = ["full", "quiet"] as const;
 
@@ -168,8 +178,10 @@ export const BotSettingsSchema = Schema.Struct({
   options: Schema.Struct({
     limits: limitsOf(Schema.Array(Limit)),
     maxConcurrentRuns: Schema.Array(Schema.Int),
+    transcriber: Schema.Array(Schema.Literals(SETTING_TRANSCRIBERS)),
   }).annotate({
-    description: "The values the budgets and the run limit take.",
+    description:
+      "The values the budgets and the run limit take, and the transcription engines that are ready now.",
   }),
   steer: Schema.Boolean.annotate({
     description:
@@ -178,6 +190,10 @@ export const BotSettingsSchema = Schema.Struct({
   timeZone: Schema.String.annotate({
     description:
       "The home time zone (IANA): reminders and tasks without a zone of their own use it.",
+  }),
+  transcriber: Schema.Literals(SETTING_TRANSCRIBERS).annotate({
+    description:
+      "What turns a voice note into text: `groq` (Whisper on Groq, the default), `custom` (the OpenAI-style server in `TRANSCRIBE_URL`), `cloudflare` (Whisper on Workers AI), `telegram` (the owner's Premium account), `codex` (GPT-6.3 Astra on the owner's ChatGPT plan) or `hex` (the Hex CLI on the bot's machine). When the picked one is not ready or fails, `groq` is used if it has a key.",
   }),
   verbosity: Schema.Literals(SETTING_VERBOSITIES).annotate({
     description:
@@ -219,6 +235,11 @@ export const BotSettingsUpdate = Schema.Struct({
     Schema.String.annotate({
       description:
         "An IANA zone (`Europe/Berlin`), or a city only one zone ends in (`Berlin`).",
+    })
+  ),
+  transcriber: Schema.optionalKey(
+    Schema.Literals(SETTING_TRANSCRIBERS).annotate({
+      description: "One of `options.transcriber`.",
     })
   ),
   verbosity: Schema.optionalKey(Schema.Literals(SETTING_VERBOSITIES)),

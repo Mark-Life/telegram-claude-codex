@@ -1,8 +1,9 @@
+import { TranscriptionOff } from "@workspace/agent/transcribe";
+
 import type { BotContext } from "../access/context";
 import { promptCopy } from "../i18n";
 import { logError } from "../log";
 import { requireRoute, routeKey } from "../telegram/route";
-import { TranscriptionOff } from "../transcribe";
 import type { HandlerDeps } from "./deps";
 import { forwardSenderName, getUserId, logRejection } from "./helpers";
 import {

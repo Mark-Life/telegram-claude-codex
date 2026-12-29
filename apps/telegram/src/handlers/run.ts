@@ -114,6 +114,13 @@ const originOf = (ctx: BotContext): RunOrigin => ({
 const routingOf = (prompt: string, routing?: PromptRouting): PromptRouting =>
   routing ?? { kind: "text", message: prompt };
 
+/**
+ * Whether a message can join a working run, which takes text only: images,
+ * or a voice note nobody could transcribe, start a run of their own.
+ */
+const textAlone = (routing?: PromptRouting) =>
+  (routing?.images ?? []).length === 0 && routing?.audio?.transcribed !== false;
+
 /** Fold how the render ended into the run record, before it is emitted. */
 const settleRecord = <A, E>(rec: RunRecord, exit: Exit.Exit<A, E>) => {
   if (Exit.isSuccess(exit)) {
@@ -296,7 +303,7 @@ const steerQueued = async (state: UserState) => {
     if (
       !(
         holdsFullAccess(queued.ctx) &&
-        (queued.routing?.images ?? []).length === 0 &&
+        textAlone(queued.routing) &&
         steerable(state, queued.prompt)
       )
     ) {
@@ -749,9 +756,8 @@ export const createRunPipeline = (
       if (
         (steering || (isWaiting(state) && holdsFullAccess(ctx))) &&
         state.queue.length === 0 &&
-        // A follow-up carries text only: images start a run of their own.
         // Checked first, since `steerable` already hands the text over.
-        (routing?.images ?? []).length === 0 &&
+        textAlone(routing) &&
         steerable(state, prompt)
       ) {
         const steered = markSteered({ ctx, prompt, routing });

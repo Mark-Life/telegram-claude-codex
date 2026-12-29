@@ -2,11 +2,29 @@
 
 ## Everyday use
 
-Send text or a voice message. The bot transcribes voice and quotes the transcript above the reply. Without `GROQ_API_KEY` voice is off and a voice note gets a short notice. To hide the transcript, turn off Voice transcripts in `/settings`.
+Send text or a voice message. The bot transcribes voice and quotes the transcript above the reply. Pick what transcribes it in `/settings` → Bot settings → [Voice transcription](#voice-transcription). With no engine ready, voice is off and a voice note gets a short notice, unless the model [hears the note itself](#models-that-hear-voice-notes). To hide the transcript, turn off Voice transcripts in `/settings`.
 
 ### Duplicate messages
 
 A bad connection can make Telegram send one message twice. In a private chat, the bot skips a copy of 40 characters or more that opens a new topic with the same words as a topic opened less than a minute ago. Groups and the workspace forum are not checked.
+
+### Voice transcription
+
+The screen lists every engine and says what is missing for one that is not ready. Pressing that one changes nothing. Setup is in the README: [Voice transcription](../README.md#voice-transcription).
+
+- The choice applies from the next voice note, in every chat and in `transcribe-audio.ts`.
+- If the engine is not ready, fails or hears no speech, the bot logs the reason and uses Groq. Without `GROQ_API_KEY`, the voice note gets an error.
+- Telegram Premium takes up to 1 MB of audio. After many voice notes in a few minutes, Telegram makes the account wait. `transcribe-audio.ts` cannot use this engine, so it uses Groq.
+- ChatGPT (Codex) gives up after about 25 seconds with no connection. If a turn stays silent, it gives up after 25 seconds plus half the recording's length, 3 minutes at most.
+
+### Models that hear voice notes
+
+A run on GPT-6.3 Astra through Codex gets the recording next to the transcript, so it hears tone, laughter and pauses. It needs audio input on your account, and there is no switch.
+
+- **Privacy:** the recording goes to OpenAI whatever engine is picked, except Hex. With Hex picked, the model only ever gets the transcript. Own server does not hold the recording back, since its address can be a cloud.
+- **No transcript:** the note still reaches the run in a private chat or the workspace, unless Hex is picked. The conversation must already be on that model, or it must be your default. Auto needs the words to pick a model.
+- **Transcript only:** recordings over 10 minutes, voice notes sent into a running task, forwards, drafts and Business chats.
+- **History:** Codex keeps about 23 minutes of recordings per conversation and drops the oldest first. Recordings sent before you picked Hex stay in their conversation, so start a new one with `/new`.
 
 ### Voice replies
 
@@ -180,7 +198,7 @@ When a run starts sub-agents or a dynamic workflow, one status message shows eac
 | Screen | Who sees it | What it holds |
 | --- | --- | --- |
 | My settings | the owner and executors | New chats: what their own new conversations start on |
-| Bot settings | the owner | switches, language, detail, daily limits, Telegram account, work chat, time zone, tasks at once, and the «Voice replies», «Groups and guests» and «Helpers» screens |
+| Bot settings | the owner | switches, language, detail, daily limits, Telegram account, work chat, time zone, tasks at once, and the «Voice transcription», «Voice replies», «Groups and guests» and «Helpers» screens |
 | Providers | the owner | Claude Code's, Codex's and pi's settings, see [Provider settings](#provider-settings) |
 
 Members and guests cannot open `/settings`. Each Bot settings value is one row of the `settings` table.
@@ -192,6 +210,7 @@ Members and guests cannot open `/settings`. Each Bot settings value is one row o
 | Mark as read | `mark_read` | `on` (chats the bot read in the owner's account become read), `off` (the bot marks nothing unless asked) | on |
 | Messages mid-task | `steer` | `on` (a message joins the running task), `off` (it is queued) | on |
 | Voice transcripts | `voice_transcript` | `on`, `off` | on |
+| Voice transcription | `transcriber` | `groq`, `custom` (Own server), `cloudflare`, `telegram`, `codex` (ChatGPT), `hex` | `groq` |
 | Language | `bot_language` | `ru`, `en` | `en` |
 | Detail | `verbosity` | `quiet` (only the answer), `full` (steps, drafts, time and cost) | `quiet` |
 | Minimum model | `min_model` | `luna`, `terra`, `sol`: the weakest tier the router picks | `terra` |

@@ -15,7 +15,11 @@ import { readCached, readToggle, TOGGLE_KEYS } from "../bot-settings";
 import { currentLanguage, LANGUAGES, t } from "../i18n";
 import { readHomeTz } from "../reminders/home-tz";
 import { readRunLimit, RUN_LIMIT_PRESETS } from "../run-limit";
-import type { AccountView, VoiceList } from "../settings/service";
+import type {
+  AccountView,
+  TranscriberGaps,
+  VoiceList,
+} from "../settings/service";
 import { escapeHtml } from "../telegram/format";
 import { VERBOSITY_LEVELS } from "../telegram/render-policy";
 import type { Verbosity } from "../telegram/render-policy";
@@ -37,6 +41,7 @@ import {
   renderProvider,
   renderProviders,
 } from "./settings-providers";
+import { renderTranscriber, transcriberRow } from "./settings-transcriber";
 import { renderVoice } from "./settings-voice";
 import { currentVerbosity } from "./verbosity";
 import { workspaceLabel } from "./workspace";
@@ -64,6 +69,7 @@ export type Screen =
         | "light"
         | "my"
         | "providers"
+        | "transcriber"
         | "voice";
     }
   | { readonly kind: "helper"; readonly use: OneTurnUse }
@@ -74,6 +80,7 @@ export const BOT: Screen = { kind: "bot" };
 export const HELPERS: Screen = { kind: "helpers" };
 export const LIGHT: Screen = { kind: "light" };
 export const MY: Screen = { kind: "my" };
+export const TRANSCRIBER: Screen = { kind: "transcriber" };
 export const VOICE: Screen = { kind: "voice" };
 
 /** Whether only the owner may see `screen`. */
@@ -85,6 +92,7 @@ const SCREEN_NAMES = {
   home: HOME,
   light: LIGHT,
   my: MY,
+  transcriber: TRANSCRIBER,
   voice: VOICE,
 } as const satisfies Record<string, Screen>;
 
@@ -126,6 +134,8 @@ export interface MenuSources {
   readonly envRunLimit: number;
   /** `DEFAULT_TZ`, the zone while the owner has set none. */
   readonly envTz: string;
+  /** What each voice transcription engine lacks, for «Расшифровка голосовых». */
+  readonly transcribers: () => Promise<TranscriberGaps>;
   /** The owner's ElevenLabs voices, for «Голосовые ответы». */
   readonly voices: () => Promise<VoiceList>;
 }
@@ -210,6 +220,7 @@ const readState = async (sources: MenuSources) => {
     workspace,
     tz,
     runLimit,
+    transcriber,
   ] = await Promise.all([
     Promise.all(
       TOGGLE_KEYS.map(async (key) => ({ key, on: await readToggle(key) }))
@@ -223,6 +234,7 @@ const readState = async (sources: MenuSources) => {
     workspaceLabel(),
     readHomeTz(sources.envTz),
     readRunLimit(sources.envRunLimit),
+    transcriberRow(),
   ]);
   return {
     account,
@@ -230,6 +242,7 @@ const readState = async (sources: MenuSources) => {
     minModel,
     runLimit,
     toggles,
+    transcriber,
     tz,
     verbosity,
     workspace,
@@ -286,6 +299,8 @@ const botKeyboard = (state: MenuState) => {
     String(nextUp(RUN_LIMIT_PRESETS, state.runLimit))
   );
   return keyboard
+    .text(state.transcriber, "menu:transcriber")
+    .row()
     .text(copy.menu.open(copy.voice.label), "menu:voice")
     .row()
     .text(copy.menu.open(copy.sections.light), "menu:light")
@@ -479,6 +494,7 @@ export const renderScreen = async (input: {
     light: renderLight,
     my: async () => await renderMy(viewer),
     providers: renderProviders,
+    transcriber: async () => await renderTranscriber(sources.transcribers),
     voice: async () => await renderVoice(sources.voices),
   } as const satisfies Record<(typeof screen)["kind"], () => Promise<Drawn>>;
   return await screens[screen.kind]();

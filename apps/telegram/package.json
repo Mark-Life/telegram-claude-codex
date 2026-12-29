@@ -12,8 +12,8 @@
   "dependencies": {
     "@effect/platform-bun": "4.0.0",
     "@modelcontextprotocol/sdk": "1.29.0",
-    "@mtcute/bun": "0.32.2",
-    "@mtcute/core": "0.32.2",
+    "@mtcute/bun": "0.32.9",
+    "@mtcute/core": "0.32.9",
     "@workspace/agent": "workspace:*",
     "@workspace/api": "workspace:*",
     "@workspace/core": "workspace:*",
@@ -23,7 +23,6 @@
     "effect": "4.0.0",
     "execa": "^9.6.1",
     "grammy": "^1.44.0",
-    "groq-sdk": "^0.37.0",
     "qrcode": "1.5.4",
     "unpdf": "1.9.0"
   },

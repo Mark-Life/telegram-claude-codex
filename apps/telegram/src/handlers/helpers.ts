@@ -33,7 +33,7 @@ export const HELPER_CALLBACK_RE =
  * a provider under `prov`, a helper pass under `help`.
  */
 export const MENU_CALLBACK_RE =
-  /^menu:(?<screen>bot|help|home|light|my|prov|voice)(?::(?<arg>[a-z]+))?$/u;
+  /^menu:(?<screen>bot|help|home|light|my|prov|transcriber|voice)(?::(?<arg>[a-z]+))?$/u;
 /**
  * `voice:<field>:<value>` stores a voice reply's model or voice: a model id,
  * or an ElevenLabs voice id, which is mixed case.

@@ -72,6 +72,7 @@ const en = {
     useSkill: "Use your bot-reminders skill.",
   },
   reply: "Replied-to message",
+  untranscribed: "[Voice message, not transcribed]",
 };
 
 /** Every language's copy has the English one's shape. */
@@ -145,6 +146,7 @@ const ru: TurnCopy = {
     useSkill: "Используй навык bot-reminders.",
   },
   reply: "Сообщение, на которое ответили",
+  untranscribed: "[Голосовое сообщение без расшифровки]",
 };
 
 export const TURN_COPY = { en, ru } as const satisfies Record<

@@ -298,3 +298,19 @@ export const openAppServer = (launch: AppServerLaunch) => {
 };
 
 export type AppServer = ReturnType<typeof openAppServer>;
+
+/** The greeting every connection opens with, before anything else is asked. */
+export const handshake = async (
+  server: AppServer,
+  capabilities: JsonValue = null
+) => {
+  await server.request(
+    "initialize",
+    {
+      capabilities,
+      clientInfo: { name: "owner-telegram-bot", title: null, version: "1" },
+    },
+    AnyResult
+  );
+  server.notify("initialized");
+};

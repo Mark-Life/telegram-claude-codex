@@ -11,6 +11,7 @@ import {
 } from "effect";
 
 import { DATA_DIR } from "./paths";
+import { loadTranscribe } from "./transcribe";
 import "./load-root-env";
 
 const MAX_CONCURRENT_RUNS_DEFAULT = 4;
@@ -368,6 +369,7 @@ const load = Effect.gen(function* load() {
   );
 
   const telegramAccount = yield* loadTelegramAccount;
+  const transcribe = yield* loadTranscribe;
   const api = yield* loadApi;
 
   return {
@@ -389,6 +391,7 @@ const load = Effect.gen(function* load() {
     projectsDir,
     socatBin,
     telegramAccount,
+    transcribe,
     typesafeApiKey,
     workDir,
   } as const;

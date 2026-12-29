@@ -1,12 +1,7 @@
 import { chmodSync, closeSync, mkdirSync, openSync } from "node:fs";
 import path from "node:path";
 
-import {
-  MemoryStorage,
-  MtPeerNotFoundError,
-  TelegramClient,
-  tl,
-} from "@mtcute/bun";
+import { MtPeerNotFoundError, TelegramClient, tl } from "@mtcute/bun";
 import type { User } from "@mtcute/bun";
 import { SettingsRepo } from "@workspace/db";
 import { AppConfig } from "@workspace/env/bot";
@@ -22,6 +17,9 @@ import {
   Schedule,
   Schema,
 } from "effect";
+
+import { MTCUTE_LOG_WARN, withProbe } from "./account-probe";
+import type { ProbeSource } from "./account-probe";
 
 const OWNER_ONLY_MODE = 0o600;
 
@@ -92,6 +90,8 @@ export type TelegramAccountReason = TelegramAccountError["reason"];
 export interface AccountSelf {
   readonly id: number;
   readonly name: string;
+  /** Whether the account has Premium; absent until Telegram has said. */
+  readonly premium?: boolean;
   readonly username?: string;
 }
 
@@ -173,8 +173,13 @@ const toAccountError = (method: string, cause: unknown) => {
 
 const selfOf = (user: User): AccountSelf =>
   user.username === null
-    ? { id: user.id, name: user.displayName }
-    : { id: user.id, name: user.displayName, username: user.username };
+    ? { id: user.id, name: user.displayName, premium: user.isPremium }
+    : {
+        id: user.id,
+        name: user.displayName,
+        premium: user.isPremium,
+        username: user.username,
+      };
 
 /**
  * Telegram's "terminate old sessions" setting goes by the session's
@@ -182,19 +187,16 @@ const selfOf = (user: User): AccountSelf =>
  * call in `invokeWithoutUpdates`, and Telegram never moves `date_active` for
  * those: a session the bot uses every hour still ends once that period has
  * passed since login.
- * The keepalive opens a short-lived second client on the same auth key without
- * that wrapper and asks for `updates.getState`, which moves `date_active`
+ * The keepalive opens a short-lived second client (`withProbe`) without that
+ * wrapper and asks for `updates.getState`, which moves `date_active`
  * without showing the owner online or marking anything read.
  */
 const KEEPALIVE_INTERVAL = "6 hours";
 /** Idle this long right after the keepalive means it did not take. */
 const STALE_ACTIVE_SECONDS = 3600;
 const MS_PER_SECOND = 1000;
-/** How long the probe's `updates.getState` may take. */
+/** How long the keepalive's probe may take. */
 const PROBE_TIMEOUT_MS = 60_000;
-
-/** mtcute's own logger prints to stdout; only its warnings are worth a line. */
-const MTCUTE_LOG_WARN = 2;
 
 /** How long ago Telegram last saw this session active, and its TTL. */
 const sessionActivity = async (client: TelegramClient) => {
@@ -210,36 +212,14 @@ const sessionActivity = async (client: TelegramClient) => {
 };
 
 /**
- * One `updates.getState` from a throwaway client on the main client's auth
- * key, then the session's activity as the main client reads it. The probe
- * keeps its copy of the session in memory, never in the session file, and has
- * no updates manager, so it fetches and dispatches no updates.
+ * One `updates.getState` from a probe, then the session's activity as the
+ * main client reads it.
  */
-const keepAlive = async (input: {
-  readonly apiHash: string;
-  readonly apiId: number;
-  readonly client: TelegramClient;
-}) => {
-  const session = await input.client.exportSession();
-  const probe = new TelegramClient({
-    apiHash: input.apiHash,
-    apiId: input.apiId,
-    disableUpdates: false,
-    logLevel: MTCUTE_LOG_WARN,
-    storage: new MemoryStorage(),
-    updates: false,
+const keepAlive = async (source: ProbeSource) => {
+  await withProbe(source, PROBE_TIMEOUT_MS, async (probe) => {
+    await probe.call({ _: "updates.getState" });
   });
-  try {
-    await probe.importSession(session);
-    await probe.call({ _: "updates.getState" }, { timeout: PROBE_TIMEOUT_MS });
-  } finally {
-    try {
-      await probe.destroy();
-    } catch {
-      // A probe that fails to close is dropped; the call's own error matters.
-    }
-  }
-  return await sessionActivity(input.client);
+  return await sessionActivity(source.client);
 };
 
 /** What a QR login needs from the chat side of the flow. */
@@ -261,6 +241,7 @@ const off = (method: string) =>
 const disabled = {
   login: () => Effect.fail(off("signInQr")),
   logout: Effect.fail(off("logOut")),
+  probe: ({ method }: { readonly method: string }) => Effect.fail(off(method)),
   status: Effect.succeed<AccountStatus>(Off()),
   use: (method: string) => Effect.fail(off(method)),
 };
@@ -316,7 +297,7 @@ const make = Effect.gen(function* make() {
   const markLoggedOut = Ref.set(state, LoggedOut());
 
   /** A call that found the session revoked also flips the status. */
-  const call = <A>(method: string, fn: (c: TelegramClient) => Promise<A>) =>
+  const attempt = <A>(method: string, fn: (c: TelegramClient) => Promise<A>) =>
     Effect.tryPromise({
       catch: (cause) => toAccountError(method, cause),
       try: async () => await fn(client),
@@ -324,6 +305,14 @@ const make = Effect.gen(function* make() {
       Effect.tapError((error) =>
         error.reason === "not-logged-in" ? markLoggedOut : Effect.void
       ),
+      Effect.withSpan(`TelegramAccount.${method}`, {
+        attributes: { "telegram.account.method": method },
+      })
+    );
+
+  /** `attempt`, with a line in the log when it fails. */
+  const call = <A>(method: string, fn: (c: TelegramClient) => Promise<A>) =>
+    attempt(method, fn).pipe(
       Effect.tapError((error) =>
         Effect.logWarning("telegram account call failed").pipe(
           Effect.annotateLogs({
@@ -332,10 +321,7 @@ const make = Effect.gen(function* make() {
             rpc: error.rpc,
           })
         )
-      ),
-      Effect.withSpan(`TelegramAccount.${method}`, {
-        attributes: { "telegram.account.method": method },
-      })
+      )
     );
 
   if (stored !== null) {
@@ -351,13 +337,20 @@ const make = Effect.gen(function* make() {
     );
   }
 
-  const use = <A>(
+  const sourceOf = (main: TelegramClient): ProbeSource => ({
+    apiHash: Redacted.value(settings.apiHash),
+    apiId: settings.apiId,
+    client: main,
+  });
+
+  /** `effect` while logged in, else the `not-logged-in` failure. */
+  const whileLoggedIn = <A>(
     method: string,
-    fn: (client: TelegramClient) => Promise<A>
+    effect: Effect.Effect<A, TelegramAccountError>
   ): Effect.Effect<A, TelegramAccountError> =>
     Effect.flatMap(Ref.get(state), (status) =>
       isAccountStatus("logged-in")(status)
-        ? call(method, fn)
+        ? effect
         : Effect.fail(
             new TelegramAccountError({
               cause: undefined,
@@ -365,6 +358,15 @@ const make = Effect.gen(function* make() {
               reason: "not-logged-in",
             })
           )
+    );
+
+  const use = <A>(method: string, fn: (client: TelegramClient) => Promise<A>) =>
+    whileLoggedIn(method, call(method, fn));
+
+  const probe: TelegramAccountHandle["probe"] = ({ fn, method, timeoutMs }) =>
+    whileLoggedIn(
+      method,
+      attempt(method, async (c) => await withProbe(sourceOf(c), timeoutMs, fn))
     );
 
   /**
@@ -382,15 +384,7 @@ const make = Effect.gen(function* make() {
   );
 
   // Logged out, the pass fails at once and waits for the next tick.
-  yield* use(
-    "keepAlive",
-    async (c) =>
-      await keepAlive({
-        apiHash: Redacted.value(settings.apiHash),
-        apiId: settings.apiId,
-        client: c,
-      })
-  ).pipe(
+  yield* use("keepAlive", async (c) => await keepAlive(sourceOf(c))).pipe(
     Effect.tap(({ idleSeconds, ttlDays }) => {
       const stale =
         idleSeconds === undefined || idleSeconds >= STALE_ACTIVE_SECONDS;
@@ -445,7 +439,7 @@ const make = Effect.gen(function* make() {
     Effect.tap(() => markLoggedOut)
   );
 
-  return { login, logout, status: Ref.get(state), use };
+  return { login, logout, probe, status: Ref.get(state), use };
 });
 
 /** The account plus every call on it, as exposed by TelegramAccount. */
@@ -456,6 +450,15 @@ export interface TelegramAccountHandle {
   ) => Effect.Effect<AccountSelf, TelegramAccountError>;
   /** End the session on Telegram's side and forget it here. */
   readonly logout: Effect.Effect<void, TelegramAccountError>;
+  /**
+   * One piece of work on a short-lived second client that gets updates; see
+   * `withProbe`. Fails like `use`, but logs nothing: the caller reports it.
+   */
+  readonly probe: <A>(input: {
+    readonly fn: (probe: TelegramClient) => Promise<A>;
+    readonly method: string;
+    readonly timeoutMs: number;
+  }) => Effect.Effect<A, TelegramAccountError>;
   readonly status: Effect.Effect<AccountStatus>;
   /** One call on the logged-in client; fails `not-logged-in` without one. */
   readonly use: <A>(
@@ -468,8 +471,8 @@ export interface TelegramAccountHandle {
  * TelegramAccount: the owner's own Telegram account over MTProto (mtcute),
  * opt-in per instance. Separate from `TelegramBot`: another protocol, another
  * identity, other errors. One client on the session file per process, because
- * a second one would fight over it; the keepalive's probe holds its copy of
- * the session in memory.
+ * a second one would fight over it; a probe holds its copy of the session in
+ * memory.
  */
 export class TelegramAccount extends Context.Service<
   TelegramAccount,
