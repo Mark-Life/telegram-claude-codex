@@ -2,11 +2,9 @@
 
 Shared TypeScript configuration for the workspace. Targets **TypeScript 7**.
 
-| Config               | Extend it from            |
-| -------------------- | ------------------------- |
-| `base.json`          | plain TypeScript packages |
-| `nextjs.json`        | Next.js apps              |
-| `react-library.json` | React component libraries |
+| Config      | Extend it from            |
+| ----------- | ------------------------- |
+| `base.json` | plain TypeScript packages |
 
 Notes for TypeScript 7:
 

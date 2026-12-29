@@ -3,19 +3,13 @@ import { $ } from "bun";
 const SEPARATOR_WIDTH = 50;
 
 const WORKSPACES = [
-  "apps/web",
   "packages/api",
   "packages/env",
-  "packages/ui",
   "scripts",
   "tools/oxlint/anti-slop",
 ] as const;
 
 /**
- * TypeScript 7 is the native port. It ships no JS compiler API, so Next.js shells
- * out to the project-local `tsc` instead (`experimental.useTypeScriptCli`, on by
- * default since Next 16.3). Keep Next at >=16.3 for as long as this stays on 7.x.
- *
  * Bumping this major is a breaking change, not a version bump: re-read the release
  * notes for removed compiler options before changing it.
  */
@@ -59,17 +53,6 @@ const steps = [
   },
   ...perWorkspace("Bump dependencies", () => $`bun update --latest`),
   {
-    command: () => $`bunx @next/codemod@latest upgrade`.cwd("apps/web"),
-    critical: true,
-    name: "Next.js Upgrade",
-  },
-  {
-    command: () =>
-      $`bunx shadcn@latest add --all --overwrite`.cwd("packages/ui"),
-    critical: true,
-    name: "shadcn/ui Components",
-  },
-  {
     command: () => $`bun install`,
     critical: true,
     name: "Install",
@@ -83,11 +66,6 @@ const steps = [
     command: () => $`bun run typecheck`,
     critical: false,
     name: "Type Check",
-  },
-  {
-    command: () => $`bun run build`,
-    critical: false,
-    name: "Build",
   },
 ] as const;
 

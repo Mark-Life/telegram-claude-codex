@@ -12,7 +12,6 @@
   },
   "type": "module",
   "scripts": {
-    "build": "turbo build",
     "check": "bunx --bun ultracite check --type-aware",
     "dev": "turbo dev",
     "fix": "bunx --bun ultracite fix --type-aware",
@@ -27,11 +26,11 @@
   "devDependencies": {
     "@oxlint/plugins": "1.94.0",
     "@types/bun": "^1.4.1",
+    "@types/node": "^26.4.1",
     "@workspace/typescript-config": "workspace:*",
     "husky": "^9.1.7",
     "oxfmt": "0.66.0",
     "oxlint": "1.94.0",
-    "portless": "^0.15.6",
     "tsrs": "0.25.0-ts7.1.0-beta",
     "turbo": "^2.10.12",
     "typescript": "7.0.2",
