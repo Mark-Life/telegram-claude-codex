@@ -23,7 +23,7 @@ import {
 import { promptCopy, t } from "../i18n";
 import { logError } from "../log";
 import { runtime } from "../runtime";
-import { tg } from "../telegram/bridge";
+import { tg, tgBestEffort } from "../telegram/bridge";
 import { downloadTelegramFile } from "../telegram/download-file";
 import { escapeHtml } from "../telegram/format";
 import { threadIdOf } from "../telegram/route";
@@ -198,12 +198,22 @@ export const transcribeVoiceNote = async ({
   const status = await ctx.reply(t().voice.transcribing, {
     reply_parameters: { message_id: messageId },
   });
-  const text = await transcribeAudio(buffer, "voice.ogg");
+  const chatId = requireChat(ctx);
+  let text: string;
+  try {
+    text = await transcribeAudio(buffer, "voice.ogg");
+  } catch (error) {
+    await tgBestEffort(
+      "deleteMessage",
+      async (api) => await api.deleteMessage(chatId, status.message_id),
+      { retry: false }
+    );
+    throw error;
+  }
   const shown =
     text.length > MAX_TRANSCRIPT_DISPLAY
       ? `${text.slice(0, MAX_TRANSCRIPT_DISPLAY)}...`
       : text;
-  const chatId = requireChat(ctx);
   await tg(
     "editMessageText",
     async (api) =>
