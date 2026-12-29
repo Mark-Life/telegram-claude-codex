@@ -370,7 +370,7 @@ A fire fails at once with a notice, and is not retried, when:
 
 ### Gate scripts
 
-A `script` task with a mode is a gate. Executor runs it with no model on every fire, and the model runs only when the script returns a prompt.
+A `script` task with a mode is a gate. Executor runs it with no model on every fire, and the model runs only when the script returns a `prompt` or plain text.
 
 The script sees what it kept last time as `taskState` (`null` at first; do not declare it yourself). It returns `{ state, prompt }`:
 
@@ -379,7 +379,7 @@ The script sees what it kept last time as `taskState` (`null` at first; do not d
 
 | Script output | Result |
 | --- | --- |
-| `{ state }` with no `prompt` (or a null one), `null`, `{}`, empty output, or exactly `__TASK_SKIP__` | successful fire, no model run, nothing sent |
+| data with no `prompt` (or a null one), such as `{ state }` or `{ "unread": 0 }`; `null`, empty output, or exactly `__TASK_SKIP__` | successful fire, no model run, nothing sent |
 | plain text | the prompt, as it is |
 
 A failed model run keeps the old state, so the retry sees the same change. The gate's output becomes an instruction with its writer's powers. So only the script's author or the owner can switch it between fresh and a mode.

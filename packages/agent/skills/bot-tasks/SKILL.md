@@ -42,7 +42,7 @@ delete --id <id>
 **Gate**: a `script` with `own` or `route` runs each fire without a model and wakes it only when needed.
 
 - `taskState` is predeclared (never declare it): the last kept state, `null` first.
-- End with `return { state, prompt }`. `state` is JSON, at most 64 KiB including the script. `prompt` goes to the model, whose answer is the report. No `prompt`, `null` or `__TASK_SKIP__`: nothing happens.
+- End with `return { state, prompt }`. `state` is JSON, at most 64 KiB including the script. `prompt` goes to the model, whose answer is the report. A returned string is a prompt too. Any other value without a `prompt`, `null` or `__TASK_SKIP__`: nothing happens.
 - Adding a mode to a plain script turns its output into model instructions. Going back to `fresh` needs a `--payload` that works without `taskState`.
 
 ## Delivery
