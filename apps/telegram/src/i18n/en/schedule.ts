@@ -69,6 +69,8 @@ export const schedule = {
     deleted: (id: number) => `#${id} deleted`,
     empty: "No scheduled tasks yet.",
     form: {
+      badFlag: (field: string) =>
+        `The ${field} field can be true, false, 1, 0, yes or no.`,
       badSession: "The session field can be fresh, own or route.",
       badType: "The type field can be prompt or script.",
       badZone: (tz: string) =>

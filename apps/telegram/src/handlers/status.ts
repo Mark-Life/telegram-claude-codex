@@ -6,6 +6,7 @@ import type { BotContext } from "../access/context";
 import { isOwner } from "../access/tier";
 import { t } from "../i18n";
 import { tgBestEffort } from "../telegram/bridge";
+import { requireRoute } from "../telegram/route";
 import { stopRun } from "./agent-bridge";
 import type { HandlerDeps } from "./deps";
 import {
@@ -15,20 +16,27 @@ import {
   requireChat,
   swallow,
 } from "./helpers";
-import { getState } from "./user-state";
+import { stateFor } from "./user-state";
 import type { UserState } from "./user-state";
 
 // The status messages here are bookkeeping, so they arrive without a sound:
 // only the answer to the user's message notifies. An edit never makes one.
 
 const QUEUE_PREVIEW_MAX_CHARS = 200;
+
+/** The user a queue button was sent for, as its callback data names them. */
+const buttonUserId = (ctx: BotContext) => Number(ctx.match?.[1] ?? "");
+
+const buttonState = async (ctx: BotContext) =>
+  await stateFor({ ...requireRoute(ctx), userId: buttonUserId(ctx) });
+
 /**
  * Whether the presser may act on a queue button. The callback data carries the
  * id of the user the status message was sent for, and in a group everyone sees
  * that message — so only that user, or the owner, gets to press it.
  */
 const mayPressQueueButton = (ctx: BotContext) =>
-  ctx.from?.id === Number(ctx.match?.[1] ?? "") || isOwner(accessOf(ctx).tier);
+  ctx.from?.id === buttonUserId(ctx) || isOwner(accessOf(ctx).tier);
 
 /** Send or update the "Message queued" status message. */
 export const sendOrUpdateQueueStatus = async (
@@ -145,7 +153,7 @@ export const registerQueueCallbacks = ({ bot }: HandlerDeps) => {
       await ctx.answerCallbackQuery({ text: t().notYourButton });
       return;
     }
-    const stopped = stopRun(await getState(ctx), "new_prompt");
+    const stopped = stopRun(await buttonState(ctx), "new_prompt");
     await ctx.answerCallbackQuery({
       text: stopped ? t().status.stopping : t().status.idle,
     });
@@ -156,7 +164,7 @@ export const registerQueueCallbacks = ({ bot }: HandlerDeps) => {
       await ctx.answerCallbackQuery({ text: t().notYourButton });
       return;
     }
-    const state = await getState(ctx);
+    const state = await buttonState(ctx);
     const count = state.queue.length;
     state.queue = [];
     await cleanupQueueStatus(state, ctx);
