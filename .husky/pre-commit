@@ -7,22 +7,32 @@
 set -e
 
 # Check if there are any staged files
-STAGED_FILES=$(git diff --cached --name-only --diff-filter=ACMR)
-if [ -z "$STAGED_FILES" ]; then
+if git diff --cached --quiet; then
   echo "No staged files to format"
   exit 0
 fi
 
-# Run formatter
-bun run fix
-FORMAT_EXIT_CODE=$?
+# Only a file with nothing left unstaged can be re-added without committing
+# what the user held back. NUL-separated, so any file name survives.
+FULLY_STAGED=$(git rev-parse --git-path pre-commit-staged)
+trap 'rm -f "$FULLY_STAGED"' EXIT
+git diff --cached --name-only --diff-filter=ACMR -z |
+  xargs -0 sh -c 'for file; do
+    if git --literal-pathspecs diff --quiet -- "$file"; then
+      printf "%s\0" "$file"
+    fi
+  done' sh >"$FULLY_STAGED"
 
-# Re-stage files that were already staged
-echo "$STAGED_FILES" | while IFS= read -r file; do
+# Run formatter
+FORMAT_EXIT_CODE=0
+bun run fix || FORMAT_EXIT_CODE=$?
+
+# Re-stage the formatted files
+xargs -0 sh -c 'for file; do
   if [ -f "$file" ]; then
-    git add "$file"
+    git --literal-pathspecs add -- "$file"
   fi
-done
+done' sh <"$FULLY_STAGED"
 
 if [ $FORMAT_EXIT_CODE -ne 0 ]; then
   echo "Ultracite found issues that could not be auto-fixed."

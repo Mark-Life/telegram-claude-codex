@@ -313,7 +313,13 @@ export const registerSessionCommands = (
     cancelPendingStart(state);
     const copy = t().session.compact;
     const note = stopped && !parked ? `${copy.stoppedFirst} ` : "";
-    const status = await ctx.reply(copy.working);
+    let status: Awaited<ReturnType<typeof ctx.reply>>;
+    try {
+      status = await ctx.reply(copy.working);
+    } catch (error) {
+      await drainQueuedMessages(state);
+      throw error;
+    }
 
     /**
      * Compaction is two model turns, minutes of them at high effort. grammy
@@ -337,6 +343,11 @@ export const registerSessionCommands = (
           user: runUserOf({ id: state.userId, tier: accessOf(ctx).tier }),
           userId: state.userId,
         });
+        // A topic owns its session, so the compacted one is recorded here
+        // rather than by the agent package's per-project store.
+        if (outcome.kind === "compact_done") {
+          await adoptSession(conversation, outcome.sessionId);
+        }
       } catch (error) {
         outcome = {
           kind: "compact_failed",
@@ -345,9 +356,6 @@ export const registerSessionCommands = (
       }
 
       if (outcome.kind === "compact_done") {
-        // A topic owns its session, so the compacted one is recorded here
-        // rather than by the agent package's per-project store.
-        await adoptSession(conversation, outcome.sessionId);
         // `/context` shows what the summary left when the compaction
         // measured it, else nothing until the next answer does: the
         // figure from before no longer holds.

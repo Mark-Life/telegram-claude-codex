@@ -407,6 +407,8 @@ Tell me what came to my email overnight.
 | `project` | the project |
 | `session: own` or `session: route` | the mode. Route does not work with `silent: true`, and works only in your private chat with the bot or the work chat. |
 
+A yes/no line takes `true`, `false`, `1`, `0`, `yes` or `no`. Any other word is refused.
+
 ### Manage tasks
 
 `/tasks` lists them, each with these buttons:
