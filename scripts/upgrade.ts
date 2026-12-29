@@ -1,13 +1,16 @@
-import { $ } from "bun";
+import path from "node:path";
+
+import { $, Glob } from "bun";
+
+import rootPackage from "../package.json" with { type: "json" };
 
 const SEPARATOR_WIDTH = 50;
 
-const WORKSPACES = [
-  "packages/api",
-  "packages/env",
-  "scripts",
-  "tools/oxlint/anti-slop",
-] as const;
+const WORKSPACES = rootPackage.workspaces.packages.flatMap((pattern) =>
+  [...new Glob(`${pattern}/package.json`).scanSync()].map((file) =>
+    path.dirname(file)
+  )
+);
 
 /**
  * Bumping this major is a breaking change, not a version bump: re-read the release
