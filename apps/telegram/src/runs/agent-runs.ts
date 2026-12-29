@@ -347,7 +347,8 @@ const make = (deps: {
 
     /**
      * Send the answer to the holder's private chat, under a line naming the
-     * key: the first message's place, or none when Telegram refused.
+     * key: the first message's place, or none when Telegram refused it. A
+     * later message that fails only cuts the answer short.
      */
     const deliver = (input: {
       keyName: string;
@@ -356,31 +357,27 @@ const make = (deps: {
     }) =>
       Effect.gen(function* () {
         const route = { chatId: input.userId, threadId: null };
-        const chunks = splitText(
+        const [head = "", ...rest] = splitText(
           `${t().apiRuns.delivered(input.keyName)}\n\n${input.text}`
         );
-        let first = Option.none<Delivered>();
-        for (const chunk of chunks) {
-          const sent = yield* sendRichSafe({
-            input: { markdown: chunk },
-            route,
-          });
-          if (Option.isNone(first)) {
-            first = Option.some({
-              chatId: sent.chat.id,
-              messageId: sent.message_id,
-            });
-          }
-        }
-        if (Option.isSome(first)) {
-          yield* notePost({
-            messageId: first.value.messageId,
-            postedBy: { name: input.keyName, source: "api" },
-            route,
-            text: input.text,
-          }).pipe(Effect.provideService(ChatPostsRepo, posts));
-        }
-        return first;
+        const send = (chunk: string) =>
+          sendRichSafe({ input: { markdown: chunk }, route });
+        const sent = yield* send(head);
+        yield* Effect.forEach(rest, send, { discard: true }).pipe(
+          Effect.catchTag("TelegramBotError", (error) =>
+            Effect.logWarning("api run answer cut short", error)
+          )
+        );
+        yield* notePost({
+          messageId: sent.message_id,
+          postedBy: { name: input.keyName, source: "api" },
+          route,
+          text: input.text,
+        }).pipe(Effect.provideService(ChatPostsRepo, posts));
+        return Option.some<Delivered>({
+          chatId: sent.chat.id,
+          messageId: sent.message_id,
+        });
       }).pipe(
         Effect.provideService(TelegramBot, bot),
         Effect.catchTag("TelegramBotError", (error) =>
