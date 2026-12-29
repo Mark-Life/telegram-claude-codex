@@ -224,6 +224,8 @@ export const admin = {
       set: (name: string) => `В группах буду отзываться на «${name}».`,
       setNotRenamed: (name: string) =>
         `В группах буду отзываться на «${name}», но имя в Telegram сменить не получилось. Попробуйте позже.`,
+      tooLong: (max: number) =>
+        `Слишком длинное имя. Telegram разрешает не больше ${max} символов. Отправьте /callname <имя> покороче.`,
       unset: "Имя не задано. Отправьте /callname <имя>, чтобы выбрать.",
     },
     count: (count: number) => `Доступ есть у ${count}`,
