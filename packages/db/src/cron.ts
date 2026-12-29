@@ -66,11 +66,3 @@ export const describeScheduleIssue = (input: {
   input.issue === "zone"
     ? `Unknown timezone: ${input.schedule.tz}. Use an IANA name like Europe/Berlin.`
     : `Cron expression never runs: ${input.schedule.cron}`;
-
-/** What is wrong with a schedule, or undefined when nothing is. */
-export const validateSchedule = (schedule: Schedule) => {
-  const issue = scheduleIssue(schedule);
-  return issue === undefined
-    ? undefined
-    : describeScheduleIssue({ issue, schedule });
-};

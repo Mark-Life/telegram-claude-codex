@@ -34,7 +34,6 @@ export {
   REQUEST_BODY_MAX_BYTES,
   RUN_PROMPT_MAX_CHARS,
   RUN_RESULT_MAX_CHARS,
-  RUN_WAIT_MAX_SEC,
   RunAccepted,
   RunCreate,
   RunDelivery,

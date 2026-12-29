@@ -36,7 +36,6 @@ const CalendarDate = Schema.String.annotate({
   examples: ["2026-09-08", "today"],
 });
 
-/** One reminder as the API shows it. */
 export const ReminderSchema = Schema.Struct({
   acknowledgedAt: Schema.optionalKey(
     IsoTime.annotate({
@@ -99,7 +98,6 @@ export const ReminderListQuery = Schema.Struct({
   tz: Schema.optionalKey(Tz),
 });
 
-/** A new reminder. */
 export const ReminderCreate = Schema.Struct({
   at: Schema.optionalKey(At),
   text: Text,

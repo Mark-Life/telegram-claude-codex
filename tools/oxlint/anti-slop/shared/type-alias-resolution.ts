@@ -1,13 +1,12 @@
 import type { ESTree } from "@oxlint/plugins";
 
-import { lexicalTypeParameterNames } from "./lexical-type-parameters.ts";
+import { isNode, lexicalTypeParameterNames } from "./lexical-type-parameters.ts";
 
 type VisitorKeys = Readonly<Record<string, readonly string[]>>;
 type TypeScope = ESTree.Node;
 
 type TypeBinding = {
 	readonly alias: ESTree.TSTypeAliasDeclaration | null;
-	readonly name: string;
 	readonly scope: TypeScope;
 };
 
@@ -19,7 +18,6 @@ type Substitution = {
 type Substitutions = ReadonlyMap<string, Substitution>;
 
 export type TypeAliasEnvironment = {
-	readonly aliases: readonly ESTree.TSTypeAliasDeclaration[];
 	readonly bindingsByName: ReadonlyMap<string, readonly TypeBinding[]>;
 	readonly visitorKeys: VisitorKeys;
 };
@@ -30,15 +28,6 @@ export type ResolvedTypeMatcher = (
 ) => boolean;
 
 const environmentsByProgram = new WeakMap<ESTree.Program, TypeAliasEnvironment>();
-
-function isNode(value: unknown): value is ESTree.Node {
-	return (
-		typeof value === "object" &&
-		value !== null &&
-		"type" in value &&
-		typeof value.type === "string"
-	);
-}
 
 function enclosingTypeScope(node: ESTree.Node): TypeScope {
 	let current: ESTree.Node | null = node.parent;
@@ -86,14 +75,12 @@ function collectTypeBindings(
 	node: ESTree.Node,
 	visitorKeys: VisitorKeys,
 	bindingsByName: Map<string, TypeBinding[]>,
-	aliases: ESTree.TSTypeAliasDeclaration[],
 ): void {
 	const declared = declaredTypeBinding(node);
 	if (declared !== null) {
 		const bindings = bindingsByName.get(declared.name) ?? [];
-		bindings.push({ ...declared, scope: enclosingTypeScope(node) });
+		bindings.push({ alias: declared.alias, scope: enclosingTypeScope(node) });
 		bindingsByName.set(declared.name, bindings);
-		if (declared.alias !== null) aliases.push(declared.alias);
 	}
 
 	// SAFETY: Oxlint's visitor keys identify only ESTree child-node properties.
@@ -101,13 +88,13 @@ function collectTypeBindings(
 	for (const key of visitorKeys[node.type] ?? []) {
 		const value = fields[key];
 		if (isNode(value)) {
-			collectTypeBindings(value, visitorKeys, bindingsByName, aliases);
+			collectTypeBindings(value, visitorKeys, bindingsByName);
 			continue;
 		}
 		if (!Array.isArray(value)) continue;
 		for (const child of value) {
 			if (isNode(child)) {
-				collectTypeBindings(child, visitorKeys, bindingsByName, aliases);
+				collectTypeBindings(child, visitorKeys, bindingsByName);
 			}
 		}
 	}
@@ -121,9 +108,8 @@ export function createTypeAliasEnvironment(
 	const cached = environmentsByProgram.get(program);
 	if (cached !== undefined) return cached;
 	const bindingsByName = new Map<string, TypeBinding[]>();
-	const aliases: ESTree.TSTypeAliasDeclaration[] = [];
-	collectTypeBindings(program, visitorKeys, bindingsByName, aliases);
-	const environment = { aliases, bindingsByName, visitorKeys };
+	collectTypeBindings(program, visitorKeys, bindingsByName);
+	const environment = { bindingsByName, visitorKeys };
 	environmentsByProgram.set(program, environment);
 	return environment;
 }
@@ -183,7 +169,7 @@ export function hasVisibleTypeBinding(
 	);
 }
 
-function typeReferenceName(type: ESTree.TSTypeReference): string | null {
+export function typeReferenceName(type: ESTree.TSTypeReference): string | null {
 	return type.typeName.type === "Identifier" ? type.typeName.name : null;
 }
 

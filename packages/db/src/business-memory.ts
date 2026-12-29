@@ -80,7 +80,6 @@ const StoredMessage = BusinessMemoryMessageSchema.pipe(
     senderRole: "sender_role",
     senderUsername: "sender_username",
     sentAt: "sent_at",
-    transcript: "transcript",
     transcriptStatus: "transcript_status",
     voiceData: "voice_data",
     voiceFileId: "voice_file_id",

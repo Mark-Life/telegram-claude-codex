@@ -1,6 +1,29 @@
 import type { ESTree, SourceCode } from "@oxlint/plugins";
 
-export type FunctionParameter = ESTree.ParamPattern;
+export type ParameterOwner =
+	| ESTree.ArrowFunctionExpression
+	| ESTree.Function
+	| ESTree.TSCallSignatureDeclaration
+	| ESTree.TSConstructSignatureDeclaration
+	| ESTree.TSConstructorType
+	| ESTree.TSFunctionType
+	| ESTree.TSMethodSignature;
+
+/** Visit every node that declares a function signature. */
+export function functionVisitors(check: (node: ParameterOwner) => void) {
+	return {
+		ArrowFunctionExpression: check,
+		FunctionDeclaration: check,
+		FunctionExpression: check,
+		TSCallSignatureDeclaration: check,
+		TSConstructSignatureDeclaration: check,
+		TSConstructorType: check,
+		TSDeclareFunction: check,
+		TSEmptyBodyFunctionExpression: check,
+		TSFunctionType: check,
+		TSMethodSignature: check,
+	};
+}
 
 /** Return whether a type is or contains TypeScript's absorbing unknown top type. */
 export function containsUnknownType(type: ESTree.TSType): boolean {
@@ -11,7 +34,7 @@ export function containsUnknownType(type: ESTree.TSType): boolean {
 
 /** Return the TypeScript annotation attached to a function parameter or its wrapped binding. */
 export function functionParameterTypeAnnotation(
-	parameter: FunctionParameter,
+	parameter: ESTree.ParamPattern,
 ): ESTree.TSTypeAnnotation | null | undefined {
 	if (parameter.type === "TSParameterProperty") {
 		return functionParameterTypeAnnotation(parameter.parameter);
@@ -27,7 +50,7 @@ export function functionParameterTypeAnnotation(
 
 /** Return only a function parameter's local binding, excluding its annotation and default value. */
 export function functionParameterBindingName(
-	parameter: FunctionParameter,
+	parameter: ESTree.ParamPattern,
 	sourceCode: SourceCode,
 ): string {
 	if (parameter.type === "TSParameterProperty") {

@@ -1,6 +1,5 @@
 import { Effect } from "effect";
 import * as SqlClient from "effect/sql/SqlClient";
-import { isSqlError } from "effect/sql/SqlError";
 import type { SqlError } from "effect/sql/SqlError";
 
 import { LEGACY_MIGRATIONS } from "./legacy";
@@ -33,7 +32,6 @@ const isDuplicateAddedColumn =
   (statement: string) =>
   (error: SqlError): boolean =>
     statement.trimStart().startsWith("ALTER TABLE") &&
-    isSqlError(error) &&
     error.reason.cause instanceof Error &&
     error.reason.cause.message.startsWith("duplicate column name:");
 

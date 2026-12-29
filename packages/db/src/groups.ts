@@ -156,10 +156,6 @@ const make = Effect.gen(function* makeGroupsRepo() {
  * Owner-presence cache (`groups`). The bot only works in groups the owner is a
  * member of; asking Telegram on every message would be a round trip per
  * update, so the answer is cached and re-checked once a day.
- *
- * Transactions live only inside repositories. Never run the bridge, Telegram
- * or an agent inside `withTransaction`: the transaction holds the client's only
- * permit, so it would stall every other query in the process.
  */
 export class GroupsRepo extends Context.Service<
   GroupsRepo,

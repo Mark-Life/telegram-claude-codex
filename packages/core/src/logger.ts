@@ -1,27 +1,16 @@
 import { Config, Effect, Layer, Logger, References } from "effect";
 
-/**
- * LOG_FORMAT selects the console logger encoding.
- * Defaults to "pretty" on a TTY, "logfmt" otherwise (systemd/CI/Docker).
- */
 const LOG_FORMATS = ["pretty", "logfmt", "json"] as const;
 
 const logFormatConfig = Config.Literals(LOG_FORMATS, "LOG_FORMAT").pipe(
   Config.withDefault(process.stdout.isTTY ? "pretty" : "logfmt")
 );
 
-/**
- * LOG_LEVEL selects the minimum emitted severity. Defaults to "Info".
- * Accepts any Effect LogLevel: All|Fatal|Error|Warn|Info|Debug|Trace|None.
- */
 const logLevelConfig = Config.LogLevel("LOG_LEVEL").pipe(
   Config.withDefault("Info")
 );
 
-/**
- * Resolves the console logger matching the requested LOG_FORMAT.
- * consoleJson / consoleLogFmt are values; consolePretty is a factory.
- */
+/** `consolePretty` is a factory, the other two loggers are values. */
 const consoleLoggerFor = (format: (typeof LOG_FORMATS)[number]) => {
   if (format === "json") {
     return Logger.consoleJson;

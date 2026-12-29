@@ -87,8 +87,8 @@ const make = Effect.gen(function* makeUsersRepo() {
           WHERE user_id = ${userId}`,
   });
   // A row whose tier this build does not know is skipped here, so one alien
-  // row cannot blind the access watcher, `/users` or the users CLI. `get` and
-  // `findByUsername` stay strict and fail it as a Decode.
+  // row cannot blind the access watcher, `/users` or the users CLI. `get` stays
+  // strict and fails it as a Decode.
   const selectAll = SqlSchema.findAll({
     Request: Schema.Void,
     Result: UserRow,
@@ -117,14 +117,6 @@ const make = Effect.gen(function* makeUsersRepo() {
     execute: (userId) =>
       sql`DELETE FROM users WHERE user_id = ${userId} RETURNING user_id`,
   });
-  const selectByName = SqlSchema.findOneOption({
-    Request: Schema.String,
-    Result: UserRow,
-    execute: (username) =>
-      sql`SELECT user_id, tier, username, added_by, added_at FROM users
-          WHERE username = ${username} COLLATE NOCASE`,
-  });
-
   /** The user's row, none when they are not managed (a guest). */
   const get = Effect.fn("UsersRepo.get")(function* get(userId: number) {
     return yield* selectOne(userId);
@@ -158,14 +150,6 @@ const make = Effect.gen(function* makeUsersRepo() {
     return deleted.length > 0;
   }, persistence("UsersRepo.revoke"));
 
-  /** Look a managed user up by the @username stored with their grant. */
-  const findByUsername = Effect.fn("UsersRepo.findByUsername")(
-    function* findByUsername(username: string) {
-      return yield* selectByName(username.replace(/^@/u, ""));
-    },
-    persistence("UsersRepo.findByUsername")
-  );
-
   /**
    * The user's tier right now, through `resolveTier`. A row whose tier this
    * build does not know reads as a guest, as the chat reads it.
@@ -186,7 +170,7 @@ const make = Effect.gen(function* makeUsersRepo() {
     });
   }, persistence("UsersRepo.tierOf"));
 
-  return { findByUsername, get, grant, list, revoke, tierOf } as const;
+  return { get, grant, list, revoke, tierOf } as const;
 });
 
 /**

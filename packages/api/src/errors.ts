@@ -8,7 +8,6 @@ import { Schema } from "effect";
 
 // oxlint-disable unicorn/throw-new-error -- class factories, not throws
 
-/** No usable API key: missing, malformed, unknown or revoked. */
 export class Unauthorized extends Schema.TaggedError<Unauthorized>()(
   "Unauthorized",
   { message: Schema.String },
@@ -19,7 +18,6 @@ export class Unauthorized extends Schema.TaggedError<Unauthorized>()(
   }
 ) {}
 
-/** The key is valid, but its holder may not do this. */
 export class Forbidden extends Schema.TaggedError<Forbidden>()(
   "Forbidden",
   { message: Schema.String },
@@ -30,7 +28,6 @@ export class Forbidden extends Schema.TaggedError<Forbidden>()(
   }
 ) {}
 
-/** Nothing by that id that this key may see. */
 export class NotFound extends Schema.TaggedError<NotFound>()(
   "NotFound",
   { message: Schema.String },
@@ -40,7 +37,6 @@ export class NotFound extends Schema.TaggedError<NotFound>()(
   }
 ) {}
 
-/** The request did not match the schema of the endpoint. */
 export class InvalidInput extends Schema.TaggedError<InvalidInput>()(
   "InvalidInput",
   { message: Schema.String },
@@ -51,7 +47,6 @@ export class InvalidInput extends Schema.TaggedError<InvalidInput>()(
   }
 ) {}
 
-/** Too many requests; try again after `retryAfterSec` seconds. */
 export class RateLimited extends Schema.TaggedError<RateLimited>()(
   "RateLimited",
   { message: Schema.String, retryAfterSec: Schema.Int },
@@ -62,7 +57,6 @@ export class RateLimited extends Schema.TaggedError<RateLimited>()(
   }
 ) {}
 
-/** The request is valid, but the bot's state does not allow it now. */
 export class Conflict extends Schema.TaggedError<Conflict>()(
   "Conflict",
   { message: Schema.String },
@@ -73,7 +67,6 @@ export class Conflict extends Schema.TaggedError<Conflict>()(
   }
 ) {}
 
-/** Telegram, or something else the bot depends on, did not answer. */
 export class Unavailable extends Schema.TaggedError<Unavailable>()(
   "Unavailable",
   {
@@ -87,7 +80,6 @@ export class Unavailable extends Schema.TaggedError<Unavailable>()(
   }
 ) {}
 
-/** The request body is larger than the API reads. */
 export class PayloadTooLarge extends Schema.TaggedError<PayloadTooLarge>()(
   "PayloadTooLarge",
   { message: Schema.String },

@@ -45,9 +45,6 @@ export const REQUEST_BODY_MAX_BYTES =
 /** The longest answer a run keeps; a longer one is cut there. */
 export const RUN_RESULT_MAX_CHARS = 8000;
 
-/** The longest a `runs.get` waits for the run to end. */
-export const RUN_WAIT_MAX_SEC = 20;
-
 /** The longest `Idempotency-Key` taken. */
 const IDEMPOTENCY_KEY_MAX = 200;
 
@@ -190,14 +187,7 @@ const WaitSec = Schema.String.check(Schema.isPattern(/^(?:1?\d|20)$/u))
       "Wait up to this many seconds (0-20, whole) for a running run to end before answering. 0, the default, answers at once.",
     examples: ["20"],
   })
-  .pipe(
-    Schema.decodeTo(
-      Schema.Int.check(
-        Schema.isBetween({ maximum: RUN_WAIT_MAX_SEC, minimum: 0 })
-      ),
-      SchemaTransformation.numberFromString
-    )
-  );
+  .pipe(Schema.decodeTo(Schema.Int, SchemaTransformation.numberFromString));
 
 export const RunWaitQuery = Schema.Struct({
   waitSec: Schema.optionalKey(WaitSec),

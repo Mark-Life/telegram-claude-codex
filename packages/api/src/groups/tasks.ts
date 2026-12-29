@@ -89,7 +89,6 @@ const Project = Schema.String.annotate({
     "The directory a prompt task runs in; the bot's projects directory when absent.",
 });
 
-/** One recurring task as the API shows it. */
 export const TaskSchema = Schema.Struct({
   author: Schema.optionalKey(
     Schema.Literals(["owner", "executor"]).annotate({
@@ -164,7 +163,6 @@ export const TaskList = Schema.Struct({
   tasks: Schema.Array(TaskSchema),
 }).annotate({ identifier: "TaskList" });
 
-/** A new task. */
 export const TaskCreate = Schema.Struct({
   chatId: Schema.optionalKey(ChatId),
   cron: Cron,

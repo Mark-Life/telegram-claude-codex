@@ -12,7 +12,7 @@ import { Millis, OptionalFromNull } from "./schema";
  * write: the next run is on a session with no row yet. `provider` is the
  * provider's id as text, as in `session_history`.
  */
-export const SessionContextSchema = Schema.Struct({
+const SessionContextSchema = Schema.Struct({
   /** Tokens the CLI leaves out of both sides of its percentage. */
   baselineTokens: OptionalFromNull(Schema.Int),
   /** Where the CLI compacts on its own. */

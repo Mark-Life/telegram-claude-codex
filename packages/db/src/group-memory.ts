@@ -62,17 +62,6 @@ export const GroupFactSchema = Schema.Struct({
 });
 export type GroupFact = typeof GroupFactSchema.Type;
 
-const DEFAULT_CHAT_LIST_LIMIT = 20;
-
-/** Curated facts for one Telegram group, isolated by its chat id. */
-export const GroupFactSheetSchema = Schema.Struct({
-  chatId: Schema.Int,
-  chatTitle: Schema.String,
-  content: Schema.String,
-  updatedAt: Millis,
-});
-export type GroupFactSheet = typeof GroupFactSheetSchema.Type;
-
 const MessageRecord = Schema.Struct({
   ...MessageFields,
   ...FileColumns.fields,
@@ -91,27 +80,11 @@ const MessageRecord = Schema.Struct({
     threadId: "thread_id",
   })
 );
-const ChatRecord = GroupChatSchema.pipe(
-  Schema.encodeKeys({
-    chatId: "chat_id",
-    chatType: "chat_type",
-    firstSeenAt: "first_seen_at",
-    isForum: "is_forum",
-    lastSeenAt: "last_seen_at",
-  })
-);
 const FactRecord = GroupFactSchema.pipe(
   Schema.encodeKeys({
     chatId: "chat_id",
     createdAt: "created_at",
     createdByUserId: "created_by_user_id",
-    updatedAt: "updated_at",
-  })
-);
-const FactSheetRecord = GroupFactSheetSchema.pipe(
-  Schema.encodeKeys({
-    chatId: "chat_id",
-    chatTitle: "chat_title",
     updatedAt: "updated_at",
   })
 );
@@ -126,8 +99,6 @@ const MessageSpanRecord = Schema.Struct({
 }).pipe(Schema.encodeKeys({ firstAt: "first_at" }));
 
 const MessagePage = Schema.Struct({ chatId: Schema.Int, limit: Schema.Int });
-const ChatPage = Schema.Struct({ limit: Schema.Int });
-const ChatSearch = Schema.Struct({ limit: Schema.Int, pattern: Schema.String });
 
 /** What `addFact` takes: the fact's own columns, timestamps added here. */
 const FactInsert = Schema.Struct({
@@ -153,12 +124,6 @@ export type GroupChatSeen = Pick<
   GroupChat,
   "chatId" | "chatType" | "isForum" | "title"
 > & { readonly username?: string };
-
-/** What `setFactSheet` takes; `updated_at` is set here. */
-export type GroupFactSheetWrite = Pick<
-  GroupFactSheet,
-  "chatId" | "chatTitle" | "content"
->;
 
 const make = Effect.gen(function* makeGroupMemoryRepo() {
   const sql = yield* SqlClient.SqlClient;
@@ -190,21 +155,6 @@ const make = Effect.gen(function* makeGroupMemoryRepo() {
             LIMIT ${page.limit}
           ) AS gm
           ORDER BY gm.sent_at, gm.message_id`,
-  });
-  const selectChats = SqlSchema.findAll({
-    Request: ChatPage,
-    Result: ChatRecord,
-    execute: (page) =>
-      sql`SELECT chat_id, title, chat_type, username, is_forum, first_seen_at, last_seen_at
-          FROM group_chats ORDER BY last_seen_at DESC LIMIT ${page.limit}`,
-  });
-  const searchChats = SqlSchema.findAll({
-    Request: ChatSearch,
-    Result: ChatRecord,
-    execute: (search) =>
-      sql`SELECT chat_id, title, chat_type, username, is_forum, first_seen_at, last_seen_at
-          FROM group_chats WHERE lower(title) LIKE lower(${search.pattern})
-          ORDER BY last_seen_at DESC LIMIT ${search.limit}`,
   });
   const selectKnownChatIds = SqlSchema.findAll({
     Request: Schema.Void,
@@ -254,14 +204,6 @@ const make = Effect.gen(function* makeGroupMemoryRepo() {
     Result: FactIdRecord,
     execute: (id) => sql`DELETE FROM group_facts WHERE id = ${id} RETURNING id`,
   });
-  const selectFactSheet = SqlSchema.findOneOption({
-    Request: Schema.Int,
-    Result: FactSheetRecord,
-    execute: (chatId) =>
-      sql`SELECT chat_id, chat_title, content, updated_at
-          FROM group_fact_sheets WHERE chat_id = ${chatId}`,
-  });
-
   const selectChatMessages = SqlSchema.findAll({
     Request: Schema.Int,
     Result: MessageRecord,
@@ -322,28 +264,6 @@ const make = Effect.gen(function* makeGroupMemoryRepo() {
     return rows.map(withFile);
   }, persistence("GroupMemoryRepo.list"));
 
-  /** The legacy one-document fact sheet of a chat, if it has one. */
-  const getFactSheet = Effect.fn("GroupMemoryRepo.getFactSheet")(
-    function* getFactSheet(chatId: number) {
-      return yield* selectFactSheet(chatId);
-    },
-    persistence("GroupMemoryRepo.getFactSheet")
-  );
-
-  /** Replace a chat's fact sheet, stamping it with the current time. */
-  const setFactSheet = Effect.fn("GroupMemoryRepo.setFactSheet")(
-    function* setFactSheet(sheet: GroupFactSheetWrite) {
-      const updatedAt = yield* Clock.currentTimeMillis;
-      yield* sql`INSERT INTO group_fact_sheets (chat_id, chat_title, content, updated_at)
-          VALUES (${sheet.chatId}, ${sheet.chatTitle}, ${sheet.content}, ${updatedAt})
-          ON CONFLICT(chat_id) DO UPDATE SET
-            chat_title = excluded.chat_title,
-            content = excluded.content,
-            updated_at = excluded.updated_at`;
-    },
-    persistence("GroupMemoryRepo.setFactSheet")
-  );
-
   /** Note a chat the bot can see: first sight is kept, last sight is now. */
   const rememberChat = Effect.fn("GroupMemoryRepo.rememberChat")(
     function* rememberChat(chat: GroupChatSeen) {
@@ -361,22 +281,6 @@ const make = Effect.gen(function* makeGroupMemoryRepo() {
     },
     persistence("GroupMemoryRepo.rememberChat")
   );
-
-  /**
-   * Known chats, most recently seen first. A non-blank `query` narrows them
-   * to titles containing it, case-insensitively.
-   */
-  const listChats = Effect.fn("GroupMemoryRepo.listChats")(function* listChats(
-    query?: string,
-    limit?: number
-  ) {
-    const size = limit ?? DEFAULT_CHAT_LIST_LIMIT;
-    const trimmed = query?.trim() ?? "";
-    if (trimmed.length === 0) {
-      return yield* selectChats({ limit: size });
-    }
-    return yield* searchChats({ limit: size, pattern: `%${trimmed}%` });
-  }, persistence("GroupMemoryRepo.listChats"));
 
   /** Every chat id that has a chat row, a message or a fact sheet. */
   const listKnownChatIds = Effect.fn("GroupMemoryRepo.listKnownChatIds")(
@@ -462,16 +366,13 @@ const make = Effect.gen(function* makeGroupMemoryRepo() {
     chatMessages,
     deleteFact,
     getFact,
-    getFactSheet,
     list,
-    listChats,
     listFacts,
     listKnownChatIds,
     messageSpan,
     recentFiles,
     record,
     rememberChat,
-    setFactSheet,
     updateFact,
   } as const;
 });
@@ -481,10 +382,6 @@ const make = Effect.gen(function* makeGroupMemoryRepo() {
  * the `group_messages_fts` index the triggers keep), the chats they belong to
  * (`group_chats`), curated facts (`group_facts`) and the legacy fact sheets
  * (`group_fact_sheets`).
- *
- * Transactions live only inside repositories. Never run the bridge, Telegram
- * or an agent inside `withTransaction`: the transaction holds the client's only
- * permit, so it would stall every other query in the process.
  */
 export class GroupMemoryRepo extends Context.Service<
   GroupMemoryRepo,

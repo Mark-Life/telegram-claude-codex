@@ -8,7 +8,6 @@ const SECRET_PATTERNS: readonly RegExp[] = [
   /\b\d{6,}:[A-Za-z0-9_-]{20,}/gu,
 ];
 
-/** Longest error copy kept; anything past this is truncated. */
 const MAX_LENGTH = 240;
 
 /**
@@ -21,9 +20,7 @@ export const clipError = (msg: string) => {
   for (const pattern of SECRET_PATTERNS) {
     redacted = redacted.replace(pattern, "[redacted]");
   }
-  return redacted.length > MAX_LENGTH
-    ? redacted.slice(0, MAX_LENGTH)
-    : redacted;
+  return redacted.slice(0, MAX_LENGTH);
 };
 
 /** Effect's tagged failures carry a string `_tag`; plain errors do not. */
