@@ -324,6 +324,46 @@ export const fitList = <T, R extends object>(
   return cutTo(under);
 };
 
+/** One chat's unread mentions and reactions, as presented messages. */
+export interface UnreadChat<M> {
+  readonly chat: object;
+  readonly mentions: readonly M[];
+  readonly reactions: readonly M[];
+}
+
+/**
+ * `fitList` over whole chats. When even the first is over the cap, its
+ * messages are cut instead, taking both lists in turn.
+ */
+export const fitUnread = <M>(chats: readonly UnreadChat<M>[]) => {
+  const whole = fitList(chats, (kept) => ({ chats: kept }));
+  const [first] = chats;
+  if (first === undefined || whole.chats.length > 0) {
+    return whole;
+  }
+  const { chat, mentions, reactions } = first;
+  const longest = Math.max(mentions.length, reactions.length);
+  const entries = Array.from({ length: longest }, (_, at) => [
+    ...mentions
+      .slice(at, at + 1)
+      .map((message) => ({ mention: true, message })),
+    ...reactions
+      .slice(at, at + 1)
+      .map((message) => ({ mention: false, message })),
+  ]).flat();
+  const listOf = (
+    kept: readonly (typeof entries)[number][],
+    mention: boolean
+  ) =>
+    kept.flatMap((entry) => (entry.mention === mention ? [entry.message] : []));
+  return fitList(entries, (kept) => ({
+    chats: [
+      { chat, mentions: listOf(kept, true), reactions: listOf(kept, false) },
+    ],
+    ...(chats.length > 1 && { truncated: true }),
+  }));
+};
+
 /**
  * The text of one tool answer: compact JSON within the output cap. An answer
  * over the cap that `fitList` could not cut is clipped as text, the last

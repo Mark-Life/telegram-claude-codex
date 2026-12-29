@@ -1,6 +1,7 @@
 import {
   isTaskSessionMode,
   isTaskType,
+  parseTaskFlag,
   nextRunAt,
   scheduleIssue,
 } from "@workspace/db";
@@ -53,9 +54,11 @@ const readFields = (lines: readonly string[]) => {
   return fields;
 };
 
+const FLAG_FIELDS = ["enabled", "raw", "silent"] as const;
+
 /** A header flag; absent means the default the store applies. */
 const readFlag = (raw: string | undefined) =>
-  raw === undefined ? undefined : raw === "true" || raw === "1";
+  raw === undefined ? undefined : parseTaskFlag(raw);
 
 /**
  * What is wrong with a schedule, said plainly: the same check `TaskService`
@@ -103,6 +106,12 @@ export const parseTaskDraft = (body: string): TaskParseResult => {
   const sessionMode = isTaskSessionMode(session) ? session : undefined;
   if (sessionMode === undefined && session !== "fresh") {
     return { ok: false, problem: t().tasks.form.badSession };
+  }
+  const badFlag = FLAG_FIELDS.find(
+    (field) => fields.has(field) && readFlag(fields.get(field)) === undefined
+  );
+  if (badFlag !== undefined) {
+    return { ok: false, problem: t().tasks.form.badFlag(badFlag) };
   }
   const silent = readFlag(fields.get("silent")) === true;
   if (sessionMode === "route" && silent) {

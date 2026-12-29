@@ -27,6 +27,19 @@ export type TaskSessionMode = (typeof TASK_SESSION_MODES)[number];
 export const isTaskSessionMode = (value: string): value is TaskSessionMode =>
   TASK_SESSION_MODES.some((mode) => mode === value);
 
+const BOOL_WORDS: ReadonlyMap<string, boolean> = new Map([
+  ["true", true],
+  ["1", true],
+  ["yes", true],
+  ["false", false],
+  ["0", false],
+  ["no", false],
+]);
+
+/** A yes/no a caller typed, in any case; undefined for any other word. */
+export const parseTaskFlag = (value: string) =>
+  BOOL_WORDS.get(value.toLowerCase());
+
 /** How the last fire ended; `paused` means Executor is waiting for approval. */
 export const TASK_STATUSES = ["error", "ok", "paused"] as const;
 

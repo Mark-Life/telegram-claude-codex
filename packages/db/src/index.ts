@@ -104,6 +104,7 @@ export type {
 export {
   isTaskSessionMode,
   isTaskType,
+  parseTaskFlag,
   TASK_AUTHOR_ENV,
   TASK_AUTHOR_ID_ENV,
   TASK_SESSION_MODES,

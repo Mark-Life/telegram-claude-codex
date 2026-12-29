@@ -72,6 +72,8 @@ export const schedule = {
     empty: "Регулярных дел пока нет.",
     /** What is wrong with a `/task add` form, said plainly. */
     form: {
+      badFlag: (field: string) =>
+        `В поле ${field} может быть true, false, 1, 0, yes или no.`,
       badSession: "В поле session может быть fresh, own или route.",
       badType: "В поле type может быть prompt или script.",
       badZone: (tz: string) =>
