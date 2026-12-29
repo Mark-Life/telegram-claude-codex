@@ -27,6 +27,7 @@ import type { TelegramBusinessMessage } from "./business-reply";
 import type { HandlerDeps } from "./deps";
 import { logRejection, logUnlessTelegram } from "./helpers";
 import { transcribeAudio } from "./messages";
+import { assertWithinUploadCap } from "./uploads";
 
 /** Turns of the Business chat the address judge reads before the owner message. */
 const JUDGE_CONTEXT_MESSAGES = 6;
@@ -233,6 +234,7 @@ const prepareVoice = async (input: {
   let transcriptStatus = input.existing?.transcriptStatus ?? "none";
   if (voiceFileId !== undefined && voiceData === undefined) {
     try {
+      assertWithinUploadCap(input.message.voice?.file_size);
       voiceData = await downloadVoice(input.deps.token, voiceFileId);
       transcriptStatus = "pending";
     } catch {

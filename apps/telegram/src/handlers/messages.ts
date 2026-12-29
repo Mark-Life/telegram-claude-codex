@@ -341,8 +341,8 @@ export const registerMessageHandlers = (
 
   /** The voice note of the message in `ctx`, refused over the upload cap. */
   const downloadVoice = async (ctx: BotContext) => {
+    assertWithinUploadCap(ctx.msg?.voice?.file_size);
     const file = await ctx.getFile();
-    assertWithinUploadCap(file.file_size);
     return await downloadTelegramFile(token, file.file_path);
   };
   /**

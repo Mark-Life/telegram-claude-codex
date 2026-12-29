@@ -43,8 +43,8 @@ const transcribeVoiceForCompose = async (
   ctx: Context,
   messageId: number
 ) => {
+  assertWithinUploadCap(ctx.message?.voice?.file_size);
   const file = await ctx.getFile();
-  assertWithinUploadCap(file.file_size);
   const buffer = await downloadTelegramFile(deps.token, file.file_path);
   return await transcribeVoiceNote({ buffer, ctx, echo: true, messageId });
 };
@@ -70,6 +70,7 @@ const buildComposeMessage = async (
     const filename = message.document.file_name ?? `file_${Date.now()}`;
     const saved = await saveUploadedFile(deps, {
       ctx,
+      fileSize: message.document.file_size,
       filename,
       kind: "document",
     });
@@ -88,6 +89,7 @@ const buildComposeMessage = async (
     const saved = await saveUploadedFile(deps, {
       ctx,
       fileId: largest.file_id,
+      fileSize: largest.file_size,
       filename,
       kind: "photo",
     });
