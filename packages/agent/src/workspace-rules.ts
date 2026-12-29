@@ -1,6 +1,8 @@
-import { readFileSync, realpathSync } from "node:fs";
+import { realpathSync } from "node:fs";
 import { homedir } from "node:os";
 import path from "node:path";
+
+import { readText } from "./pi-account";
 
 /**
  * The user's rules files as text a run is told inline, for a provider whose
@@ -15,18 +17,10 @@ import path from "node:path";
 const MAX_DEPTH = 3;
 
 /** All rules together, imports included, in characters. */
-export const MAX_RULES_CHARS = 40_000;
+const MAX_RULES_CHARS = 40_000;
 
 const IMPORT_LINE = /^\s*@(?<target>\S+)\s*$/u;
 const BLANK_LINES = /\n\s*\n/gu;
-
-const readText = (file: string): string | undefined => {
-  try {
-    return readFileSync(file, "utf-8");
-  } catch {
-    return undefined;
-  }
-};
 
 const realPath = (file: string) => {
   try {

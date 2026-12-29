@@ -70,10 +70,6 @@ export const CONTEXT_NEW_RE = /^context_new:(?<value>\d+)$/u;
 /** Longest quoted slice of the replied-to message added to a prompt. */
 const REPLY_QUOTE_MAX_CHARS = 2000;
 
-/** Escape HTML special characters for Telegram. */
-export const escapeHtml = (text: string) =>
-  text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
-
 /** No-op that swallows errors from best-effort work that is not a Telegram call. */
 export const swallow = () => {
   // Best-effort operations: failures here are non-critical and ignored.

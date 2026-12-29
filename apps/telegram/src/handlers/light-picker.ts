@@ -23,9 +23,6 @@ import { readPiRecents } from "./pi-recents";
  * callback data.
  */
 
-/** The first row of every picker: the bot's own, or the provider's usual. */
-export { OWN } from "../settings/options";
-
 /** pi's models as a light-model picker lists them. */
 const readPiLists = async () => {
   const full = await loadPiModels();

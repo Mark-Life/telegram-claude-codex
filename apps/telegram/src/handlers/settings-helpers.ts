@@ -10,7 +10,7 @@ import type { Choice, HelperPick, OneTurnUse } from "@workspace/agent";
 import { Option } from "effect";
 
 import { t } from "../i18n";
-import { helperOptions } from "../settings/options";
+import { helperOptions, OWN } from "../settings/options";
 import type { ChoicePatch, SettingRefused } from "../settings/service";
 import { effectiveProviders } from "./agent-bridge";
 import {
@@ -23,7 +23,6 @@ import {
 import {
   applyChoice,
   currentModel,
-  OWN,
   piChoices,
   readLightPi,
   renderChoicePicker,

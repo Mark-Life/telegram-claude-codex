@@ -253,16 +253,14 @@ export const settingFields = (provider: ProviderId) => {
   return [...Object.entries(bot), ...Object.entries(fields)];
 };
 
+const BOT_SWITCHES = new Set<string>(
+  Object.values(PROVIDER_SETTINGS).flatMap(({ bot }) => Object.keys(bot))
+);
+
 /** The owner's values the CLI itself reads: the bot's switches left out. */
 export const cliSettings = (owner: OwnerSettings = {}): OwnerSettings =>
   Object.fromEntries(
-    Object.entries(owner).filter(
-      ([key]) =>
-        key !== NATIVE_MEMORY &&
-        key !== NATIVE_SETUP &&
-        key !== SKILL_DESCRIPTIONS &&
-        key !== TASK_OWN_MCP
-    )
+    Object.entries(owner).filter(([key]) => !BOT_SWITCHES.has(key))
   );
 
 /** The control of `key` for `provider`, or undefined when it is not offered. */
@@ -274,10 +272,6 @@ export const settingValues = (
   control: SettingControl
 ): readonly SettingValue[] =>
   control.kind === "toggle" ? [true, false] : control.values;
-
-/** Whether `value` is one `control` offers now. */
-const offers = (control: SettingControl, value: SettingValue) =>
-  settingValues(control).includes(value);
 
 /** A stored row: a JSON object of scalars; anything else reads as empty. */
 const decodeRow = Schema.decodeUnknownOption(
@@ -305,7 +299,7 @@ export const decodeOwnerSettings = (
       const value = Option.getOrUndefined(decodeValue(stored));
       return control !== undefined &&
         value !== undefined &&
-        offers(control, value)
+        settingValues(control).includes(value)
         ? [[key, value] as const]
         : [];
     })

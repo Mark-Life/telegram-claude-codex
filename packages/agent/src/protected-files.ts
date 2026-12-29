@@ -69,7 +69,3 @@ export const protectionOf = async (realPath: string) => {
     ? ("sensitive-name" as const)
     : null;
 };
-
-/** True when a canonical path is one of the bot's protected files. */
-export const isProtectedFile = async (realPath: string) =>
-  (await protectionOf(realPath)) !== null;

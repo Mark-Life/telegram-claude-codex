@@ -29,15 +29,12 @@ export interface ModelPick {
 }
 
 /** Where the message came from; a transcript reads differently from typed text. */
-export const ROUTE_KINDS = [
-  "text",
-  "voice_transcript",
-  "forwarded_content",
-  "attachment",
-  "scheduled_task",
-] as const;
-
-export type RouteKind = (typeof ROUTE_KINDS)[number];
+export type RouteKind =
+  | "text"
+  | "voice_transcript"
+  | "forwarded_content"
+  | "attachment"
+  | "scheduled_task";
 
 /**
  * What the router reads. Everything else the run will see — the helper-script
@@ -244,18 +241,6 @@ const COST_DEMANDS_CARE = LEVEL_1;
 const EFFORT_MEDIUM_ABOVE = 2;
 const EFFORT_HIGH_ABOVE = 2.75;
 
-const EFFORT_BY_LEVEL: readonly (readonly [number, RoutedEffort])[] = [
-  [EFFORT_MEDIUM_ABOVE, "low"],
-  [EFFORT_HIGH_ABOVE, "medium"],
-  [Number.POSITIVE_INFINITY, "high"],
-];
-
-const atOrAbove = <T>(
-  table: readonly (readonly [number, T])[],
-  value: number,
-  fallback: T
-) => table.find(([bound]) => value < bound)?.[1] ?? fallback;
-
 const stepUp = <T>(order: readonly T[], value: T) =>
   order[Math.min(order.indexOf(value) + 1, order.length - 1)] ?? value;
 
@@ -355,17 +340,16 @@ const tierByDifficulty = (scores: RouteScores): ModelTier => {
  */
 const effortFor = (scores: RouteScores): RoutedEffort => {
   const level = Math.max(scores.reasoningDepth, scores.workSize);
-  const effort = atOrAbove(EFFORT_BY_LEVEL, level, "high");
-  if (effort !== "low") {
-    return effort;
+  if (level < EFFORT_MEDIUM_ABOVE) {
+    // Three reasons never to answer at a glance: the step cannot be taken
+    // back, it goes into the database, or it changes software.
+    return scores.costOfError >= COST_DEMANDS_CARE ||
+      scores.needsHeavyConnector >= CONNECTOR_YES ||
+      scores.needsCodeChanges >= YES
+      ? "medium"
+      : "low";
   }
-  // Three reasons never to answer at a glance: the step cannot be taken back,
-  // it goes into the database, or it changes software.
-  return scores.costOfError >= COST_DEMANDS_CARE ||
-    scores.needsHeavyConnector >= CONNECTOR_YES ||
-    scores.needsCodeChanges >= YES
-    ? "medium"
-    : "low";
+  return level < EFFORT_HIGH_ABOVE ? "medium" : "high";
 };
 
 /**

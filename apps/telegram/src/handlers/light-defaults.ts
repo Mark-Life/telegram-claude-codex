@@ -2,9 +2,9 @@ import {
   canRun,
   decodeProviderId,
   getProvider,
+  isModelTier,
   isRoutedEffort,
   isRunnable,
-  MODEL_TIERS,
   piLightModel,
   piRunsLight,
   servesOneTurn,
@@ -14,7 +14,6 @@ import {
 import type {
   EffectiveProviders,
   HelperPick,
-  ModelTier,
   OneTurnUse,
   ProviderId,
   RunAccess,
@@ -71,9 +70,6 @@ export const HELPER_KEYS = {
   },
 } as const satisfies Record<OneTurnUse, ChoiceKeys>;
 
-const isTier = (value: string | undefined): value is ModelTier =>
-  MODEL_TIERS.some((tier) => tier === value);
-
 /** A stored choice as the menu and the resolvers read it. */
 export const parseChoice = (stored: {
   effort: string | undefined;
@@ -90,7 +86,7 @@ export const parseChoice = (stored: {
     models,
     piStored,
     provider: Option.getOrUndefined(decodeProviderId(stored.provider)),
-    tier: isTier(stored.model) ? stored.model : undefined,
+    tier: isModelTier(stored.model) ? stored.model : undefined,
   };
 };
 

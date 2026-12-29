@@ -23,8 +23,6 @@ import { buildMemoryPrompt } from "./rules-prompt";
 import type { RulesInput } from "./rules-prompt";
 import type { PromptLanguage, RunContext, RunOptions } from "./types";
 
-export { MEMORY_FILE } from "./rules-prompt";
-
 /**
  * `packages/agent/scripts`, resolved from this module rather than cwd. The path
  * is injected verbatim into the prompt, so it must survive being run from any
@@ -38,13 +36,6 @@ export const GROUP_MEMORY_MCP_SCRIPT = path.join(
   SCRIPT_DIR,
   "group-memory-mcp.ts"
 );
-
-/**
- * The first words of every block below, per language. A block starts with
- * its opener, so a prompt an older session file kept whole can be split back
- * into the blocks and the request (`splitRunPrompt`).
- */
-export { OPENERS } from "./prompt-copy/run";
 
 /**
  * Openers of blocks a run is no longer told, or told in other words. Kept so

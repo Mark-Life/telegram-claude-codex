@@ -46,7 +46,6 @@ export const CODEX_CAPABILITIES = {
   // Every rollout lives in one `~/.codex/sessions`, which the view leaves out.
   sessionsInView: false,
   telegramAccount: true,
-  thinking: true,
 } as const satisfies ProviderCapabilities & ProviderWiring;
 
 /**

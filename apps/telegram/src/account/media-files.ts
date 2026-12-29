@@ -3,7 +3,7 @@ import { copyFile, mkdir, realpath, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
-import { isInside, isProtectedFile } from "@workspace/agent/protected-files";
+import { isInside, protectionOf } from "@workspace/agent/protected-files";
 import type { AccountMediaKind } from "@workspace/db";
 import type { AppConfig } from "@workspace/env/bot";
 import { dataPath } from "@workspace/env/paths";
@@ -106,7 +106,7 @@ export const checkFile = Effect.fnUntraced(function* (input: {
   );
   const allowed =
     roots.some((root) => isInside(root, source)) &&
-    !(yield* Effect.promise(async () => await isProtectedFile(source)));
+    (yield* Effect.promise(async () => await protectionOf(source))) === null;
   if (!allowed) {
     return yield* badInput(
       `files: ${input.path} may not be sent. Only a file this run made or the user sent, under the working directory or the temp dir, and never one of the bot's own files.`

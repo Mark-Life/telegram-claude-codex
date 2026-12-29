@@ -42,12 +42,6 @@ export const presentPlan = async (
   result: { planPath?: string; provider: ProviderId; sessionId?: string }
 ) => {
   const planPath = result.planPath ?? "";
-  if (planPath.length === 0) {
-    await ctx.reply(t().plan.unreadable, {
-      reply_markup: removedKeyboard,
-    });
-    return;
-  }
   let planContent: string;
   try {
     planContent = readFileSync(planPath, "utf-8");

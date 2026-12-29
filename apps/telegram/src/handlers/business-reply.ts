@@ -243,17 +243,13 @@ const recentContext = async (input: {
   const messages = recent.filter(
     (message) => message.messageId !== input.excludeMessageId
   );
-  const prepared: Promise<BusinessMemoryMessage>[] = [];
-  for (const message of messages) {
-    const needsTranscript =
-      message.voiceFileId !== undefined && message.transcriptStatus !== "ready";
-    prepared.push(
-      needsTranscript
-        ? transcribeStoredVoice(message)
-        : Promise.resolve(message)
-    );
-  }
-  return await Promise.all(prepared);
+  return await Promise.all(
+    messages.map(async (message) =>
+      message.voiceFileId !== undefined && message.transcriptStatus !== "ready"
+        ? await transcribeStoredVoice(message)
+        : message
+    )
+  );
 };
 
 const recordSentAnswer = async (input: {

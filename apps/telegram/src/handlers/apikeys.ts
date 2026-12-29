@@ -25,8 +25,9 @@ import { readHomeTz } from "../reminders/home-tz";
 import { stopApiRunsOfKey } from "../runs/api-run-stops";
 import { runtime } from "../runtime";
 import { sendTo, tgBestEffort } from "../telegram/bridge";
+import { escapeHtml } from "../telegram/format";
 import type { HandlerDeps } from "./deps";
-import { escapeHtml, logRejection } from "./helpers";
+import { logRejection } from "./helpers";
 
 /**
  * `/apikeys`: the owner's and an executor's HTTP API keys, private chat only.
@@ -136,11 +137,7 @@ export const registerApiKeyHandlers = ({
       via: "telegram",
     });
     if (Result.isFailure(issued)) {
-      await ctx.reply(
-        issued.failure.reason === "name"
-          ? t().apiKeys.badName
-          : t().apiKeys.notForYou
-      );
+      await ctx.reply(t().apiKeys.notForYou);
       return;
     }
     const { key, tier, token } = issued.success;

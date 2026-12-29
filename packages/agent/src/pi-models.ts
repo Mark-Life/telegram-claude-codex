@@ -150,7 +150,7 @@ const ownerEnv = () => ({
 });
 
 /** The env a light run or a helper turn hands pi: no provider key in it. */
-const lightEnv = () => ({
+export const lightEnv = () => ({
   ...runEnv({ access: LIGHT_ACCESS, granted: LIGHT_ACCESS, provider: "pi" }),
   ...PI_FIXED_ENV,
 });
@@ -606,8 +606,6 @@ export const piLightModel = (named?: string) =>
 /** pi's thinking levels, which a pattern in `enabledModels` may end in. */
 const THINKING_SUFFIX_RE = /:(?:off|minimal|low|medium|high|xhigh|max)$/iu;
 
-const SPECIAL_RE = /[.+?^${}()|[\]\\]/gu;
-
 /** A pattern of `enabledModels` as a test on `provider/id` or the bare id. */
 const patternTest = (raw: string) => {
   const pattern = raw.replace(THINKING_SUFFIX_RE, "").toLowerCase();
@@ -616,10 +614,11 @@ const patternTest = (raw: string) => {
       model.key.toLowerCase() === pattern ||
       model.key.slice(model.provider.length + 1).toLowerCase() === pattern;
   }
-  const re = new RegExp(
-    `^${pattern.replaceAll(SPECIAL_RE, String.raw`\$&`).replaceAll("*", ".*")}$`,
-    "u"
-  );
+  const source = pattern
+    .split("*")
+    .map((part) => RegExp.escape(part))
+    .join(".*");
+  const re = new RegExp(`^${source}$`, "u");
   return (model: PiModel) =>
     re.test(model.key.toLowerCase()) ||
     re.test(model.key.slice(model.provider.length + 1).toLowerCase());

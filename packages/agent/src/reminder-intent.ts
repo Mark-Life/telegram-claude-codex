@@ -75,9 +75,6 @@ const verdictOf = (
   };
 };
 
-/** What the judge reports when it answered at all. */
-export type ReminderIntent = ReturnType<typeof verdictOf>;
-
 /** `Option.none` means no key or no answer in budget; the caller keeps the scan's result. */
 export const judgeReminderIntent = (text: string) =>
   Effect.map(

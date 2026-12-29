@@ -14,7 +14,7 @@ import {
 import { runAccessFor } from "../access/run-access";
 import { canManageTasks } from "../access/tier";
 import { readToggle } from "../bot-settings";
-import type { ReminderEntry } from "../db";
+import type { GroupMessageFile, ReminderEntry } from "../db";
 import {
   getReminder,
   getReminderByMessage,
@@ -24,6 +24,7 @@ import { promptCopy, t } from "../i18n";
 import { logError } from "../log";
 import { runtime } from "../runtime";
 import { tg } from "../telegram/bridge";
+import { escapeHtml } from "../telegram/format";
 import { threadIdOf } from "../telegram/route";
 import { TranscribeService } from "../transcribe";
 import type { HandlerDeps, PromptRouting, RunPipeline } from "./deps";
@@ -36,10 +37,9 @@ import {
   groupFilesMarker,
   groupFilesPrompt,
 } from "./group-uploads";
-import type { FilesPrompt, GroupFile, GroupUpload } from "./group-uploads";
+import type { FilesPrompt, GroupUpload } from "./group-uploads";
 import {
   buildPromptWithReplyContext,
-  escapeHtml,
   logRejection,
   requireChat,
 } from "./helpers";
@@ -247,7 +247,7 @@ const routingFor = (
 };
 
 /** What a run reads in place of the words a group file came without. */
-const fallbackFor = (files: readonly GroupFile[]) => {
+const fallbackFor = (files: readonly GroupMessageFile[]) => {
   if (files.length === 0 || files.some((file) => file.kind !== "photo")) {
     return files.length === 1
       ? "See the attached file."
@@ -259,7 +259,7 @@ const fallbackFor = (files: readonly GroupFile[]) => {
 };
 
 /** What the sender reads when the files of their own message did not download. */
-const failedTextFor = (files: readonly GroupFile[]) => {
+const failedTextFor = (files: readonly GroupMessageFile[]) => {
   if (files.some((file) => file.kind !== "photo")) {
     return t().uploads.fileFailed;
   }
@@ -267,7 +267,7 @@ const failedTextFor = (files: readonly GroupFile[]) => {
 };
 
 /** File kinds that, sent bare, read as a reaction rather than a request. */
-const REACTION_KINDS: ReadonlySet<GroupFile["kind"]> = new Set([
+const REACTION_KINDS: ReadonlySet<GroupMessageFile["kind"]> = new Set([
   "animation",
   "video",
   "video_note",

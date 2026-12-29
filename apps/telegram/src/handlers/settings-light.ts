@@ -3,14 +3,13 @@ import type { Choice } from "@workspace/agent";
 import { Option } from "effect";
 
 import { t } from "../i18n";
-import { lightOptions } from "../settings/options";
+import { lightOptions, OWN } from "../settings/options";
 import type { ChoicePatch, SettingRefused } from "../settings/service";
 import { effectiveProviders } from "./agent-bridge";
 import { readLightChoice } from "./light-defaults";
 import {
   applyChoice,
   currentModel,
-  OWN,
   piChoices,
   readLightPi,
   renderChoicePicker,

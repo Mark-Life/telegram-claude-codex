@@ -72,7 +72,6 @@ export const PI_CAPABILITIES = {
   },
   sessionsInView: false,
   telegramAccount: true,
-  thinking: true,
 } satisfies ProviderCapabilities & ProviderWiring;
 
 /** pi's thinking levels; it clamps one to what the model offers. */
@@ -193,11 +192,10 @@ const startPi = async (input: {
       scoped: sandbox === undefined,
       secret: mcp?.token,
     });
-    const opened = mcp;
     return {
       close: async () => {
         await rpc.close();
-        await opened?.close();
+        await mcp?.close();
         sandbox?.close();
       },
       rpc,
@@ -212,15 +210,6 @@ const startPi = async (input: {
 const decodeDisposition = Schema.decodeUnknownOption(
   Schema.Struct({ disposition: Schema.String })
 );
-
-/** A command whose failure changes nothing: the child is going anyway. */
-const quietly = async (work: Promise<unknown>) => {
-  try {
-    await work;
-  } catch {
-    // Timed out, or the child is gone.
-  }
-};
 
 /** The session's context figure; none when pi does not answer in time. */
 const readContext = async (
@@ -477,9 +466,11 @@ const run = async function* run(
         ctx.followUps.close();
         // Abandoned mid-run: end the run first, so its commands go with it.
         if (!finished) {
-          await quietly(
-            child.rpc.request({ type: "abort" }, Schema.Unknown, ABORT_GRACE_MS)
-          );
+          await child.rpc
+            .request({ type: "abort" }, Schema.Unknown, ABORT_GRACE_MS)
+            .catch(() => {
+              // Timed out, or the child is gone; it is closed right after.
+            });
         }
         await child.close();
       }

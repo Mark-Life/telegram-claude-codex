@@ -115,7 +115,7 @@ const sandboxArgv = (posture: ViewPosture, view: SandboxView) => {
       !isWithin(view.cwd, secret.path)
   );
   const cwdBind = posture === "workspace-write" ? "--bind" : "--ro-bind";
-  const argv = [
+  return [
     "--die-with-parent",
     "--new-session",
     "--unshare-pid",
@@ -159,7 +159,6 @@ const sandboxArgv = (posture: ViewPosture, view: SandboxView) => {
       value,
     ]),
   ];
-  return argv;
 };
 
 /** The argv that runs `command` in `posture`: `bwrap`, the view's flags and the command. */

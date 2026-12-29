@@ -46,7 +46,7 @@ const TOOLS = {
  * templates, themes or context files, nothing fetched at startup.
  * `--skill` files given after `--no-skills` still load.
  */
-const PI_ISOLATION_FLAGS = [
+export const PI_ISOLATION_FLAGS = [
   "--offline",
   "--no-approve",
   "--no-extensions",
@@ -68,11 +68,10 @@ const PI_ISOLATION_FLAGS = [
 const PI_NATIVE_FLAGS = ["--offline", "--approve", "--no-mcp"] as const;
 
 /**
- * The child's flags, every one fixed rather than left to a default: no
- * discovery of extensions, MCP, skills, templates, themes or context files,
- * project-local files ignored, nothing fetched at startup; with `native`
- * (a full run's own setup), `PI_NATIVE_FLAGS`, skills discovered too. The
- * gate and the tool list hold either way.
+ * The child's flags, every one fixed rather than left to a default:
+ * `PI_ISOLATION_FLAGS`, which also ignore project-local files, or with
+ * `native` (a full run's own setup) `PI_NATIVE_FLAGS`. The gate and the
+ * tool list hold either way.
  * `skills` are the files of the bot's skills the run loads, one by one.
  * `session` is the id to keep or resume, or absent for a throwaway one.
  * `mcp` are the `--tools` entries of the run's MCP servers, which load
@@ -170,8 +169,6 @@ const KILL_AFTER_MS = 3000;
 /** Then the child's pipes are no longer waited for. */
 const GIVE_UP_MS = 4500;
 
-const CARRIAGE_RETURN = /\r$/u;
-
 /** The child's fd the MCP extension reads the run's token from. */
 const SECRET_FD = 3;
 
@@ -195,13 +192,10 @@ export const openPiRpc = (launch: {
     cwd: launch.cwd,
     env: scope?.env ?? launch.env,
     onExit: scope?.stop,
-    stderr: "pipe",
-    stdin: "pipe",
     stdio:
       launch.secret === undefined
         ? ["pipe", "pipe", "pipe"]
         : ["pipe", "pipe", "pipe", "pipe"],
-    stdout: "pipe",
   });
   if (launch.secret !== undefined) {
     const secretFd = proc.stdio[SECRET_FD];
@@ -263,9 +257,7 @@ export const openPiRpc = (launch: {
   };
 
   const take = (line: string) => {
-    const raw = Option.getOrUndefined(
-      decodeJson(line.replace(CARRIAGE_RETURN, ""))
-    );
+    const raw = Option.getOrUndefined(decodeJson(line));
     const typed = Option.getOrUndefined(decodeType(raw));
     if (typed === undefined) {
       return;

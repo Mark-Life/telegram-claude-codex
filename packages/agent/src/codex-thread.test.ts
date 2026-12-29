@@ -7,7 +7,7 @@ import {
   codexOptions,
   threadOptions,
 } from "./codex-thread";
-import { MEMORY_FILE } from "./run-prompt";
+import { MEMORY_FILE } from "./rules-prompt";
 import { LIGHT_ACCESS, OWNER_ACCESS } from "./types";
 import type { RunAccess, RunOptions } from "./types";
 

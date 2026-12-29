@@ -2,8 +2,8 @@ import {
   AUTO_MODEL,
   decodeProviderId,
   DEFAULT_MODEL,
+  isModelTier,
   isRoutedEffort,
-  MODEL_TIERS,
 } from "@workspace/agent";
 import type { ModelTier, ProviderId, RoutedEffort } from "@workspace/agent";
 import { SettingsRepo, UserSettingsRepo } from "@workspace/db";
@@ -56,14 +56,11 @@ export const piModelOf = (stored: StoredSettings) => {
 /** One person's settings by key, as `UserSettingsRepo.all` reads them. */
 export type StoredSettings = ReadonlyMap<UserSettingKey, string>;
 
-const isTier = (value: string): value is ModelTier =>
-  MODEL_TIERS.some((tier) => tier === value);
-
 const parseModel = (raw: string | undefined): ModelDefault | undefined => {
   if (raw === AUTO || raw === PROVIDER_DEFAULT) {
     return raw;
   }
-  return raw !== undefined && isTier(raw) ? raw : undefined;
+  return isModelTier(raw) ? raw : undefined;
 };
 
 const parseEffort = (raw: string | undefined): EffortDefault | undefined => {

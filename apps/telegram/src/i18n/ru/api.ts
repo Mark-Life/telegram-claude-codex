@@ -3,8 +3,6 @@ export const api = {
   apiKeys: {
     askName:
       "Как назвать ключ? Пришлите название одним сообщением, например «ChatGPT» или «Почта». До 64 символов.",
-    badName:
-      "Название должно быть одной строкой до 64 символов. Нажмите «Новый ключ» ещё раз.",
     cancelled: "Ключ не создан.",
     create: "Новый ключ",
     created: (input: { minutes: number; name: string; token: string }) =>

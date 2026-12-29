@@ -18,8 +18,8 @@ import {
 import { t } from "../i18n";
 import { tgBestEffort } from "../telegram/bridge";
 import { syncPrivateCommands } from "../telegram/commands";
+import { escapeHtml } from "../telegram/format";
 import type { HandlerDeps } from "./deps";
-import { escapeHtml } from "./helpers";
 import { recordUserMutation } from "./user-event";
 
 /**

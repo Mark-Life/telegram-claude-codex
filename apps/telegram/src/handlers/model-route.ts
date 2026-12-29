@@ -57,13 +57,6 @@ export interface RoutedRun {
   unstored?: true;
 }
 
-/**
- * The slug for a tier, or the fallback tier's, or — if the provider declares
- * no tier at all — nothing, which leaves the provider's default in place.
- */
-const slugFor = (provider: ProviderId, tier: ModelTier) =>
-  tierModel(provider, tier) ?? tierModel(provider, ROUTER_FALLBACK.tier);
-
 /** The owner's `min_model`, read now; a failed read is the default floor. */
 const minTier = Effect.tryPromise(
   async () => await readCached("min_model")
@@ -151,7 +144,7 @@ const pickFor = (input: {
     wanted.models[provider] ??
     (tier === undefined || tier === PROVIDER_DEFAULT
       ? defaultSlug(provider)
-      : slugFor(provider, tier));
+      : tierModel(provider, tier));
   const level = wanted.effort === AUTO ? routed?.effort : wanted.effort;
   const effort =
     kept.effort ??

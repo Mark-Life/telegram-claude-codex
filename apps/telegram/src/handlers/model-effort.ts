@@ -106,6 +106,16 @@ const piFallback = async (state: {
 
 type RouteState = Awaited<ReturnType<typeof routeStateFor>>;
 
+/** The label of the button that leaves `half` without a pick. */
+const noOverrideFor = async (state: RouteState, half: "effort" | "model") =>
+  noOverrideLabel(
+    await routedFor({
+      half,
+      provider: state.activeProvider,
+      userId: state.userId,
+    })
+  );
+
 /** Store a pi model as the conversation's pick, and as a recent one. */
 const setPiPick = async (state: RouteState, model: string | undefined) => {
   const pick = await resolveThreadPick(state);
@@ -295,13 +305,7 @@ export const registerModelEffortHandlers = ({ bot }: HandlerDeps) => {
     await rememberThreadPick(state, { ...pick, model });
     const label =
       chosen === AUTO_MODEL
-        ? noOverrideLabel(
-            await routedFor({
-              half: "model",
-              provider: state.activeProvider,
-              userId: state.userId,
-            })
-          )
+        ? await noOverrideFor(state, "model")
         : modelLabel(choice);
     await ctx.answerCallbackQuery({ text: t().model.modelToast(label) });
     await ctx.editMessageText(t().model.modelSet(label));
@@ -331,13 +335,7 @@ export const registerModelEffortHandlers = ({ bot }: HandlerDeps) => {
       return;
     }
     const current = pick.effort ?? AUTO_EFFORT;
-    const noOverride = noOverrideLabel(
-      await routedFor({
-        half: "effort",
-        provider: state.activeProvider,
-        userId: state.userId,
-      })
-    );
+    const noOverride = await noOverrideFor(state, "effort");
     const keyboard = new InlineKeyboard();
     keyboard
       .text(
@@ -368,13 +366,7 @@ export const registerModelEffortHandlers = ({ bot }: HandlerDeps) => {
       chosen === AUTO_EFFORT
         ? {
             id: AUTO_EFFORT,
-            label: noOverrideLabel(
-              await routedFor({
-                half: "effort",
-                provider: state.activeProvider,
-                userId: state.userId,
-              })
-            ),
+            label: await noOverrideFor(state, "effort"),
           }
         : await effortChoice(state, model, chosen);
     if (!choice) {

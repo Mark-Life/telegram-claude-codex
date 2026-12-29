@@ -167,14 +167,12 @@ export const registerReminderHandlers = ({ bot, defaultTz }: HandlerDeps) => {
     const prompt = await ctx.reply(t().reminders.askNewDue(reminder.id), {
       reply_markup: { force_reply: true, selective: true },
     });
-    if (ctx.chat) {
-      await setReminderDestination({
-        chatId: ctx.chat.id,
-        id: reminder.id,
-        messageId: prompt.message_id,
-        threadId: reminder.threadId,
-      });
-    }
+    await setReminderDestination({
+      chatId: prompt.chat.id,
+      id: reminder.id,
+      messageId: prompt.message_id,
+      threadId: reminder.threadId,
+    });
     await ctx.editMessageReplyMarkup({
       reply_markup: reminderButtons(reminder.id),
     });

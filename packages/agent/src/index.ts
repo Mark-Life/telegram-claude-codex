@@ -253,10 +253,6 @@ export const supportsCompaction = (providerId: ProviderId) =>
 export const getModels = (providerId: ProviderId) =>
   getProvider(providerId).models();
 
-/** Get a provider's selectable reasoning-effort levels */
-export const getEffortLevels = (providerId: ProviderId) =>
-  getProvider(providerId).effortLevels;
-
 /** The levels `model` takes on a provider; empty when it sets none. */
 export const getEffortLevelsFor = (
   providerId: ProviderId,
@@ -265,10 +261,6 @@ export const getEffortLevelsFor = (
   const provider = getProvider(providerId);
   return provider.effortLevelsFor?.(model) ?? provider.effortLevels;
 };
-
-/** Get a provider's default reasoning-effort id (used when the user has not chosen) */
-export const getDefaultEffort = (providerId: ProviderId) =>
-  getProvider(providerId).defaultEffort;
 
 /**
  * The provider slug a routed tier runs on, clamped to the nearest tier it
@@ -286,12 +278,7 @@ export {
   turnCount,
   waitForTurnsIdleFor,
 } from "./agent-turns";
-export type {
-  LiveTurn,
-  TurnChange,
-  TurnKind,
-  TurnOutcome,
-} from "./agent-turns";
+export type { LiveTurn, TurnChange } from "./agent-turns";
 export { continuationPrompt } from "./claude-background";
 export * from "./errors";
 export * from "./model-router";
@@ -304,7 +291,6 @@ export {
   piFavourites,
   piLightList,
   piLightModel,
-  piModelList,
   piRunsLight,
   searchPiModels,
 } from "./pi-models";
@@ -319,8 +305,8 @@ export {
   settingValues,
 } from "./provider-settings";
 export type { SettingControl, SettingValue } from "./provider-settings";
-export { BOT_RELIED_TOOLS, claudeDeniedBotTools } from "./claude-denies";
-export type { BotReliedTool, DeniedTool } from "./claude-denies";
+export { claudeDeniedBotTools } from "./claude-denies";
+export type { DeniedTool } from "./claude-denies";
 export {
   EXECUTE_MAX_CODE_CHARS,
   readExecutorTarget,

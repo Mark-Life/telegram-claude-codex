@@ -13,7 +13,7 @@
     "./protected-files": "./src/protected-files.ts",
     "./prompts": "./src/prompts.ts",
     "./group-memory-tools": "./scripts/lib/group-memory-tools.ts",
-    "./prompt-copy": "./src/prompt-copy/index.ts"
+    "./prompt-copy": "./src/prompt-copy/turn.ts"
   },
   "scripts": {
     "test": "bun test",

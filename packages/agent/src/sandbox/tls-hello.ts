@@ -57,16 +57,13 @@ const findEntry = (
   wanted: number
 ) => {
   const entries = cursor(list, 0, list.length);
-  let found: Buffer | undefined;
   for (;;) {
     const type = entries.uint(tagSize);
     const body = entries.vector(U16);
     if (type === undefined || body === undefined || type === wanted) {
-      found = type === wanted ? body : undefined;
-      break;
+      return type === wanted ? body : undefined;
     }
   }
-  return found;
 };
 
 /** The `host_name` entry of a `server_name` extension body. */
