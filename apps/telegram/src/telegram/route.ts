@@ -39,7 +39,7 @@ export const requireRoute = (ctx: Context) => {
 
 /**
  * Payload fields that keep an outgoing message inside the topic it answers.
- * `ctx.reply` and the bridge's `sendTo`/`sendRichTo` add them by themselves;
+ * `ctx.reply` and the bridge's `sendTo` add them by themselves;
  * every raw `tg`/`use` call that targets a chat needs this.
  */
 export const threadOpts = (route: Route) =>

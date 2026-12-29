@@ -140,10 +140,8 @@ export const createAgentStatus = (
     Effect.gen(function* () {
       live.delete(liveKey(route.chatId, id));
       yield* unpin(id);
-      if (messageId === id) {
-        messageId = undefined;
-        drawn = "";
-      }
+      messageId = undefined;
+      drawn = "";
     });
 
   /** Send the board, or edit it in; a failed live edit waits for the next. */

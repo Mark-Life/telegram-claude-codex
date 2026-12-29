@@ -132,6 +132,3 @@ export const createScheduler = ({ fire, list }: SchedulerDeps) => {
 
   return { fire, jobIds, nextRun, refresh, reload, stop } as const;
 };
-
-/** The running cron loop, as the handlers and the entrypoint see it. */
-export type TaskScheduler = ReturnType<typeof createScheduler>;

@@ -10,13 +10,7 @@ import type { Route } from "./route";
 import { sendRichSafe } from "./send";
 import type { SendArgs } from "./send";
 import { TelegramBot } from "./telegram-bot";
-import type {
-  RichDraft,
-  RichMessage,
-  SendMessageOther,
-  SendRichOther,
-  UseOptions,
-} from "./telegram-bot";
+import type { SendMessageOther, UseOptions } from "./telegram-bot";
 
 /**
  * The TelegramBot service as Promises, for code that is still a grammy closure
@@ -31,9 +25,6 @@ import type {
  *   changes nothing for the user; its failure logs at debug unless told
  *   otherwise.
  */
-
-/** The bot handle, for bootstrap code that wires grammy (`bot`, `botId`). */
-export const getTelegramBot = async () => await runtime.runPromise(TelegramBot);
 
 /** One outbound call; rejects with `TelegramBotError`. */
 export const tg = async <A>(
@@ -83,34 +74,6 @@ export const sendNotice = async (input: {
     )
   );
 
-/** Send a rich message into a route, topic included; rejects on failure. */
-export const sendRichTo = async (
-  route: Route,
-  input: RichMessage,
-  other?: SendRichOther
-) =>
-  await runtime.runPromise(
-    TelegramBot.use((bot) => bot.sendRichTo(route, input, other))
-  );
-
-/**
- * Stream a rich draft into a route; never retried, never rejects. Resolves
- * whether the draft landed.
- */
-export const sendRichDraftTo = async (
-  route: Route,
-  draftId: number,
-  input: RichDraft
-): Promise<boolean> =>
-  await runtime.runPromise(
-    TelegramBot.use((bot) =>
-      bot.sendRichDraftTo(route, draftId, input).pipe(
-        // A draft is superseded by the next one; logged at debug by the service.
-        Effect.orElseSucceed(() => false)
-      )
-    )
-  );
-
 /**
  * Persist a rich message, plain text when Telegram rejects its markup; rejects
  * with `TelegramBotError` otherwise.
@@ -129,8 +92,4 @@ export const sendRichMarkdown = async ({
   await safeSendRichMessage({ input: { markdown: markdown || "..." }, route });
 
 export { TelegramBotError } from "./telegram-bot";
-export type {
-  RetryPolicy,
-  TelegramBotReason,
-  UseOptions,
-} from "./telegram-bot";
+export type { RetryPolicy } from "./telegram-bot";

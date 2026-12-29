@@ -21,33 +21,23 @@ export interface BotState {
 
 const STATE_FILE = path.join(DATA_DIR, "state.json");
 
-/** Decoders for the untrusted on-disk state file: every field is read on its own
- * so one bad value degrades that field alone, never the whole file. */
-const decodeRecord = Schema.decodeUnknownOption(
-  Schema.Record(Schema.String, Schema.Unknown)
+const decodeState = Schema.decodeUnknownOption(
+  Schema.Struct({ activeProject: Schema.String })
 );
-const decodeString = Schema.decodeUnknownOption(Schema.String);
 
 /**
  * Best-effort operational event. Bridged through the runtime so it flows to the
- * configured logger; a logging fault must never abort a state read or write, so
- * the whole call is guarded.
+ * configured logger.
  */
 const logEvent = (fields: Record<string, string | number>) => {
-  try {
-    runtime.runFork(Effect.logInfo("state").pipe(Effect.annotateLogs(fields)));
-  } catch {
-    // best-effort: never let observability break persistence
-  }
+  runtime.runFork(Effect.logInfo("state").pipe(Effect.annotateLogs(fields)));
 };
 
 /** Parse + normalize the persisted state, throwing only on genuine corruption. */
 const parseState = (text: string) => {
-  const record = decodeRecord(JSON.parse(text));
-
   const activeProject = Option.getOrElse(
     Option.filter(
-      Option.flatMap(record, (r) => decodeString(r.activeProject)),
+      Option.map(decodeState(JSON.parse(text)), (s) => s.activeProject),
       existsSync
     ),
     () => ""
@@ -125,7 +115,6 @@ export const loadPersistedState = () => {
   return state;
 };
 
-/** Persist the active project atomically. */
 const saveState = (state: BotState) => {
   mkdirSync(DATA_DIR, { recursive: true });
   const { bytes, durationMs } = writeJsonAtomic(STATE_FILE, {
@@ -134,7 +123,6 @@ const saveState = (state: BotState) => {
   logEvent({ bytes, durationMs, event: "state.save" });
 };
 
-/** Set active project and persist. */
 export const setActiveProject = (state: BotState, projectPath: string) => {
   state.activeProject = projectPath;
   saveState(state);

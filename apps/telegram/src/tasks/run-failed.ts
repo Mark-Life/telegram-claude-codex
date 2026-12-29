@@ -11,7 +11,7 @@ import { Schema } from "effect";
  * its task was retyped or moved to another chat, `shutdown` the bot is
  * stopping.
  */
-export const TaskRunEndSchema = Schema.Literals([
+const TaskRunEndSchema = Schema.Literals([
   "busy",
   "cut",
   "error",

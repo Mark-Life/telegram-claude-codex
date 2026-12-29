@@ -695,7 +695,9 @@ const make = Effect.gen(function* make() {
       const file = fileOf(first);
       const send: Record<
         AccountMediaKind,
-        (api: typeof telegram.api) => Promise<{ readonly message_id: number }>
+        (
+          api: typeof telegram.bot.api
+        ) => Promise<{ readonly message_id: number }>
       > = {
         audio: async (api) => await api.sendAudio(chatId, file, other),
         document: async (api) => await api.sendDocument(chatId, file, other),

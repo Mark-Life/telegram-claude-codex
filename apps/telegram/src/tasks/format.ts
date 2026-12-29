@@ -139,7 +139,6 @@ export const describeNextRun = (task: TaskEntry, from?: Date) => {
       });
 };
 
-/** The last fire, as one short phrase. */
 const describeLastRun = (task: TaskEntry) =>
   task.lastStatus === undefined || task.lastRunAt === undefined
     ? t().tasks.list.neverRan

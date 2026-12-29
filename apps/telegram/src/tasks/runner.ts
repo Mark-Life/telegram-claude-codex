@@ -11,7 +11,7 @@ import { Option, Schema } from "effect";
 import { t } from "../i18n";
 import { withDetail } from "../telegram/errors";
 import type { RouteRunEnd } from "./route-run";
-import { TaskRunEndSchema } from "./run-failed";
+import { TaskRunFailed } from "./run-failed";
 import type { TaskRunEnd } from "./run-failed";
 
 /**
@@ -86,13 +86,6 @@ export interface RunnerDeps {
 
 /** Indentation of a structured result rendered as JSON. */
 const JSON_INDENT = 2;
-
-/**
- * Exact script output that records a successful run without notifying, or,
- * for a gated script, without a model run: the bot's one `SKIP_OUTPUT`,
- * which an API run under `agent` delivery answers too.
- */
-export const TASK_SKIP_OUTPUT = SKIP_OUTPUT;
 
 /** The longest prompt a gated script may hand its model run. */
 const GATED_PROMPT_MAX_CHARS = 100_000;
@@ -192,16 +185,8 @@ const abandonedFire = (reason: string): TaskOutcome => ({
  */
 const ranInRoute = (task: TaskEntry, ran: RouteRunEnd): TaskOutcome => {
   if ("abandoned" in ran) {
-    const abandoned: TaskOutcome = {
-      abandoned: true,
-      reason: ran.abandoned,
-      status: "ok",
-      text: "",
-    };
-    if (ran.rebound === true) {
-      abandoned.rebound = true;
-    }
-    return abandoned;
+    const gone = abandonedFire(ran.abandoned);
+    return ran.rebound === true ? { ...gone, rebound: true } : gone;
   }
   if ("refused" in ran) {
     return {
@@ -234,14 +219,6 @@ const ranInRoute = (task: TaskEntry, ran: RouteRunEnd): TaskOutcome => {
   }
   return failed;
 };
-
-/** A `TaskRunFailed` as it reaches the runner, read by shape. */
-const decodeRunFailed = Schema.decodeUnknownOption(
-  Schema.Struct({
-    _tag: Schema.Literal("TaskRunFailed"),
-    end: Schema.optional(TaskRunEndSchema),
-  })
-);
 
 /**
  * A failure a retry would not mend, told at once: the owner stopped it (they
@@ -297,7 +274,8 @@ const firePrompt = async (
       ? ranInRoute(task, await deps.runRoute(task, prompt))
       : answered(task, await deps.runPrompt(task, prompt));
   } catch (error) {
-    const end = Option.getOrUndefined(decodeRunFailed(error))?.end ?? "error";
+    const end =
+      (error instanceof TaskRunFailed ? error.end : undefined) ?? "error";
     return FAILED_RUN[end](task, messageOf(error));
   }
 };
@@ -319,7 +297,7 @@ const fireScript = async (task: TaskEntry, deps: RunnerDeps) => {
       text: titled(task, pausedNotice(outcome)),
     };
   }
-  if (outcome.text.trim() === TASK_SKIP_OUTPUT) {
+  if (outcome.text.trim() === SKIP_OUTPUT) {
     return { status: "ok" as const, text: "" };
   }
   const body = executionBody(outcome);
@@ -400,7 +378,7 @@ const gateOf = (outcome: Extract<ExecutionOutcome, { kind: "ok" }>) => {
  * with no model, and only when it hands back a prompt does the model run on
  * it, in the task's own session or its chat's. Its output is never
  * prettified or sent as it is: the run's answer is the report. Empty output,
- * `TASK_SKIP_OUTPUT` or a state with no prompt is a quiet, successful fire.
+ * `SKIP_OUTPUT` or a state with no prompt is a quiet, successful fire.
  */
 const fireGated = async (
   task: TaskEntry,
@@ -440,7 +418,7 @@ const fireGated = async (
       gated: true,
     };
   }
-  if (prompt.length === 0 || prompt === TASK_SKIP_OUTPUT) {
+  if (prompt.length === 0 || prompt === SKIP_OUTPUT) {
     return { ...scriptState, gated: true, status: "ok", text: "" };
   }
   if (prompt.length > GATED_PROMPT_MAX_CHARS) {

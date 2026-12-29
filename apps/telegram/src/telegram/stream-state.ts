@@ -5,9 +5,9 @@ import {
   DRAFT_INTERVAL_MS,
   formatFooter,
   MAX_MSG_LENGTH,
-  MIN_CHUNK_FILL_RATIO,
   renderThinking,
   renderToolsHtml,
+  splitText,
 } from "./format";
 import type { StreamResult } from "./format";
 import type { RenderPolicy } from "./render-policy";
@@ -121,13 +121,8 @@ export const flushText = (s: StreamCtx, final = false) =>
     }
 
     if (s.accumulated.length > MAX_MSG_LENGTH) {
-      const cutPoint = s.accumulated.lastIndexOf("\n", MAX_MSG_LENGTH);
-      const splitAt =
-        cutPoint > MAX_MSG_LENGTH * MIN_CHUNK_FILL_RATIO
-          ? cutPoint
-          : MAX_MSG_LENGTH;
-      const chunk = s.accumulated.slice(0, splitAt);
-      s.accumulated = s.accumulated.slice(splitAt);
+      const [chunk = ""] = splitText(s.accumulated);
+      s.accumulated = s.accumulated.slice(chunk.length);
       yield* sendRichSafe({ input: { markdown: chunk }, route: s.route });
       s.textPersisted = true;
     }
@@ -139,9 +134,7 @@ export const flushText = (s: StreamCtx, final = false) =>
 
 /** Stream the current tool lines as a draft */
 export const flushTools = (s: StreamCtx) =>
-  s.toolLines.length === 0
-    ? Effect.void
-    : sendDraft(s, { html: renderToolsHtml(s.toolLines) });
+  sendDraft(s, { html: renderToolsHtml(s.toolLines) });
 
 /** Stream the accumulated thinking text as a draft */
 export const flushThinking = (s: StreamCtx, final = false) =>
