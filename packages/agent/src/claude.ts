@@ -23,7 +23,6 @@ import {
   mapCompactMessage,
 } from "./claude-events";
 import type { ClaudeCompactState, ClaudeRunState } from "./claude-events";
-import { claudeLog } from "./claude-log";
 import { openClaudeMcp } from "./claude-mcp-proxy";
 import type { ClaudeMcp } from "./claude-mcp-proxy";
 import {
@@ -56,6 +55,7 @@ import { claudeUsage } from "./claude-usage";
 import { AgentInterrupted, ProviderCrashed } from "./errors";
 import type { FollowUps } from "./follow-ups";
 import type { GroupMemoryChat } from "./group-memory-server";
+import { claudeLog } from "./log-sink";
 import { runEnv } from "./run-env";
 import { runKeyOf } from "./run-registry";
 import { claudeStateRoots } from "./state-roots";

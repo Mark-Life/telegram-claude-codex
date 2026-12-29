@@ -8,15 +8,11 @@
 // owner's own id is refused: the owner tier is `ALLOWED_USER_ID`'s, never the
 // db's. That guards honest runs only: an executor's run has the whole machine.
 
-import { appendFile, mkdir } from "node:fs/promises";
-import { hostname } from "node:os";
-import path from "node:path";
-
 import { isStoredTier, taskStampFromEnv, UsersRepo } from "@workspace/db";
-import { DATA_DIR } from "@workspace/env/paths";
 import { Console, Effect, Option } from "effect";
 
 import { COMMAND_INDEX, readFlag, refuse, runDbCli } from "./lib/db-cli";
+import { appendLedger } from "./lib/ledger";
 
 const USAGE = [
   "Usage:",
@@ -68,38 +64,13 @@ const byOther = (argv: readonly string[]) => {
   return by === ownerId() ? "" : ` Changed by ${by}.`;
 };
 
-/**
- * Append the mutation to the shared wide-event ledger. The bot writes the same
- * shape from `observability.ts`; this is the CLI's copy so a change made
- * through codex is auditable too. Best-effort — the mutation is already done.
- */
 const logMutation = (entry: {
   action: "grant" | "revoke" | "set_tier";
   addedBy: number;
   targetUserId: number;
   tier: string | null;
   username: string | null;
-}) => {
-  const file = path.resolve(
-    DATA_DIR,
-    process.env.TG_LOG_FILE ?? "events.jsonl"
-  );
-  const line = `${JSON.stringify({
-    ...entry,
-    actor: "cli",
-    event: "telegram.user",
-    host: hostname(),
-    ts: new Date().toISOString(),
-    version: "cli",
-  })}\n`;
-  return Effect.tryPromise(async () => {
-    await mkdir(path.dirname(file), { recursive: true });
-    await appendFile(file, line);
-  }).pipe(
-    // The ledger is best-effort; never fail a mutation over it.
-    Effect.ignore
-  );
-};
+}) => appendLedger("telegram.user", entry);
 
 /** Tell the owner what changed, the same way the send-file helper reports. */
 const notifyOwner = (text: string) => {

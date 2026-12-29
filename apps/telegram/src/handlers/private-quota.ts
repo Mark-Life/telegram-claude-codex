@@ -1,8 +1,8 @@
 import { accessOf } from "../access/context";
 import type { BotContext } from "../access/context";
 import {
-  privateQuotaRefusalText,
   privateUsageMilestone,
+  quotaRefusalText,
   readLimits,
   takePrivateRun,
 } from "../access/rate-limit";
@@ -70,7 +70,11 @@ export const chargePrivateRun = async (ctx: BotContext, ownerId: number) => {
   if (!verdict.ok) {
     charged.delete(ctx);
     await ctx.reply(
-      privateQuotaRefusalText({ scope: verdict.scope, userLimit: limits.user })
+      quotaRefusalText({
+        scope: verdict.scope,
+        surface: "private",
+        userLimit: limits.user,
+      })
     );
     return false;
   }

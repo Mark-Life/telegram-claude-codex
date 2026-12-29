@@ -1,7 +1,7 @@
 import { Effect, Stream } from "effect";
 
 import { narrowAccess } from "./access-narrow";
-import { compactSpec, foldCompactEvents } from "./compact";
+import { foldCompactEvents } from "./compact";
 import type { InterruptReason } from "./errors";
 import { getProvider } from "./registry";
 import { RunRegistry } from "./run-registry";
@@ -162,7 +162,7 @@ export const compactAgent = (providerId: ProviderId, requested: RunOptions) =>
       return declined;
     }
     const { events } = yield* streamRun(
-      compactSpec(provider.id, provider.compact),
+      { id: provider.id, run: provider.compact },
       opts
     );
     const outcome = yield* foldCompactEvents(events);

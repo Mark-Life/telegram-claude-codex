@@ -10,7 +10,7 @@ import {
   Stream,
 } from "effect";
 
-import { compactSpec, foldCompactEvents } from "./compact";
+import { foldCompactEvents } from "./compact";
 import { listProviders } from "./registry";
 import { RunRegistry, startRun } from "./run-registry";
 import { OWNER_ACCESS } from "./types";
@@ -150,7 +150,7 @@ describe("compaction driven through the run registry", () => {
         };
         const opts = makeOpts(5001);
         const run = await rt.runPromise(
-          startRun(compactSpec("codex", compact), opts)
+          startRun({ id: "codex", run: compact }, opts)
         );
         const outcome = await foldRun(rt, run);
         expect(outcome).toEqual({
@@ -180,7 +180,7 @@ describe("compaction driven through the run registry", () => {
             throw new Error("session file vanished");
           };
         const run = await rt.runPromise(
-          startRun(compactSpec("codex", compact), makeOpts(5003))
+          startRun({ id: "codex", run: compact }, makeOpts(5003))
         );
         expect(await foldRun(rt, run)).toEqual({
           kind: "compact_failed",

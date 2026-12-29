@@ -137,7 +137,6 @@ const EXEMPT = { ok: true, used: 0 } as const satisfies QuotaVerdict;
 export const takeGroupRun = async (input: {
   consume?: (request: QuotaRequest) => Promise<QuotaVerdict>;
   limits: DailyLimits;
-  now?: number;
   tier: Tier;
   userId: number;
 }): Promise<QuotaVerdict> => {
@@ -146,7 +145,7 @@ export const takeGroupRun = async (input: {
   }
   const consume = input.consume ?? consumeRunQuota;
   return await consume({
-    day: dayKey(input.now),
+    day: dayKey(),
     globalLimit: input.limits.total,
     userId: input.userId,
     userLimit: input.limits.user,
@@ -159,18 +158,15 @@ export const takeGroupRun = async (input: {
  * Owner and executor are exempt: their runs are the point of the bot.
  */
 export const takePrivateRun = async (input: {
-  consume?: (request: QuotaRequest) => Promise<QuotaVerdict>;
   limits: DailyLimits;
-  now?: number;
   tier: Tier;
   userId: number;
 }): Promise<QuotaVerdict> => {
   if (isOperator(input.tier)) {
     return EXEMPT;
   }
-  const consume = input.consume ?? consumeRunQuota;
-  return await consume({
-    day: `private:${dayKey(input.now)}`,
+  return await consumeRunQuota({
+    day: `private:${dayKey()}`,
     globalLimit: input.limits.total,
     userId: input.userId,
     userLimit: input.limits.user,
@@ -198,20 +194,14 @@ export const privateUsageMilestone = (input: {
     : undefined;
 };
 
-/** What a user is told when a group budget refuses their run. */
+/** What a user is told when a group or private-chat budget refuses a run. */
 export const quotaRefusalText = (input: {
   scope: "global" | "user";
+  surface: "group" | "private";
   userLimit: number;
-}) =>
-  input.scope === "user"
-    ? t().quota.userSpent(input.userLimit)
-    : t().quota.groupsSpent;
-
-/** What a user is told when their private-chat budget refuses a run. */
-export const privateQuotaRefusalText = (input: {
-  scope: "global" | "user";
-  userLimit: number;
-}) =>
-  input.scope === "user"
-    ? t().quota.userSpent(input.userLimit)
-    : t().quota.allSpent;
+}) => {
+  if (input.scope === "user") {
+    return t().quota.userSpent(input.userLimit);
+  }
+  return input.surface === "group" ? t().quota.groupsSpent : t().quota.allSpent;
+};

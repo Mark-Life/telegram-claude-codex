@@ -1,4 +1,9 @@
-import { apiKeyHint, isApiKeyName, TOKEN_MESSAGE_MINUTES } from "@workspace/db";
+import {
+  apiKeyHint,
+  canHoldApiKey,
+  isApiKeyName,
+  TOKEN_MESSAGE_MINUTES,
+} from "@workspace/db";
 import type { ApiKeyEntry } from "@workspace/db";
 import { AppConfig } from "@workspace/env/bot";
 import { Option, Redacted, Result } from "effect";
@@ -7,7 +12,6 @@ import { InlineKeyboard } from "grammy";
 import { syncAccessSnapshot } from "../access/audit";
 import { accessOf } from "../access/context";
 import type { BotContext } from "../access/context";
-import { canHoldApiKey } from "../access/tier";
 import { recordApiEvent } from "../api/ledger";
 import type { ApiEventInput } from "../api/ledger";
 import {

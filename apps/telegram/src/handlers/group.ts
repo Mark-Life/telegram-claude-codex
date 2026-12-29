@@ -232,7 +232,11 @@ export const shouldAnswerInGroup = async (
     return true;
   }
   await ctx.reply(
-    quotaRefusalText({ scope: verdict.scope, userLimit: limits.user })
+    quotaRefusalText({
+      scope: verdict.scope,
+      surface: "group",
+      userLimit: limits.user,
+    })
   );
   return false;
 };

@@ -127,9 +127,6 @@ const refusalOf = (error: SettingRefused) => {
   }
 };
 
-/** A read: a db failure is the server's, never the caller's. */
-const readOf = <A, E>(effect: Effect.Effect<A, E>) => Effect.orDie(effect);
-
 /** A service failure as the API's typed error; a db failure is the server's. */
 const asApiError = <A>(effect: Effect.Effect<A, SettingsFailure>) =>
   effect.pipe(
@@ -174,17 +171,20 @@ export const SettingsLive = HttpApiBuilder.group(
     const settings = yield* SettingsService;
 
     const readMine = (viewer: { owner: boolean; userId: number }) =>
-      Effect.map(readOf(settings.readMine(viewer)), (mine): MySettings => ({
-        effort: mine.effort,
-        model: mine.model,
-        options: mine.options,
-        piModel: mine.piModel ?? null,
-        provider: mine.provider,
-        startsOn: mine.startsOn,
-      }));
+      Effect.map(
+        Effect.orDie(settings.readMine(viewer)),
+        (mine): MySettings => ({
+          effort: mine.effort,
+          model: mine.model,
+          options: mine.options,
+          piModel: mine.piModel ?? null,
+          provider: mine.provider,
+          startsOn: mine.startsOn,
+        })
+      );
 
     const readBot = Effect.map(
-      readOf(settings.readBot()),
+      Effect.orDie(settings.readBot()),
       (bot): BotSettings => ({
         account:
           bot.account.kind === "connected"
@@ -215,7 +215,7 @@ export const SettingsLive = HttpApiBuilder.group(
     );
 
     const readLight = Effect.map(
-      readOf(settings.readLight()),
+      Effect.orDie(settings.readLight()),
       (light): LightSettings => ({
         detected: light.detected,
         effort: light.effort,
@@ -228,7 +228,7 @@ export const SettingsLive = HttpApiBuilder.group(
     );
 
     const readHelpers = Effect.map(
-      readOf(settings.readHelpers()),
+      Effect.orDie(settings.readHelpers()),
       (passes): HelpersSettingsView => {
         const view = (pass: (typeof passes)["format"]) => ({
           effort: pass.effort,
@@ -251,7 +251,7 @@ export const SettingsLive = HttpApiBuilder.group(
     );
 
     const readVoice = Effect.map(
-      readOf(settings.readVoice()),
+      Effect.orDie(settings.readVoice()),
       (voice): VoiceSettings => ({
         configured: voice.voices.kind !== "off",
         model: voice.model,
@@ -270,7 +270,7 @@ export const SettingsLive = HttpApiBuilder.group(
     );
 
     const providersView = Effect.map(
-      readOf(settings.readProviders()),
+      Effect.orDie(settings.readProviders()),
       (providers) =>
         providers.map((provider): ProviderSettings => ({
           overridden: provider.overridden,

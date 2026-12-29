@@ -43,16 +43,11 @@ const makeCtx = (input: {
   chatType: string;
   userId: number;
 }) => {
-  const replies: string[] = [];
   const ctx: AccessContext = {
     chat: { id: input.chatId, type: input.chatType },
     from: { id: input.userId },
-    reply: async (text: string) => {
-      replies.push(text);
-      return await Promise.resolve({ message_id: replies.length });
-    },
   };
-  return { ctx, replies };
+  return { ctx };
 };
 
 /** Middleware deps with no db and no Telegram behind them. */
@@ -84,7 +79,7 @@ const makeDeps = (input: {
 
 describe("createAccessMiddleware", () => {
   test("a guest's first private message proceeds without /start", async () => {
-    const { ctx, replies } = makeCtx({
+    const { ctx } = makeCtx({
       chatId: GUEST_ID,
       chatType: "private",
       userId: GUEST_ID,
@@ -97,7 +92,6 @@ describe("createAccessMiddleware", () => {
     });
 
     expect(proceeded).toBe(true);
-    expect(replies).toHaveLength(0);
     expect(ctx.access?.tier).toBe("guest");
   });
 
@@ -121,7 +115,7 @@ describe("createAccessMiddleware", () => {
   });
 
   test("a group the owner has left is left, silently", async () => {
-    const { ctx, replies } = makeCtx({
+    const { ctx } = makeCtx({
       chatId: GROUP_ID,
       chatType: "supergroup",
       userId: GUEST_ID,
@@ -134,7 +128,6 @@ describe("createAccessMiddleware", () => {
     });
 
     expect(left).toEqual([GROUP_ID]);
-    expect(replies).toHaveLength(0);
     expect(proceeded).toBe(false);
   });
 

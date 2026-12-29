@@ -13,10 +13,6 @@
 // forge the env or write `.data/bot.db` itself, so this is a convenience, not
 // a trust boundary; the bot's access watcher tells the owner of every new key.
 
-import { appendFile, mkdir } from "node:fs/promises";
-import { hostname } from "node:os";
-import path from "node:path";
-
 import {
   apiKeyHint,
   ApiKeyService,
@@ -25,7 +21,6 @@ import {
   TOKEN_MESSAGE_MINUTES,
 } from "@workspace/db";
 import type { ApiKeyEntry } from "@workspace/db";
-import { DATA_DIR } from "@workspace/env/paths";
 import { Console, Effect, Option, Redacted, Schema } from "effect";
 
 // The token DM is the bot's own copy, the one /apikeys sends: copy lives only
@@ -39,6 +34,7 @@ import {
   refuse,
   runDbCli,
 } from "./lib/db-cli";
+import { appendLedger } from "./lib/ledger";
 
 const USAGE = [
   "Usage:",
@@ -62,35 +58,13 @@ const holderOf = Effect.suspend(() => {
     : Effect.succeed(authorUserId);
 });
 
-/**
- * Append a key event to the shared wide-event ledger in the bot's
- * `telegram.api` shape. Best-effort: the key is already made or revoked.
- */
+/** Record a key event in the ledger, in the bot's `telegram.api` shape. */
 const logKeyEvent = (entry: {
   action: "key_issue" | "key_revoke";
   byUserId: number;
   holderId: number;
   keyId: string;
-}) => {
-  const file = path.resolve(
-    DATA_DIR,
-    process.env.TG_LOG_FILE ?? "events.jsonl"
-  );
-  const line = `${JSON.stringify({
-    ...entry,
-    actor: "cli",
-    event: "telegram.api",
-    host: hostname(),
-    op: null,
-    status: null,
-    ts: new Date().toISOString(),
-    version: "cli",
-  })}\n`;
-  return Effect.tryPromise(async () => {
-    await mkdir(path.dirname(file), { recursive: true });
-    await appendFile(file, line);
-  }).pipe(Effect.ignore);
-};
+}) => appendLedger("telegram.api", { ...entry, op: null, status: null });
 
 /**
  * The token DM, worded as /apikeys words it, in the bot's language (`en`

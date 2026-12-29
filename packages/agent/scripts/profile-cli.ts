@@ -32,13 +32,7 @@ import type {
 } from "@workspace/db";
 import { Effect, Option, Schema } from "effect";
 
-import { DbCliLive, quietLogger } from "./lib/db-cli";
-
-/** Read a `--flag value` pair from argv; undefined when absent. */
-const readFlag = (flag: string) => {
-  const idx = process.argv.indexOf(flag);
-  return idx === -1 ? undefined : process.argv[idx + 1];
-};
+import { DbCliLive, quietLogger, readFlag } from "./lib/db-cli";
 
 const USAGE = [
   "Usage:",
@@ -62,7 +56,7 @@ const fail = (message: string): never => {
 
 /** A required `--flag value`, rejected when absent or empty. */
 const requireFlag = (flag: string, hint: string) => {
-  const raw = readFlag(flag);
+  const raw = readFlag(process.argv, flag);
   return raw === undefined || raw.length === 0 ? fail(hint) : raw;
 };
 
@@ -71,7 +65,7 @@ const requireFlag = (flag: string, hint: string) => {
  * description as "remove the one you have", so blank is a real instruction.
  */
 const requirePresent = (flag: string, hint: string) =>
-  readFlag(flag) ?? fail(hint);
+  readFlag(process.argv, flag) ?? fail(hint);
 
 /** The start-of-image marker every JPEG opens with. */
 const JPEG_MAGIC = Buffer.from("ffd8ff", "hex");
@@ -166,13 +160,12 @@ const callForm = async (method: string, form: FormData) => {
 };
 
 /**
- * The three text fields, each paired with its getter, its setter, the response
+ * The three text fields, each paired with its reader, its setter, the response
  * key both use and Telegram's own length cap. One table so `show` and the
  * setters cannot disagree about any of it.
  */
 const TEXT_FIELDS = {
   description: {
-    get: "getMyDescription",
     key: "description",
     max: 512,
     read: async () => {
@@ -185,7 +178,6 @@ const TEXT_FIELDS = {
     set: "setMyDescription",
   },
   name: {
-    get: "getMyName",
     key: "name",
     max: 64,
     read: async () => {
@@ -195,7 +187,6 @@ const TEXT_FIELDS = {
     set: "setMyName",
   },
   "short-description": {
-    get: "getMyShortDescription",
     key: "short_description",
     max: 120,
     read: async () => {
@@ -210,9 +201,6 @@ const TEXT_FIELDS = {
 } as const;
 
 type TextField = keyof typeof TEXT_FIELDS;
-
-/** Read one text field's current value. */
-const readText = async (field: TextField) => await TEXT_FIELDS[field].read();
 
 /**
  * Write one text field, but only when it differs — a repeated "rename me to X"
@@ -230,7 +218,7 @@ const writeText = async (field: TextField, value: string) => {
       `--${field === "name" ? "name" : "text"} is ${length} characters; Telegram allows ${spec.max}`
     );
   }
-  if ((await readText(field)) === value) {
+  if ((await TEXT_FIELDS[field].read()) === value) {
     console.log(`Unchanged: ${field} is already that. Nothing sent.`);
     return;
   }
@@ -274,9 +262,9 @@ if (command === "show") {
   const privacyDisabled = me.can_read_all_group_messages;
   const topicsEnabled = me.has_topics_enabled;
   const [name, short, description, persona] = await Promise.all([
-    readText("name"),
-    readText("short-description"),
-    readText("description"),
+    TEXT_FIELDS.name.read(),
+    TEXT_FIELDS["short-description"].read(),
+    TEXT_FIELDS.description.read(),
     readPersona(),
   ]);
   console.log(
@@ -307,9 +295,9 @@ if (command === "set-name") {
 }
 
 if (command === "set-persona") {
-  const callName = readFlag("--call-name")?.trim();
-  const ownerName = readFlag("--owner-name")?.trim();
-  const gender = readFlag("--gender");
+  const callName = readFlag(process.argv, "--call-name")?.trim();
+  const ownerName = readFlag(process.argv, "--owner-name")?.trim();
+  const gender = readFlag(process.argv, "--gender");
   if (
     callName === undefined &&
     ownerName === undefined &&

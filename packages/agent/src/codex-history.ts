@@ -57,8 +57,9 @@ const decodeHeadLine = Schema.decodeUnknownOption(
 
 /**
  * The rollout line carrying token usage. `last_token_usage` is the input size
- * of one turn; `total_token_usage` on the same line accumulates over the whole
- * session, which is not a context size.
+ * of one turn; `total_token_usage` accumulates over the whole session, which is
+ * not a context size: it is the thread's running total, what Codex restores on
+ * a resume and replays as `thread/tokenUsage/updated`.
  */
 const decodeTokenCount = Schema.decodeUnknownOption(
   Schema.fromJsonString(
@@ -67,34 +68,15 @@ const decodeTokenCount = Schema.decodeUnknownOption(
         info: Schema.optional(
           Schema.NullOr(
             Schema.Struct({
-              last_token_usage: Schema.Struct({
-                input_tokens: Schema.Number,
-              }),
-            })
-          )
-        ),
-        type: Schema.Literal("token_count"),
-      }),
-      type: Schema.Literal("event_msg"),
-    })
-  )
-);
-
-/**
- * The thread's running token total on a rollout's `token_count` line: what
- * Codex restores on a resume and replays as `thread/tokenUsage/updated`.
- */
-const decodeTokenTotal = Schema.decodeUnknownOption(
-  Schema.fromJsonString(
-    Schema.Struct({
-      payload: Schema.Struct({
-        info: Schema.optional(
-          Schema.NullOr(
-            Schema.Struct({
-              total_token_usage: Schema.Struct({
-                input_tokens: Schema.Number,
-                output_tokens: Schema.Number,
-              }),
+              last_token_usage: Schema.optional(
+                Schema.Struct({ input_tokens: Schema.Number })
+              ),
+              total_token_usage: Schema.optional(
+                Schema.Struct({
+                  input_tokens: Schema.Number,
+                  output_tokens: Schema.Number,
+                })
+              ),
             })
           )
         ),
@@ -343,9 +325,9 @@ export const readLastTurnInputTokens = (
     }
     const parsed = decodeTokenCount(line);
     if (Option.isSome(parsed)) {
-      const { info } = parsed.value.payload;
-      if (info) {
-        return info.last_token_usage.input_tokens;
+      const usage = parsed.value.payload.info?.last_token_usage;
+      if (usage) {
+        return usage.input_tokens;
       }
     }
   }
@@ -366,12 +348,12 @@ const tokenTotalOn = (line: Buffer): number | undefined => {
   if (!line.includes('"token_count"')) {
     return undefined;
   }
-  const parsed = decodeTokenTotal(line.toString("utf-8"));
-  if (Option.isNone(parsed) || !parsed.value.payload.info) {
+  const parsed = decodeTokenCount(line.toString("utf-8"));
+  if (Option.isNone(parsed)) {
     return undefined;
   }
-  const total = parsed.value.payload.info.total_token_usage;
-  return total.input_tokens + total.output_tokens;
+  const total = parsed.value.payload.info?.total_token_usage;
+  return total && total.input_tokens + total.output_tokens;
 };
 
 /**

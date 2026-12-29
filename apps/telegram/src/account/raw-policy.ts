@@ -135,8 +135,6 @@ const MARK_METHODS = new Set([
   "messages.readSavedHistory",
 ]);
 
-const denied = (reason: string): RawVerdict => ({ class: "deny", reason });
-
 const denyReason = (
   entry: Pick<RawEntry, "arguments" | "available" | "name">
 ) => {
@@ -179,7 +177,7 @@ export const verdictOf = (
 ): RawVerdict => {
   const reason = denyReason(entry);
   if (reason !== undefined) {
-    return denied(reason);
+    return { class: "deny", reason };
   }
   if (READ.test(localName(entry.name))) {
     return { class: "read" };

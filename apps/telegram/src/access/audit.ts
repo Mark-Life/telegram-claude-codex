@@ -314,12 +314,10 @@ export const createAccessWatcher = ({
     const before = loadSnapshot();
     const current = await readAccessState();
     const lines = before === undefined ? [] : diffAccess(before, current);
-    if (lines.length === 0) {
-      saveSnapshot(current);
-      return;
+    if (lines.length > 0) {
+      logWarning(`Access changed outside the bot: ${lines.join(" ")}`);
+      await notify([t().audit.changedOutside, ...lines].join("\n"));
     }
-    logWarning(`Access changed outside the bot: ${lines.join(" ")}`);
-    await notify([t().audit.changedOutside, ...lines].join("\n"));
     // The baseline moves only once the owner has been told, so a send that
     // fails is retried on the next tick instead of being lost.
     saveSnapshot(current);

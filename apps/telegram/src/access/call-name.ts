@@ -15,7 +15,6 @@
  * and "-ечка" ("Данечка"), each in the cases people actually address with.
  */
 const DECLENSION_SUFFIXES = [
-  "",
   "ь",
   "а",
   "е",
@@ -108,19 +107,14 @@ export const buildCallNameMatcher = (name: string) => {
   const bare = callNameStem(name);
   const hushing = HUSHING_CONSONANTS.has(bare.at(-1)?.toLowerCase() ?? "");
   const stem = bare.replaceAll(ESCAPE_RE, String.raw`\$&`);
-  const suffixes = DECLENSION_SUFFIXES.flatMap((suffix) =>
-    suffix.length === 0 || (hushing && suffix.startsWith("ь"))
-      ? []
-      : [suffix.replaceAll(ESCAPE_RE, String.raw`\$&`)]
+  const suffixes = DECLENSION_SUFFIXES.filter(
+    (suffix) => !(hushing && suffix.startsWith("ь"))
   ).join("|");
   return new RegExp(`${WORD_START}${stem}(?:${suffixes})?${WORD_END}`, "iu");
 };
 
 /** Whether the bot's spoken name appears in the text. Blank names never match. */
-export const mentionsCallName = (text: string, name?: string) => {
-  if (name === undefined) {
-    return false;
-  }
+export const mentionsCallName = (text: string, name: string) => {
   const stem = callNameStem(name);
   if (stem.length < MIN_STEM_LENGTH) {
     return false;

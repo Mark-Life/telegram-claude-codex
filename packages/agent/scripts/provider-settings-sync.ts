@@ -29,11 +29,7 @@ const MAX_DEPTH = 8;
 const VERSION_KEYS = ["claudeCli", "claudeSdk", "codex"] as const;
 
 /** The pinned versions, by `VERSION_KEYS`. */
-interface Versions {
-  readonly claudeCli: string;
-  readonly claudeSdk: string;
-  readonly codex: string;
-}
+type Versions = Record<(typeof VERSION_KEYS)[number], string>;
 
 const schemaUrl = (version: string) =>
   `https://raw.githubusercontent.com/openai/codex/rust-v${version}/codex-rs/core/config.schema.json`;

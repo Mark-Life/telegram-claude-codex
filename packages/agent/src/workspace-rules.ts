@@ -165,7 +165,7 @@ const CLAUDE_NAMES = ["CLAUDE.md", ".claude/CLAUDE.md", "CLAUDE.local.md"];
 const AGENTS_NAMES = ["AGENTS.md", ".claude/AGENTS.md"];
 
 /** `dir` and each directory above it, to the root. */
-const upFrom = (dir: string): readonly string[] => {
+export const upFrom = (dir: string): readonly string[] => {
   const parent = path.dirname(dir);
   return parent === dir ? [dir] : [dir, ...upFrom(parent)];
 };

@@ -52,8 +52,6 @@ export interface AccessContext {
   /** Business messages deleted in a peer's chat: Telegram names no sender. */
   deletedBusinessMessages?: { business_connection_id: string };
   from?: { id: number };
-  /** Only what a sent message has to carry here: grammy's reply returns more. */
-  reply: (text: string) => Promise<{ message_id: number }>;
 }
 
 /** Everything the middleware needs from the outside world. */

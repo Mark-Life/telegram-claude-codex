@@ -186,8 +186,7 @@ exports[`a locked-down run starts exactly as before codex, business 1`] = `
     "sandboxMode": "read-only",
     "skipGitRepoCheck": true,
     "webSearchEnabled": true,
-    "workingDirectory": "<fixture>/project",
-    "webSearchMode": "live"
+    "workingDirectory": "<fixture>/project"
   }
 }"
 `;
@@ -210,8 +209,7 @@ exports[`a locked-down run starts exactly as before codex, group 1`] = `
     "sandboxMode": "read-only",
     "skipGitRepoCheck": true,
     "webSearchEnabled": true,
-    "workingDirectory": "<fixture>/project",
-    "webSearchMode": "live"
+    "workingDirectory": "<fixture>/project"
   }
 }"
 `;
@@ -234,8 +232,7 @@ exports[`a locked-down run starts exactly as before codex, member 1`] = `
     "sandboxMode": "workspace-write",
     "skipGitRepoCheck": true,
     "webSearchEnabled": true,
-    "workingDirectory": "<fixture>/project",
-    "webSearchMode": "live"
+    "workingDirectory": "<fixture>/project"
   }
 }"
 `;

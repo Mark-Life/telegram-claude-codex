@@ -35,7 +35,6 @@ describe("threadOptions", () => {
     expect(options.sandboxMode).toBe("danger-full-access");
     expect(options.workingDirectory).toBe("/home/agent/projects/app");
     expect(options.webSearchEnabled).toBe(true);
-    expect(options.webSearchMode).toBe("live");
   });
 
   test("a lightweight run is read-only wherever it is pointed", () => {

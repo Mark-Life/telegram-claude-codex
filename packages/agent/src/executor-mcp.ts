@@ -28,7 +28,6 @@ interface HttpMcpServer {
   token: string;
   /** The env var the child reads `token` from. */
   tokenEnv: string;
-  type: "http";
   url: string;
 }
 
@@ -47,7 +46,7 @@ export const buildExecutorMcpServers = (cfg: {
     return undefined;
   }
   return {
-    executor: { token, tokenEnv: EXECUTOR_TOKEN_ENV, type: "http", url },
+    executor: { token, tokenEnv: EXECUTOR_TOKEN_ENV, url },
   };
 };
 
@@ -98,5 +97,3 @@ export const readExecutorMcpServers = Effect.map(AppConfig, (c) =>
     url: Option.getOrUndefined(c.executorMcpUrl),
   })
 );
-
-export type { HttpMcpServer };

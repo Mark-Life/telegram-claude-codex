@@ -48,9 +48,6 @@ export interface PresenceCache {
   remember: (entry: { chatId: number; ownerPresent: boolean }) => Promise<void>;
 }
 
-const asPresence = (present: boolean): Presence =>
-  present ? "present" : "absent";
-
 /**
  * Build the cached owner-presence check. A fresh cached answer is used as is;
  * otherwise Telegram is asked and the answer stored. When the call fails only a
@@ -70,7 +67,7 @@ export const createOwnerPresence = (deps: {
     // re-added. Telegram only guarantees lookups of other users while the bot
     // is an administrator, so retry negative answers on every fresh update.
     if (cached?.ownerPresent === true && !isStale(cached, now())) {
-      return asPresence(cached.ownerPresent);
+      return "present";
     }
     let present: boolean;
     try {
@@ -84,6 +81,6 @@ export const createOwnerPresence = (deps: {
     }
     // Outside the try on purpose: only Telegram's failure means "no answer".
     await deps.cache.remember({ chatId, ownerPresent: present });
-    return asPresence(present);
+    return present ? "present" : "absent";
   };
 };

@@ -6,8 +6,8 @@ import { Effect, Option, Schema } from "effect";
 
 import { ProviderCrashed } from "./errors";
 import type { GroupMemoryChat, StdioCommand } from "./group-memory-server";
+import { piLog } from "./log-sink";
 import { piAgentDir, piCheckEnv, piLaunch, readText } from "./pi-account";
-import { piLog } from "./pi-log";
 import { listPiModels, PI_GATE, PI_MCP } from "./pi-rpc";
 import { minimalEnv, piMovesEndpoint } from "./run-env";
 import { openRunView } from "./run-view";

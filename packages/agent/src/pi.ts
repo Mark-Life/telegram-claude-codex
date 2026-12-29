@@ -4,6 +4,7 @@ import { assertPosture } from "./access-narrow";
 import { trackStream } from "./agent-turns";
 import { ProviderCrashed } from "./errors";
 import type { FollowUps } from "./follow-ups";
+import { piLog } from "./log-sink";
 import {
   piAvailability,
   piBin,
@@ -22,7 +23,6 @@ import {
   newPiRunState,
   SessionStats,
 } from "./pi-events";
-import { piLog } from "./pi-log";
 import { openPiMcp } from "./pi-mcp";
 import type { PiMcp } from "./pi-mcp";
 import {

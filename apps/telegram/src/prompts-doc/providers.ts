@@ -215,7 +215,6 @@ const textsOf = (provider: Provider, opts: RunOptions, toggles: Toggles) => {
           executor: {
             token: "",
             tokenEnv: "",
-            type: "http" as const,
             url: "",
           },
         }

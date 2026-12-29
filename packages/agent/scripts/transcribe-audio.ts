@@ -18,8 +18,7 @@ import path from "node:path";
 import { BunRuntime } from "@effect/platform-bun";
 import { SettingsRepo } from "@workspace/db";
 import { AppConfig } from "@workspace/env/bot";
-import { spawn } from "bun";
-import { Console, Duration, Effect, Option, Schema } from "effect";
+import { Console, Duration, Effect, Option } from "effect";
 
 import {
   canTranscribe,
@@ -34,52 +33,13 @@ import {
   TranscriptionError,
 } from "../src/transcribe";
 import type { Engine, Engines } from "../src/transcribe";
-import { DbCliLive, quietLogger } from "./lib/db-cli";
+import { DbCliLive, quietLogger, readFlag, refuse } from "./lib/db-cli";
+import { run } from "./lib/run-binary";
 
-/** How much of a failing tool's stderr to show. */
-const DETAIL_CHARS = 400;
 /** A long clip takes Groq longer than a voice note does. */
 const GROQ_TIMEOUT_MINUTES = 3;
 /** Room for ffmpeg, the picked engine and Groq after it. */
 const TIMEOUT = "7 minutes";
-
-/** The command refused its input or a step failed; the message goes to stderr. */
-// oxlint-disable-next-line unicorn/throw-new-error -- a class factory, not a throw
-class TranscribeFailure extends Schema.TaggedError<TranscribeFailure>()(
-  "TranscribeFailure",
-  { message: Schema.String }
-) {}
-
-const fail = (message: string) => new TranscribeFailure({ message });
-
-/** Read a `--flag value` pair from argv; undefined when absent. */
-const readFlag = (flag: string) => {
-  const idx = process.argv.indexOf(flag);
-  return idx === -1 ? undefined : process.argv[idx + 1];
-};
-
-/** Run a binary to completion; its stdout on exit 0, a failure otherwise. */
-const run = (cmd: string[]) =>
-  Effect.tryPromise({
-    catch: () => fail(`${cmd[0]} could not be started; is it installed?`),
-    try: async () => {
-      const proc = spawn({ cmd, stderr: "pipe", stdout: "pipe" });
-      const [code, out, err] = await Promise.all([
-        proc.exited,
-        new Response(proc.stdout).text(),
-        new Response(proc.stderr).text(),
-      ]);
-      return { code, err, out };
-    },
-  }).pipe(
-    Effect.flatMap(({ code, err, out }) =>
-      code === 0
-        ? Effect.succeed(out)
-        : Effect.fail(
-            fail(`${cmd[0]} exited ${code}: ${err.trim().slice(-DETAIL_CHARS)}`)
-          )
-    )
-  );
 
 const hasAudio = (file: string) =>
   run([
@@ -155,9 +115,9 @@ const botOnly: Engine = Effect.succeed(
 );
 
 const main = Effect.gen(function* main() {
-  const file = readFlag("--path");
+  const file = readFlag(process.argv, "--path");
   if (file === undefined || !path.isAbsolute(file)) {
-    return yield* fail(
+    return yield* refuse(
       "usage: bun transcribe-audio.ts --path <absolute audio or video path>"
     );
   }
@@ -172,7 +132,7 @@ const main = Effect.gen(function* main() {
   };
   const picked = yield* pickedEngine;
   if (!(yield* canTranscribe(engines, picked))) {
-    return yield* fail(
+    return yield* refuse(
       "voice transcription is off: set GROQ_API_KEY in the bot's .env (a key from console.groq.com), or set up another engine and pick it in /settings"
     );
   }
@@ -180,7 +140,7 @@ const main = Effect.gen(function* main() {
     async () => await Bun.file(file).exists()
   );
   if (!exists) {
-    return yield* fail(`no such file: ${file}`);
+    return yield* refuse(`no such file: ${file}`);
   }
   if (!(yield* hasAudio(file))) {
     return yield* Console.error("no audio track");
@@ -199,10 +159,10 @@ const main = Effect.gen(function* main() {
   Effect.scoped,
   Effect.timeoutOrElse({
     duration: TIMEOUT,
-    orElse: () => Effect.fail(fail(`timed out after ${TIMEOUT}`)),
+    orElse: () => refuse(`timed out after ${TIMEOUT}`),
   }),
   Effect.catchTag(
-    ["TranscribeFailure", "TranscriptionError", "TranscriptionOff"],
+    ["CliFailure", "TranscriptionError", "TranscriptionOff"],
     (failure) =>
       Console.error(failure.message).pipe(
         Effect.andThen(Effect.sync(() => process.exit(1)))

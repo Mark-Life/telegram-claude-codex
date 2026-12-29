@@ -5,6 +5,7 @@ import path from "node:path";
 import { spawn } from "bun";
 import { Effect, Option, Schema } from "effect";
 
+import { piLog } from "./log-sink";
 import {
   piAgentDir,
   piBin,
@@ -12,7 +13,6 @@ import {
   PI_FIXED_ENV,
   readText,
 } from "./pi-account";
-import { piLog } from "./pi-log";
 import { listPiModels } from "./pi-rpc";
 import {
   openPiSandbox,

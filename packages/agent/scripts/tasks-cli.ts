@@ -42,9 +42,11 @@ import {
 import {
   COMMAND_INDEX,
   hasFlag,
+  idFlag,
   orRefuse,
   readFlag,
   refuse,
+  requiredFlag,
   runDbCli,
 } from "./lib/db-cli";
 
@@ -69,22 +71,8 @@ const USAGE = [
  */
 const stamp = taskStampFromEnv(process.env);
 
-/** A required flag, or a refusal naming it. */
-const required = (argv: readonly string[], flag: string) => {
-  const value = readFlag(argv, flag);
-  return value === undefined
-    ? refuse(`${flag} is required.\n\n${USAGE}`)
-    : Effect.succeed(value);
-};
-
-/** The target task id, validated. */
-const readId = (argv: readonly string[]) => {
-  const raw = readFlag(argv, "--id");
-  const parsed = Number(raw);
-  return raw !== undefined && Number.isSafeInteger(parsed) && parsed > 0
-    ? Effect.succeed(parsed)
-    : refuse("--id must be a task id");
-};
+const required = requiredFlag(USAGE);
+const readId = idFlag("--id must be a task id");
 
 /** An optional safe integer route id; none when the flag is absent. */
 const readRouteId = (argv: readonly string[], flag: string) => {

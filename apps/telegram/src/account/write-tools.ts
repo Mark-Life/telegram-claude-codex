@@ -147,6 +147,19 @@ const make = Effect.gen(function* make() {
       }).format(new Date(at))
     );
 
+  /** The topic a write goes to, as the write keeps it. */
+  const topicRef = Effect.fnUntraced(function* (
+    chat: Peer,
+    id: number | undefined,
+    param: string
+  ) {
+    const topic =
+      id === undefined
+        ? undefined
+        : yield* forumTopic({ account, chat, id, param });
+    return topic && { id: topic.id, title: topic.title };
+  });
+
   /**
    * Where and how a new message goes out (a text, a file or a poll): its
    * reply, its forum topic, checked, its sound and its schedule with the time
@@ -160,22 +173,13 @@ const make = Effect.gen(function* make() {
     readonly threadId: number | undefined;
   }) {
     const at = Option.getOrUndefined(yield* parseSchedule(input.schedule));
-    const topic =
-      input.threadId === undefined
-        ? undefined
-        : yield* forumTopic({
-            account,
-            chat: input.peer,
-            id: input.threadId,
-            param: "thread_id",
-          });
+    const topic = yield* topicRef(input.peer, input.threadId, "thread_id");
     return {
       replyTo: input.replyTo,
       schedule:
         at === undefined ? undefined : { at, label: yield* scheduleLabel(at) },
       silent: input.silent,
-      topic:
-        topic === undefined ? undefined : { id: topic.id, title: topic.title },
+      topic,
     };
   });
 
@@ -226,25 +230,14 @@ const make = Effect.gen(function* make() {
     if (found.some(messageProtected)) {
       return yield* forwardRestricted();
     }
-    const topic =
-      input.to_thread_id === undefined
-        ? undefined
-        : yield* forumTopic({
-            account,
-            chat: to,
-            id: input.to_thread_id,
-            param: "to_thread_id",
-          });
+    const toTopic = yield* topicRef(to, input.to_thread_id, "to_thread_id");
     const outcome = yield* actions.request(
       {
         from: ref(from),
         kind: "forward",
         messageIds,
         to: ref(to),
-        toTopic:
-          topic === undefined
-            ? undefined
-            : { id: topic.id, title: topic.title },
+        toTopic,
       },
       requester
     );
@@ -464,11 +457,7 @@ const make = Effect.gen(function* make() {
       "getPeerDialogs",
       async (client) => await client.getPeerDialogs(peer.id)
     );
-    if (
-      dialog !== null &&
-      dialog !== undefined &&
-      dialog.isArchived === archived
-    ) {
+    if (dialog?.isArchived === archived) {
       return {
         peerId: peer.id,
         value: { archived, status: "unchanged" as const },
@@ -529,39 +518,26 @@ const make = Effect.gen(function* make() {
     };
   });
 
-  const deleteScheduled = Effect.fnUntraced(function* (
-    input: ArgsOf<"delete_scheduled">,
-    requester: TaskStamp
-  ) {
-    const target = yield* scheduledTargets(input.chat, input.message_ids);
-    const outcome = yield* actions.request(
-      {
-        excerpt: target.excerpt,
-        kind: "delete_scheduled",
-        messageIds: target.messageIds,
-        peer: ref(target.peer),
-      },
-      requester
-    );
-    return { peerId: target.peer.id, value: writeAnswer(outcome) };
-  });
+  const onScheduled = (kind: "delete_scheduled" | "send_scheduled") =>
+    Effect.fnUntraced(function* (
+      input: ArgsOf<"delete_scheduled">,
+      requester: TaskStamp
+    ) {
+      const target = yield* scheduledTargets(input.chat, input.message_ids);
+      const outcome = yield* actions.request(
+        {
+          excerpt: target.excerpt,
+          kind,
+          messageIds: target.messageIds,
+          peer: ref(target.peer),
+        },
+        requester
+      );
+      return { peerId: target.peer.id, value: writeAnswer(outcome) };
+    });
 
-  const sendScheduledNow = Effect.fnUntraced(function* (
-    input: ArgsOf<"send_scheduled_now">,
-    requester: TaskStamp
-  ) {
-    const target = yield* scheduledTargets(input.chat, input.message_ids);
-    const outcome = yield* actions.request(
-      {
-        excerpt: target.excerpt,
-        kind: "send_scheduled",
-        messageIds: target.messageIds,
-        peer: ref(target.peer),
-      },
-      requester
-    );
-    return { peerId: target.peer.id, value: writeAnswer(outcome) };
-  });
+  const deleteScheduled = onScheduled("delete_scheduled");
+  const sendScheduledNow = onScheduled("send_scheduled");
 
   const createPoll = Effect.fnUntraced(function* (
     input: ArgsOf<"create_poll">,

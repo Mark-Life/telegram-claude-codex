@@ -280,28 +280,17 @@ export const runAccessFor = (input: {
       tier: input.tier,
     });
   }
-  const decision = (() => {
-    switch (input.tier) {
-      case "owner": {
-        return OWNER_DECISION;
-      }
-      case "executor": {
-        return EXECUTOR_DECISION;
-      }
-      case "member": {
-        return MEMBER_DECISION;
-      }
-      case "guest": {
-        // Anyone may open a private conversation without /start or a prior
-        // grant. Ungranted users get the same short-lived, read-only profile as
-        // group runs, isolated in their own scratch directory.
-        return GUEST_DECISION;
-      }
-      default: {
-        return GUEST_DECISION;
-      }
-    }
-  })();
+  const decision = (
+    {
+      executor: EXECUTOR_DECISION,
+      // Anyone may open a private conversation without /start or a prior
+      // grant. Ungranted users get the same short-lived, read-only profile as
+      // group runs, isolated in their own scratch directory.
+      guest: GUEST_DECISION,
+      member: MEMBER_DECISION,
+      owner: OWNER_DECISION,
+    } satisfies Record<Tier, AccessDecision>
+  )[input.tier];
   return input.surface === "private"
     ? decision
     : withoutExternalTools(decision);

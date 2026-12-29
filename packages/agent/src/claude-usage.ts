@@ -1,8 +1,8 @@
 import type { SDKControlGetUsageResponse } from "@anthropic-ai/claude-agent-sdk";
 import { Effect, Predicate } from "effect";
 
-import { claudeLog } from "./claude-log";
 import { withIdleSession } from "./claude-sdk";
+import { claudeLog } from "./log-sink";
 import type { ProviderUsage, UsageWindow } from "./types";
 
 /**

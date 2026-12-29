@@ -15,26 +15,25 @@ import {
   scratchPath,
 } from "@workspace/env/paths";
 
-/**
- * The directory a sandboxed run works in. Never a real project: the bot repo
- * holds `.env`, and a member's agent has no business anywhere near it. One
- * directory per user, so two members cannot read each other's files either.
- */
-export const ensureScratchDir = (userId: number) => {
-  const dir = scratchPath(userId);
+const ensureDir = (dir: string) => {
   mkdirSync(dir, { recursive: true });
   return dir;
 };
 
 /**
+ * The directory a sandboxed run works in. Never a real project: the bot repo
+ * holds `.env`, and a member's agent has no business anywhere near it. One
+ * directory per user, so two members cannot read each other's files either.
+ */
+export const ensureScratchDir = (userId: number) =>
+  ensureDir(scratchPath(userId));
+
+/**
  * The directory a group's runs work in, shared by its members: a file one
  * member sends is there for the run another member starts.
  */
-export const ensureGroupDir = (chatId: number) => {
-  const dir = groupDirPath(chatId);
-  mkdirSync(dir, { recursive: true });
-  return dir;
-};
+export const ensureGroupDir = (chatId: number) =>
+  ensureDir(groupDirPath(chatId));
 
 /** Drop a group's directory once the bot is no longer in the group. */
 export const removeGroupDir = (chatId: number) => {
@@ -93,11 +92,8 @@ export const pruneGroupFiles = (cutoff: number) => {
 };
 
 /** A fresh scratch directory for one guest-profile API run. */
-export const ensureApiRunScratchDir = (runId: number) => {
-  const dir = apiRunScratchPath(runId);
-  mkdirSync(dir, { recursive: true });
-  return dir;
-};
+export const ensureApiRunScratchDir = (runId: number) =>
+  ensureDir(apiRunScratchPath(runId));
 
 /** Drop a guest-profile API run's scratch directory once the run ended. */
 export const removeApiRunScratchDir = (runId: number) => {

@@ -36,25 +36,40 @@ export class CliFailure extends Schema.TaggedError<CliFailure>()("CliFailure", {
   }
 }
 
-/** The old `fail(message)`: the message on stderr and exit code 1. */
+/** The message on stderr and exit code 1. */
 export const refuse = (message: string) => new CliFailure({ code: 1, message });
 
-/** The value inside, or the old `x ?? fail(message)`: a refusal when none. */
+/** The value inside, or a refusal when there is none. */
 export const orRefuse =
   (message: string) =>
   <A>(option: Option.Option<A>): Effect.Effect<A, CliFailure> =>
     Option.isSome(option) ? Effect.succeed(option.value) : refuse(message);
 
-/**
- * argv is [runtime, script, command, ...flags]; `main(process.argv)` keeps
- * that shape so a check can hand a CLI a literal argv.
- */
+/** argv is [runtime, script, command, ...flags]. */
 export const COMMAND_INDEX = 2;
 
 /** Read a `--flag value` pair from argv; undefined when absent. */
 export const readFlag = (argv: readonly string[], flag: string) => {
   const idx = argv.indexOf(flag);
   return idx === -1 ? undefined : argv[idx + 1];
+};
+
+/** A required flag's value, or a refusal naming it above `usage`. */
+export const requiredFlag =
+  (usage: string) => (argv: readonly string[], flag: string) => {
+    const value = readFlag(argv, flag);
+    return value === undefined
+      ? refuse(`${flag} is required.\n\n${usage}`)
+      : Effect.succeed(value);
+  };
+
+/** `--id` as a positive integer, or a refusal with `message`. */
+export const idFlag = (message: string) => (argv: readonly string[]) => {
+  const raw = readFlag(argv, "--id");
+  const id = Number(raw);
+  return raw !== undefined && Number.isSafeInteger(id) && id > 0
+    ? Effect.succeed(id)
+    : refuse(message);
 };
 
 /** Whether a valueless `--flag` is present. */
@@ -79,7 +94,7 @@ export type CliError = CliFailure | DatabaseInitError | PersistenceError;
 
 /**
  * Report a command's failure once, at this boundary. A refusal prints its
- * message the way the old `fail` did; a storage failure or a defect is logged
+ * message; a storage failure or a defect is logged
  * with its cause, so the agent sees a line and the operator sees why.
  */
 export const report = (cause: Cause.Cause<CliError>) => {

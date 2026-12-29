@@ -31,10 +31,6 @@ export const surfaceOf = (input: {
 /** Owner-only surfaces: user management and anything that writes access. */
 export const isOwner = (tier: Tier) => tier === "owner";
 
-/** Executors share the owner's operational tools, but never access control. */
-export const canManageTasks = (tier: Tier) =>
-  tier === "owner" || tier === "executor";
-
 /**
  * Owner and executor: the tiers trusted with state every conversation shares —
  * the machine's session history and the run defaults in the state file.
@@ -42,8 +38,5 @@ export const canManageTasks = (tier: Tier) =>
 export const isOperator = (tier: Tier) =>
   tier === "owner" || tier === "executor";
 
-/**
- * Owner and executor may hold HTTP API keys, each their own. A key acts as its
- * holder in their private chat, so it is never offered below that.
- */
-export { canHoldApiKey } from "@workspace/db";
+/** Executors share the owner's operational tools, but never access control. */
+export const canManageTasks = isOperator;

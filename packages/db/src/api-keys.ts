@@ -59,7 +59,11 @@ const TOKEN_RE = /^pab_(?<id>[a-z2-7]{12})_(?<secret>[\w-]{43})$/u;
 /** How often a key's `last_used_at` is written at most, per process. */
 const TOUCH_INTERVAL_MS = 60_000;
 
-/** Owner and executor may hold keys; every other tier holds none. */
+/**
+ * Owner and executor may hold keys, each their own; every other tier holds
+ * none. A key acts as its holder in their private chat, so it is never offered
+ * below that.
+ */
 export const canHoldApiKey = (tier: Tier) =>
   tier === "owner" || tier === "executor";
 

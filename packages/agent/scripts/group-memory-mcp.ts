@@ -16,33 +16,21 @@ import { Cause, Effect, Layer, ManagedRuntime, Option, Schema } from "effect";
 
 import { runChatQuery } from "./lib/chat-query";
 import { buildSnapshot } from "./lib/chat-snapshot";
-import { DbCliLive, quietLogger } from "./lib/db-cli";
+import { DbCliLive, quietLogger, readFlag } from "./lib/db-cli";
 import { factTools, queryTool } from "./lib/group-memory-tools";
 import { ownerZone, ownerZoneText } from "./lib/owner-zone";
 
-const option = (name: string): string | undefined => {
-  const index = process.argv.indexOf(name);
-  let value: string | undefined;
-  if (index !== -1) {
-    value = process.argv.at(index + 1);
-  }
-  return value;
-};
-
-const chatArg = option("--chat");
-const actorArg = option("--actor");
-const currentChatId = Schema.decodeUnknownSync(Schema.NumberFromString)(
-  chatArg
-);
+const chatArg = readFlag(process.argv, "--chat");
+const actorArg = readFlag(process.argv, "--actor");
+const chatId = Schema.decodeUnknownSync(Schema.NumberFromString)(chatArg);
 const actorId =
   actorArg === undefined
     ? undefined
     : Schema.decodeUnknownSync(Schema.NumberFromString)(actorArg);
 
-if (!Number.isSafeInteger(currentChatId)) {
+if (!Number.isSafeInteger(chatId)) {
   throw new TypeError("Expected --chat <id>");
 }
-const chatId = currentChatId;
 
 /**
  * The repositories over the bot database. This process speaks JSON-RPC on
@@ -152,7 +140,7 @@ server.setRequestHandler(ListToolsRequestSchema, async () => ({
       ownerZoneText(
         await runtime.runPromise(
           ownerZone({
-            defaultTz: option("--default-tz"),
+            defaultTz: readFlag(process.argv, "--default-tz"),
             stored: SettingsRepo.use((settings) => settings.get("default_tz")),
           })
         ),

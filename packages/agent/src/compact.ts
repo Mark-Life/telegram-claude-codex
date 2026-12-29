@@ -1,24 +1,7 @@
 import { Effect, Stream } from "effect";
 
 import { classifyOutcome } from "./errors";
-import type {
-  AgentEvent,
-  AgentProvider,
-  CompactEvent,
-  ProviderId,
-  ProviderSpec,
-} from "./types";
-
-/**
- * A provider's compaction, dressed as a run spec. Compaction has the same shape
- * as a run — one AbortSignal, one event stream — so the generic runner,
- * the per-user single-flight registry and the concurrency cap all apply to it
- * unchanged; only the folding of the stream differs (see foldCompactEvents).
- */
-export const compactSpec = (
-  id: ProviderId,
-  compact: NonNullable<AgentProvider["compact"]>
-): ProviderSpec => ({ id, run: compact });
+import type { AgentEvent, CompactEvent } from "./types";
 
 interface CompactFold {
   readonly outcome: CompactEvent | undefined;
