@@ -61,7 +61,7 @@ const USAGE = [
   "--chat none clears the chat and topic; --thread none clears only the topic.",
   `A prompt task runs on its writer's /settings defaults. --provider (${PROVIDER_IDS.join(", ")}), --model (${MODEL_TIERS.join(", ")}) and --effort (${ROUTED_EFFORTS.join(", ")}) set its own; auto follows the defaults again.`,
   "--session own keeps one conversation of the task's own across fires; --session route runs each fire in the conversation of --chat (and --thread), which must be the writer's own private chat or the workspace. --reset-session starts a kept conversation over.",
-  "On a script task a mode makes it a gate: its output becomes the model's instruction and the model's answer the report. --session fresh on a gated script needs a --payload that works without taskState.",
+  "On a script task a mode makes it a gate: the prompt it returns becomes the model's instruction and the model's answer the report. --session fresh on a gated script needs a --payload that works without taskState.",
   "  tasks-cli.ts delete --id <id>",
 ].join("\n");
 

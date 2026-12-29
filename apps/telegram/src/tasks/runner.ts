@@ -309,18 +309,20 @@ const fireScript = async (task: TaskEntry, deps: RunnerDeps) => {
 };
 
 /**
- * The object a gated script may return: a prompt for the model (null for
- * none), a state for its next fire, or both. Any other value is no such
- * object.
+ * The object a gated script may return: a prompt for the model, a state for
+ * its next fire, or both.
  */
 const GateReturn = Schema.Struct({
-  prompt: Schema.optionalKey(Schema.NullOr(Schema.String)),
+  prompt: Schema.optionalKey(Schema.Unknown),
   state: Schema.optionalKey(Schema.Unknown),
 });
 
 const decodeGateReturn = Schema.decodeUnknownOption(GateReturn);
 
 const isString = Schema.is(Schema.String);
+
+/** `prompt` values that ask for nothing, as `changed && text` leaves them. */
+const NO_PROMPT = new Set<unknown>([undefined, null, false, 0, ""]);
 
 /** Returned text that asks for nothing: an empty result written as JSON. */
 const NOTHING_ECHOED = new Set(["{}", "null"]);
@@ -337,8 +339,11 @@ const gateOf = (outcome: Extract<ExecutionOutcome, { kind: "ok" }>) => {
   const state =
     returned?.state === undefined ? undefined : JSON.stringify(returned.state);
   const asked = returned?.prompt;
-  if (asked !== undefined && asked !== null) {
-    return { prompt: asked.trim(), state };
+  if (!NO_PROMPT.has(asked)) {
+    return {
+      prompt: isString(asked) ? asked.trim() : JSON.stringify(asked),
+      state,
+    };
   }
   const data = structured !== undefined && !isString(structured);
   const said = data ? "" : outcome.text.trim();
