@@ -1,12 +1,31 @@
 import { isInstalled, orderedSnapshots } from "@workspace/agent";
 import type { EffectiveProviders } from "@workspace/agent";
+import type { Bot } from "grammy";
 
+import type { BotContext } from "../access/context";
 import type { Tier } from "../access/tier";
 import { listUsers } from "../db/bridge";
 import { effectiveProviders } from "../handlers/agent-bridge";
 import { t } from "../i18n";
 import { tgBestEffort } from "./bridge";
 import type { RetryPolicy } from "./bridge";
+
+/**
+ * Tell whether an update is a command the bot handles. It records every
+ * `bot.command` registration made after this call, hidden ones included, so
+ * there is no second list to keep in step.
+ */
+export const trackHandledCommands = (bot: Bot<BotContext>) => {
+  const names = new Set<string>();
+  const register = bot.command.bind(bot);
+  bot.command = (command, ...middleware) => {
+    for (const name of [command].flat()) {
+      names.add(name);
+    }
+    return register(command, ...middleware);
+  };
+  return (ctx: BotContext): boolean => ctx.hasCommand([...names]);
+};
 
 /**
  * The session pointer and the run defaults are shared by every conversation on

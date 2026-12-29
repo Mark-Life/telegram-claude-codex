@@ -14,7 +14,7 @@ This check stops honest runs only. An executor's run has full access to the mach
 
 1. Open [my.telegram.org](https://my.telegram.org) → API development tools and create an app. Put its id and hash in `.env` as `TELEGRAM_API_ID` and `TELEGRAM_API_HASH`, then restart the bot.
 2. Send `/login` and press «Sign in: Telegram account». On your phone open Settings → Devices → Link Desktop Device and scan the QR code. Login can take up to 30 seconds after the scan.
-3. If the account has a cloud password, send it as a plain message in the topic where you pressed «Sign in». The bot deletes it after reading.
+3. If the account has a cloud password, send it as a plain message in the topic where you pressed «Sign in». The bot deletes it after reading. It may start with `/`: only a command the bot knows, such as `/stop`, is not read as the password.
 
 `/login` shows the status. «Sign out: Telegram account» ends the session. «Cancel sign-in: Telegram account» stops a login in progress. Telegram's "Automatically terminate old sessions" setting ends a session that has not been used for that long, and the bot's ordinary calls do not count as use. So every 6 hours the bot opens a short second connection on the same session and asks Telegram for the update state, which counts. It does not show you online, does not change your "last seen" and marks nothing read. Turn "Keep session active" off in `/settings` to stop it; then the session ends after that period and you sign in again.
 
