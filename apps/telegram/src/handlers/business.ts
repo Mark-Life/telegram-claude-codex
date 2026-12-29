@@ -13,6 +13,7 @@ import {
 import { t } from "../i18n";
 import { loadHeardNames, loadPersona } from "../persona";
 import { tg, tgBestEffort } from "../telegram/bridge";
+import { downloadTelegramFile } from "../telegram/download-file";
 import { judgeAddressedFor } from "./address-judge";
 import {
   alreadyAnswered,
@@ -173,15 +174,7 @@ const downloadVoice = async (token: string, fileId: string) => {
   const file = await tg("getFile", async (api) => await api.getFile(fileId), {
     retry: "all",
   });
-  if (file.file_path === undefined) {
-    throw new Error("Telegram returned a voice without file_path");
-  }
-  const url = `https://api.telegram.org/file/bot${token}/${file.file_path}`;
-  const response = await fetch(url);
-  if (!response.ok) {
-    throw new Error(`Telegram voice download failed with ${response.status}`);
-  }
-  return Buffer.from(await response.arrayBuffer());
+  return await downloadTelegramFile(token, file.file_path);
 };
 
 const notifyOwnerOnce = async (

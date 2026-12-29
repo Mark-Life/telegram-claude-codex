@@ -24,6 +24,7 @@ import { promptCopy, t } from "../i18n";
 import { logError } from "../log";
 import { runtime } from "../runtime";
 import { tg } from "../telegram/bridge";
+import { downloadTelegramFile } from "../telegram/download-file";
 import { escapeHtml } from "../telegram/format";
 import { threadIdOf } from "../telegram/route";
 import { TranscribeService } from "../transcribe";
@@ -332,9 +333,7 @@ export const registerMessageHandlers = (
   const downloadVoice = async (ctx: BotContext) => {
     const file = await ctx.getFile();
     assertWithinUploadCap(file.file_size);
-    const url = `https://api.telegram.org/file/bot${token}/${file.file_path}`;
-    const res = await fetch(url);
-    return Buffer.from(await res.arrayBuffer());
+    return await downloadTelegramFile(token, file.file_path);
   };
   /**
    * A group message's replied file, as the run reads it. The answer is

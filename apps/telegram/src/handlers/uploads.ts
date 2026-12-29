@@ -15,6 +15,7 @@ import type { GroupFileKind } from "../db";
 import { promptCopy, t } from "../i18n";
 import { logError, logInfo } from "../log";
 import { tg } from "../telegram/bridge";
+import { downloadTelegramFile } from "../telegram/download-file";
 import type { HandlerDeps, PromptRouting, RunPipeline } from "./deps";
 import { buildPromptWithReplyContext, logRejection } from "./helpers";
 import { isPdf, pdfTextLine, startPdfText } from "./pdf-text";
@@ -168,15 +169,7 @@ const downloadAttachment = async (
           retry: false,
         });
   assertWithinUploadCap(file.file_size);
-  if (file.file_path === undefined) {
-    throw new Error("Telegram returned an attachment without file_path");
-  }
-  const url = `https://api.telegram.org/file/bot${token}/${file.file_path}`;
-  const res = await fetch(url);
-  if (!res.ok) {
-    throw new Error(`Telegram attachment download failed with ${res.status}`);
-  }
-  const buffer = Buffer.from(await res.arrayBuffer());
+  const buffer = await downloadTelegramFile(token, file.file_path);
   assertWithinUploadCap(buffer.byteLength);
   return buffer;
 };
