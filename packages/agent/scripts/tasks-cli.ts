@@ -77,12 +77,13 @@ const readId = idFlag("--id must be a task id");
 
 /** An optional safe integer route id; none when the flag is absent. */
 const readRouteId = (argv: readonly string[], flag: string) => {
-  const raw = readFlag(argv, flag);
-  if (raw === undefined) {
+  if (!hasFlag(argv, flag)) {
     return Effect.succeedNone;
   }
+  // `Number` reads a blank as 0.
+  const raw = readFlag(argv, flag)?.trim() ?? "";
   const parsed = Number(raw);
-  return Number.isSafeInteger(parsed)
+  return raw.length > 0 && Number.isSafeInteger(parsed)
     ? Effect.succeedSome(parsed)
     : refuse(`${flag} must be a safe integer`);
 };
