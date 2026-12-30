@@ -1,5 +1,4 @@
 {
-  "tailwindCSS.experimental.configFile": "packages/ui/src/styles/globals.css",
   "editor.defaultFormatter": "oxc.oxc-vscode",
   "editor.formatOnSave": true,
   "editor.formatOnPaste": true,
@@ -58,15 +57,6 @@
   "editor.quickSuggestions": {
     "strings": "on"
   },
-  "tailwindCSS.classFunctions": [
-    "cn",
-    "cva",
-    "tv",
-    "clsx",
-    "twMerge",
-    "twJoin",
-    "tw"
-  ],
   "npm.packageManager": "bun",
   "files.exclude": {
     "**/.turbo": true,
@@ -75,14 +65,12 @@
   },
   "search.exclude": {
     "**/node_modules": true,
-    "**/.next": true,
     "**/.turbo": true,
     "**/dist": true,
     "**/bun.lock": true,
     "**/*.tsbuildinfo": true
   },
   "files.watcherExclude": {
-    "**/.next/**": true,
     "**/.turbo/**": true,
     "**/node_modules/**": true,
     "**/dist/**": true
