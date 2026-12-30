@@ -29,6 +29,9 @@ import { recordUserMutation } from "./user-event";
  * tier itself lives in the env, so nothing in this file can create one.
  */
 
+/** Telegram's limit for a bot's name, counted in code points. */
+const BOT_NAME_LIMIT = 64;
+
 /**
  * Rename the bot in Telegram to its call name, so the two never differ. The
  * current name is read first: setMyName is rate-limited, and a repeat is free.
@@ -343,6 +346,11 @@ export const registerUserHandlers = ({ bot, ownerId }: HandlerDeps) => {
           ? t().users.callName.unset
           : t().users.callName.current(escapeHtml(current))
       );
+      return;
+    }
+    // oxlint-disable-next-line typescript/no-misused-spread -- code points are what Telegram counts
+    if ([...name].length > BOT_NAME_LIMIT) {
+      await ctx.reply(t().users.callName.tooLong(BOT_NAME_LIMIT));
       return;
     }
     await setSetting({ key: "call_name", value: name });

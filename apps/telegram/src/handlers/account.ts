@@ -14,6 +14,7 @@ import type { BotContext } from "../access/context";
 import { AccountActions, ACCOUNT_ACTION_CALLBACK } from "../account/actions";
 import { WritesMode } from "../account/writes-mode";
 import { t } from "../i18n";
+import { trackHandledCommands } from "../telegram/commands";
 import { routeOf, threadOpts } from "../telegram/route";
 import type { Route } from "../telegram/route";
 import { TelegramAccount } from "../telegram/telegram-account";
@@ -64,9 +65,6 @@ const failureText = (error: TelegramAccountError) => {
   }
 };
 
-/** A command: the password prompt lets it through instead of reading it as the password. */
-const isCommand = (text: string | undefined) => text?.startsWith("/") ?? false;
-
 /** A login in progress: its signal, the topic it runs in, and its fiber once forked. */
 interface AccountFlow {
   controller: AbortController;
@@ -95,6 +93,8 @@ export const registerAccountHandlers = Effect.fnUntraced(function* (
   const actions = yield* AccountActions;
   const telegram = yield* TelegramBot;
   const writesMode = (yield* WritesMode).current;
+  // Taken before any other handler registers its commands.
+  const isHandledCommand = trackHandledCommands(deps.bot);
   // Login flows live in this set: closing the registering scope at shutdown
   // interrupts one that is still waiting for a scan.
   const logins = yield* FiberSet.make();
@@ -294,12 +294,14 @@ export const registerAccountHandlers = Effect.fnUntraced(function* (
   // The password arrives as a plain message in the flow's topic while the
   // flow waits for it. It is taken before any other handler sees it —
   // compose, runs and the transcript never hold it — and deleted from the
-  // chat at once. A message in another topic is left to its own run.
+  // chat at once. A message in another topic is left to its own run, and a
+  // command the bot handles goes to its handler; any other "/..." text is
+  // the password.
   const awaitingPassword = (ctx: BotContext) =>
     passwordWaiter !== undefined &&
     ownerPrivate(ctx) &&
     inRoute(ctx, passwordWaiter.route) &&
-    !isCommand(ctx.message?.text);
+    !isHandledCommand(ctx);
 
   deps.bot.filter(awaitingPassword).on("message:text", async (ctx) => {
     const waiter = passwordWaiter;
