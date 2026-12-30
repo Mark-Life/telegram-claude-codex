@@ -51,6 +51,8 @@ export interface StreamCtx {
   footerDue: boolean;
   /** A footer went out on its own, with no text: one per run is enough. */
   footerSent: boolean;
+  /** Tools or thinking went out after the last footer, so one is owed below. */
+  technicalSinceFooter: boolean;
 }
 
 /** Fresh streaming context for one run. */
@@ -72,6 +74,7 @@ export const initialStreamCtx = ({
   policy,
   result: {},
   route,
+  technicalSinceFooter: false,
   textPersisted: false,
   thinkingText: "",
   toolLines: [],
@@ -173,10 +176,12 @@ export const switchMode = (s: StreamCtx, newMode: MessageMode) =>
         plain: s.toolLines.join("\n"),
         route: s.route,
       });
+      s.technicalSinceFooter = true;
     }
     if (s.policy.technicalPhases && s.mode === "thinking" && s.thinkingText) {
       const { html, plain } = renderThinking(s.thinkingText);
       yield* sendRichSafe({ input: { html }, plain, route: s.route });
+      s.technicalSinceFooter = true;
     }
     s.mode = newMode;
     s.accumulated = "";
@@ -205,6 +210,10 @@ export const finalizeStream = (
   branchName?: string | null
 ) =>
   Effect.gen(function* () {
+    // A run that ends on a tool call still holds its list.
+    if (s.mode === "tools") {
+      yield* switchMode(s, "none");
+    }
     const footer =
       s.policy.footer && s.footerDue
         ? formatFooter(projectName, s.result, s.capabilities, branchName)
@@ -216,9 +225,15 @@ export const finalizeStream = (
         route: s.route,
       });
       s.lastTextMessageId = sent.message_id;
-    } else if (footer && !s.lastTextMessageId && !s.footerSent) {
+    } else if (
+      footer &&
+      (s.technicalSinceFooter || !(s.lastTextMessageId || s.footerSent))
+    ) {
       yield* sendRichSafe({ input: { markdown: footer }, route: s.route });
       s.footerSent = true;
+    }
+    if (footer) {
+      s.technicalSinceFooter = false;
     }
     // A run that waits on background work finalizes each answer: what was
     // sent must not go out again.

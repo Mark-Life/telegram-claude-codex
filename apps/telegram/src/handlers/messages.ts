@@ -23,7 +23,8 @@ import {
 import { promptCopy, t } from "../i18n";
 import { logError } from "../log";
 import { runtime } from "../runtime";
-import { tg } from "../telegram/bridge";
+import { tg, tgBestEffort } from "../telegram/bridge";
+import { downloadTelegramFile } from "../telegram/download-file";
 import { escapeHtml } from "../telegram/format";
 import { threadIdOf } from "../telegram/route";
 import { TranscribeService } from "../transcribe";
@@ -197,12 +198,22 @@ export const transcribeVoiceNote = async ({
   const status = await ctx.reply(t().voice.transcribing, {
     reply_parameters: { message_id: messageId },
   });
-  const text = await transcribeAudio(buffer, "voice.ogg");
+  const chatId = requireChat(ctx);
+  let text: string;
+  try {
+    text = await transcribeAudio(buffer, "voice.ogg");
+  } catch (error) {
+    await tgBestEffort(
+      "deleteMessage",
+      async (api) => await api.deleteMessage(chatId, status.message_id),
+      { retry: false }
+    );
+    throw error;
+  }
   const shown =
     text.length > MAX_TRANSCRIPT_DISPLAY
       ? `${text.slice(0, MAX_TRANSCRIPT_DISPLAY)}...`
       : text;
-  const chatId = requireChat(ctx);
   await tg(
     "editMessageText",
     async (api) =>
@@ -330,11 +341,9 @@ export const registerMessageHandlers = (
 
   /** The voice note of the message in `ctx`, refused over the upload cap. */
   const downloadVoice = async (ctx: BotContext) => {
+    assertWithinUploadCap(ctx.msg?.voice?.file_size);
     const file = await ctx.getFile();
-    assertWithinUploadCap(file.file_size);
-    const url = `https://api.telegram.org/file/bot${token}/${file.file_path}`;
-    const res = await fetch(url);
-    return Buffer.from(await res.arrayBuffer());
+    return await downloadTelegramFile(token, file.file_path);
   };
   /**
    * A group message's replied file, as the run reads it. The answer is

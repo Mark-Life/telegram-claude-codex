@@ -136,6 +136,7 @@ const attachmentOf = async (
   if (message.document !== undefined) {
     const saved = await saveUploadedFile(readers, {
       ctx,
+      fileSize: message.document.file_size,
       filename: message.document.file_name ?? `file_${message.message_id}`,
       kind: "document",
     });
@@ -148,6 +149,7 @@ const attachmentOf = async (
   const saved = await saveUploadedFile(readers, {
     ctx,
     fileId: photo.file_id,
+    fileSize: photo.file_size,
     filename: `photo_${message.message_id}.jpg`,
     kind: "photo",
   });

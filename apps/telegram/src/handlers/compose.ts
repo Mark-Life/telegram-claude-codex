@@ -5,6 +5,7 @@ import { accessOf } from "../access/context";
 import type { ComposeMessage } from "../db";
 import { promptCopy, t } from "../i18n";
 import { logError } from "../log";
+import { downloadTelegramFile } from "../telegram/download-file";
 import type { HandlerDeps, PromptRouting, RunPipeline } from "./deps";
 import {
   COMPOSE_CANCEL_RE,
@@ -42,11 +43,9 @@ const transcribeVoiceForCompose = async (
   ctx: Context,
   messageId: number
 ) => {
+  assertWithinUploadCap(ctx.message?.voice?.file_size);
   const file = await ctx.getFile();
-  assertWithinUploadCap(file.file_size);
-  const url = `https://api.telegram.org/file/bot${deps.token}/${file.file_path}`;
-  const res = await fetch(url);
-  const buffer = Buffer.from(await res.arrayBuffer());
+  const buffer = await downloadTelegramFile(deps.token, file.file_path);
   return await transcribeVoiceNote({ buffer, ctx, echo: true, messageId });
 };
 
@@ -71,6 +70,7 @@ const buildComposeMessage = async (
     const filename = message.document.file_name ?? `file_${Date.now()}`;
     const saved = await saveUploadedFile(deps, {
       ctx,
+      fileSize: message.document.file_size,
       filename,
       kind: "document",
     });
@@ -89,6 +89,7 @@ const buildComposeMessage = async (
     const saved = await saveUploadedFile(deps, {
       ctx,
       fileId: largest.file_id,
+      fileSize: largest.file_size,
       filename,
       kind: "photo",
     });

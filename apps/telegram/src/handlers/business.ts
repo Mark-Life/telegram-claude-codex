@@ -13,6 +13,7 @@ import {
 import { t } from "../i18n";
 import { loadHeardNames, loadPersona } from "../persona";
 import { tg, tgBestEffort } from "../telegram/bridge";
+import { downloadTelegramFile } from "../telegram/download-file";
 import { judgeAddressedFor } from "./address-judge";
 import {
   alreadyAnswered,
@@ -26,6 +27,7 @@ import type { TelegramBusinessMessage } from "./business-reply";
 import type { HandlerDeps } from "./deps";
 import { logRejection, logUnlessTelegram } from "./helpers";
 import { transcribeAudio } from "./messages";
+import { assertWithinUploadCap } from "./uploads";
 
 /** Turns of the Business chat the address judge reads before the owner message. */
 const JUDGE_CONTEXT_MESSAGES = 6;
@@ -173,15 +175,7 @@ const downloadVoice = async (token: string, fileId: string) => {
   const file = await tg("getFile", async (api) => await api.getFile(fileId), {
     retry: "all",
   });
-  if (file.file_path === undefined) {
-    throw new Error("Telegram returned a voice without file_path");
-  }
-  const url = `https://api.telegram.org/file/bot${token}/${file.file_path}`;
-  const response = await fetch(url);
-  if (!response.ok) {
-    throw new Error(`Telegram voice download failed with ${response.status}`);
-  }
-  return Buffer.from(await response.arrayBuffer());
+  return await downloadTelegramFile(token, file.file_path);
 };
 
 const notifyOwnerOnce = async (
@@ -240,6 +234,7 @@ const prepareVoice = async (input: {
   let transcriptStatus = input.existing?.transcriptStatus ?? "none";
   if (voiceFileId !== undefined && voiceData === undefined) {
     try {
+      assertWithinUploadCap(input.message.voice?.file_size);
       voiceData = await downloadVoice(input.deps.token, voiceFileId);
       transcriptStatus = "pending";
     } catch {
