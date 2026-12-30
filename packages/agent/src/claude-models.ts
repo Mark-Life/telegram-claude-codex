@@ -87,7 +87,7 @@ const knownRow = (live: typeof LiveRow.Type) => {
   return { ...row, supportedEffortLevels: known };
 };
 
-/** The aliases as CLI 2.1.354 lists them; used until a live list arrives. */
+/** The aliases as CLI 2.1.358 lists them; used until a live list arrives. */
 const STATIC_MODELS: readonly ClaudeModel[] = [
   ["default", "claude-opus-5-6", "Default (recommended)"],
   ["opus", "claude-opus-5-6", "Opus 5.6"],
