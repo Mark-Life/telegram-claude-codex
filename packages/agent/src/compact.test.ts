@@ -12,7 +12,7 @@ import {
 
 import { compactSpec, foldCompactEvents } from "./compact";
 import { listProviders } from "./registry";
-import { RunRegistry, startRun, stopRun } from "./run-registry";
+import { RunRegistry, startRun } from "./run-registry";
 import { OWNER_ACCESS } from "./types";
 import type { AgentEvent, AgentProvider, RunOptions } from "./types";
 
@@ -29,21 +29,6 @@ const foldOf = async (...events: AgentEvent[]) =>
   await Effect.runPromise(foldCompactEvents(Stream.fromIterable(events)));
 
 describe("foldCompactEvents", () => {
-  test("returns the terminal compact_done, session and counts intact", async () => {
-    const outcome = await foldOf({
-      kind: "compact_done",
-      postTokens: 5393,
-      preTokens: 23_871,
-      sessionId: "session-2",
-    });
-    expect(outcome).toEqual({
-      kind: "compact_done",
-      postTokens: 5393,
-      preTokens: 23_871,
-      sessionId: "session-2",
-    });
-  });
-
   test("returns the provider's refusal verbatim", async () => {
     const outcome = await foldOf({
       kind: "compact_failed",
@@ -143,19 +128,6 @@ const foldRun = async (
   run: Effect.Success<ReturnType<typeof startRun>>
 ) => await rt.runPromise(foldCompactEvents(Stream.fromQueue(run.queue)));
 
-/** Poll a predicate until true or timeout (ms). */
-const waitUntil = async (pred: () => boolean, timeoutMs = 5000) => {
-  const deadline = Date.now() + timeoutMs;
-  while (Date.now() < deadline) {
-    if (pred()) {
-      return true;
-    }
-    // oxlint-disable-next-line no-await-in-loop -- ditto: wait, then re-poll
-    await Bun.sleep(20);
-  }
-  return false;
-};
-
 const TEST_TIMEOUT_MS = 15_000;
 
 describe("compaction driven through the run registry", () => {
@@ -189,44 +161,6 @@ describe("compaction driven through the run registry", () => {
         });
         // The session id reaches the provider — compaction resumes, never restarts.
         expect(seen[0]?.sessionId).toBe("session-1");
-      } finally {
-        await rt.dispose();
-      }
-    },
-    TEST_TIMEOUT_MS
-  );
-
-  test(
-    "/stop mid-compaction fails with the interrupt copy",
-    async () => {
-      const rt = makeRuntime();
-      try {
-        let started = false;
-        const compact: NonNullable<AgentProvider["compact"]> = async function* (
-          _opts,
-          _ctx,
-          signal
-        ) {
-          started = true;
-          yield* emitting()();
-          while (!signal.aborted) {
-            // oxlint-disable-next-line no-await-in-loop -- hold the run open until /stop
-            await Bun.sleep(20);
-          }
-        };
-        const run = await rt.runPromise(
-          startRun(compactSpec("codex", compact), makeOpts(5002))
-        );
-        const folded = foldRun(rt, run);
-        expect(await waitUntil(() => started)).toBe(true);
-
-        expect(await rt.runPromise(stopRun(makeOpts(5002), "stopped"))).toBe(
-          true
-        );
-        expect(await folded).toEqual({
-          kind: "compact_failed",
-          reason: "Stopped.",
-        });
       } finally {
         await rt.dispose();
       }

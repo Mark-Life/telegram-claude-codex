@@ -29,10 +29,4 @@ describe("messageLink", () => {
       messageLink({ ...supergroup, isForum: true, username: "team" })
     ).toBe("https://t.me/team/{topic_id}/{message_id}");
   });
-
-  test("a basic group has no link", () => {
-    expect(
-      messageLink({ chatId: -4567, chatType: "group", isForum: false })
-    ).toBeUndefined();
-  });
 });

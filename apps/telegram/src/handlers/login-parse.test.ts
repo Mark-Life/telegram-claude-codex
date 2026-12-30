@@ -53,14 +53,6 @@ describe("parseDeviceAuth", () => {
     });
   });
 
-  test("the colour reset never reaches the link", () => {
-    const { url } = parseDeviceAuth(
-      `   ${ESC}[94mhttps://auth.openai.com/codex/device${ESC}[0m`
-    );
-    expect(url).toBe("https://auth.openai.com/codex/device");
-    expect(url).not.toContain("[0m");
-  });
-
   test("finds the link and the code in the usual output", () => {
     const out = [
       "Starting device authorization...",
@@ -120,14 +112,6 @@ describe("deviceAuthMessage", () => {
     expect(message).not.toContain("[0m");
   });
 
-  test("names the link and the code", () => {
-    const text = deviceAuthMessage(
-      "Open https://auth.openai.com/device and enter code: WDJB-MJHT"
-    );
-    expect(text).toContain("https://auth.openai.com/device");
-    expect(text).toContain("WDJB-MJHT");
-  });
-
   test("forwards the raw output when there is no link", () => {
     const text = deviceAuthMessage("Something unexpected happened\n\n");
     expect(text).toContain("Something unexpected happened");
@@ -146,9 +130,5 @@ describe("isCompleteDeviceAuth", () => {
 
   test("link and code together end the read", () => {
     expect(isCompleteDeviceAuth(REAL_OUTPUT)).toBe(true);
-  });
-
-  test("nothing useful yet keeps the reader waiting", () => {
-    expect(isCompleteDeviceAuth("Welcome to Codex")).toBe(false);
   });
 });

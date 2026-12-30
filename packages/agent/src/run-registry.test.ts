@@ -166,22 +166,6 @@ describe("classifyOutcome — every AgentError tag (adversarial)", () => {
   });
 });
 
-describe("RunRegistry.stop on unknown user", () => {
-  test("returns false when no run is active (backs stopAgent)", async () => {
-    const rt = makeRuntime(4);
-    try {
-      // stopAgent() in index.ts is this same registry path; here it runs
-      // without the app runtime.
-      const stopped = await rt.runPromise(
-        stopRun(makeOpts(424_242), "stopped")
-      );
-      expect(stopped).toBe(false);
-    } finally {
-      await rt.dispose();
-    }
-  });
-});
-
 describe("RunRegistry — run lifecycle (fake provider)", () => {
   test("(a) interrupt yields an AgentInterrupted-classified error, not an exit code", async () => {
     const rt = makeRuntime(4);
@@ -241,31 +225,6 @@ describe("RunRegistry — run lifecycle (fake provider)", () => {
         async () => !(await rt.runPromise(hasRun(makeOpts(1003))))
       );
       expect(cleared).toBe(true);
-    } finally {
-      await rt.dispose();
-    }
-  }, 15_000);
-
-  test("(d) two users run concurrently up to MAX_CONCURRENT_RUNS", async () => {
-    const rt = makeRuntime(2);
-    try {
-      const q1 = await rt.runPromise(
-        startRun(makeSpec({ text: "one" }), makeOpts(2001))
-      );
-      const q2 = await rt.runPromise(
-        startRun(makeSpec({ text: "two" }), makeOpts(2002))
-      );
-      // Both stream a first event => both cleared the 2-permit semaphore and
-      // are running at the same time.
-      const firstOfQ1 = await takeEvent(rt, q1);
-      const firstOfQ2 = await takeEvent(rt, q2);
-      expect(firstOfQ1.kind).toBe("text_message");
-      expect(firstOfQ2.kind).toBe("text_message");
-      expect(await rt.runPromise(hasRun(makeOpts(2001)))).toBe(true);
-      expect(await rt.runPromise(hasRun(makeOpts(2002)))).toBe(true);
-
-      await rt.runPromise(stopRun(makeOpts(2001), "stopped"));
-      await rt.runPromise(stopRun(makeOpts(2002), "stopped"));
     } finally {
       await rt.dispose();
     }

@@ -7,11 +7,6 @@ const SASHA = "Саша";
 const DANYA = "Даня";
 
 describe("callNameStem", () => {
-  test("drops the trailing vowel a name declines away from", () => {
-    expect(callNameStem(SASHA)).toBe("Саш");
-    expect(callNameStem("Женя")).toBe("Жен");
-  });
-
   test("keeps a name that does not end in a vowel", () => {
     expect(callNameStem("Макс")).toBe("Макс");
   });

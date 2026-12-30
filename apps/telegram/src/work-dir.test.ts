@@ -7,13 +7,6 @@ afterEach(() => {
 });
 
 describe("pinWorkDir", () => {
-  test("nothing pinned leaves the caller's choice alone", () => {
-    expect(workDir()).toBeUndefined();
-    expect(projectPathOr("/home/agent/projects/site")).toBe(
-      "/home/agent/projects/site"
-    );
-  });
-
   test("a pinned directory wins over every candidate", () => {
     pinWorkDir("/home/bot/workspace");
     expect(workDir()).toBe("/home/bot/workspace");

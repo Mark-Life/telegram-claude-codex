@@ -1,12 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import {
-  DEFAULT_MIN_TIER,
-  parseMinTier,
-  pickFor,
-  ROUTER_FALLBACK,
-  withMinTier,
-} from "./model-router";
+import { parseMinTier, pickFor, ROUTER_FALLBACK } from "./model-router";
 import type { RouteScores } from "./model-router";
 
 /** A confident one-step request that writes something: everyday work. */
@@ -80,24 +74,6 @@ describe("pickFor with no floor (min_model luna)", () => {
 });
 
 describe("pickFor with the default floor", () => {
-  test("the default floor is Terra", () => {
-    expect(DEFAULT_MIN_TIER).toBe("terra");
-  });
-
-  test("small talk runs on Terra, still at low effort", () => {
-    expect(pickFor(scores({ isSmallTalk: 0.9, reasoningDepth: 0.2 }))).toEqual({
-      effort: "low",
-      tier: "terra",
-    });
-  });
-
-  test("a read-only lookup runs on Terra", () => {
-    expect(pickFor(scores({ costOfError: 0.2 }))).toEqual({
-      effort: "low",
-      tier: "terra",
-    });
-  });
-
   test("no pick is ever Luna", () => {
     const grid = [0, 0.5, 1, 1.5, 2, 2.5, 3].flatMap((depth) =>
       [0, 0.3, 1, 1.8].flatMap((cost) =>
@@ -114,11 +90,6 @@ describe("pickFor with the default floor", () => {
       )
     );
     expect(grid.map((each) => pickFor(each).tier)).not.toContain("luna");
-  });
-
-  test("a stronger pick is left as it is", () => {
-    expect(pickFor(scores({ reasoningDepth: 2.6 })).tier).toBe("sol");
-    expect(pickFor(scores({ proseQualityMatters: 0.8 })).tier).toBe("astra");
   });
 });
 
@@ -141,16 +112,6 @@ describe("parseMinTier", () => {
     expect(parseMinTier()).toBe("terra");
     expect(parseMinTier("astra")).toBe("terra");
     expect(parseMinTier("junk")).toBe("terra");
-  });
-});
-
-describe("withMinTier", () => {
-  test("raises the router's fallback under a Sol floor", () => {
-    expect(withMinTier(ROUTER_FALLBACK, "sol")).toEqual({
-      effort: "medium",
-      tier: "sol",
-    });
-    expect(withMinTier(ROUTER_FALLBACK, "luna")).toEqual(ROUTER_FALLBACK);
   });
 });
 

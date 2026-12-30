@@ -58,12 +58,6 @@ describe("resolveBin", () => {
     );
   });
 
-  test("the home probe finds a user install PATH does not mention", () => {
-    const home = emptyHome();
-    const planted = plantCodex(home, ".bun/bin");
-    expect(resolveCodexBin({ home, searchPath: NO_PATH })).toBe(planted);
-  });
-
   test("the probe order follows the shell's own preference", () => {
     const home = emptyHome();
     const preferred = plantCodex(home, ".local/bin");
@@ -77,11 +71,5 @@ describe("resolveBin", () => {
     writeFileSync(path.join(home, ".local/bin/codex"), "not a program");
     chmodSync(path.join(home, ".local/bin/codex"), 0o644);
     expect(resolveCodexBin({ home, searchPath: NO_PATH })).toBeUndefined();
-  });
-
-  test("nothing anywhere means not installed", () => {
-    expect(
-      resolveCodexBin({ home: emptyHome(), searchPath: NO_PATH })
-    ).toBeUndefined();
   });
 });

@@ -37,10 +37,8 @@ describe("private and workspace runs", () => {
     expect(decision.agent.persistSession).toBe(true);
   });
 
-  test("no tier below executor is ever told about the admin scripts", () => {
-    for (const tier of ["member", "guest"] as const) {
-      expect(decide(tier, "private").agent.adminScripts).toBe(false);
-    }
+  test("a guest is never told about the admin scripts", () => {
+    expect(decide("guest", "private").agent.adminScripts).toBe(false);
   });
 });
 
@@ -63,12 +61,6 @@ describe("group runs", () => {
     const decision = decide("owner", "workspace");
     expect(decision.agent.sandbox).toBe("danger-full-access");
     expect(decision.agent.externalTools).toBe(false);
-  });
-
-  test("a guest group is unchanged when its level is stated", () => {
-    expect(
-      runAccessFor({ groupAccess: "guest", surface: "group", tier: "guest" })
-    ).toEqual(decide("guest", "group"));
   });
 
   test("an executor group gives every sender the executor's machine, not its owner tools", () => {

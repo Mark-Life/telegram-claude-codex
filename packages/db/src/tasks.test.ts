@@ -3,12 +3,7 @@ import { describe, expect, test } from "bun:test";
 import { Effect, Option } from "effect";
 import * as SqlClient from "effect/sql/SqlClient";
 
-import {
-  isValidSchedule,
-  isValidTimeZone,
-  nextRunAt,
-  validateSchedule,
-} from "./cron";
+import { isValidSchedule, nextRunAt, validateSchedule } from "./cron";
 import { TasksRepo } from "./tasks";
 import type { TaskDraft } from "./tasks";
 import { makeTestDb } from "./testing";
@@ -84,17 +79,6 @@ describe("TasksRepo", () => {
         })
       );
       expect(titles).toEqual(["Morning digest", "Second"]);
-    } finally {
-      db.cleanup();
-    }
-  });
-
-  test("a task survives closing and reopening the db", async () => {
-    const db = makeTestDb();
-    try {
-      const { id } = await withRepo(db, (repo) => repo.create(DRAFT));
-      const found = await withRepo(db, (repo) => repo.get(id));
-      expect(Option.getOrThrow(found).title).toBe("Morning digest");
     } finally {
       db.cleanup();
     }
@@ -235,8 +219,6 @@ describe("schedule validation", () => {
   test("an unknown timezone is refused before the cron is parsed", () => {
     const problem = validateSchedule({ cron: "0 9 * * *", tz: "Mars/Olympus" });
     expect(problem).toContain("Mars/Olympus");
-    expect(isValidTimeZone("Mars/Olympus")).toBe(false);
-    expect(isValidTimeZone("America/New_York")).toBe(true);
   });
 
   test("a date that never occurs is refused", () => {

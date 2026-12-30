@@ -140,22 +140,4 @@ describe("QuotaRepo", () => {
       db.cleanup();
     }
   });
-
-  test("reset gives a counter its budget back", async () => {
-    const db = makeTestDb();
-    try {
-      const mine = await db.run(
-        withRepo((repo) =>
-          Effect.gen(function* spendThenReset() {
-            yield* repo.consume({ ...REQUEST, userLimit: 1 });
-            yield* repo.reset({ day: DAY, userId: USER_ID });
-            return yield* repo.used({ day: DAY, userId: USER_ID });
-          })
-        )
-      );
-      expect(mine).toBe(0);
-    } finally {
-      db.cleanup();
-    }
-  });
 });

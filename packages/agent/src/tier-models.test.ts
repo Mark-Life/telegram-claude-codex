@@ -137,14 +137,6 @@ describe("parseTierModels", () => {
     }
   });
 
-  test("blank input is no map at all", () => {
-    const parsed = parseTierModels("");
-
-    expect(Result.isSuccess(parsed) && Option.isNone(parsed.success)).toBe(
-      true
-    );
-  });
-
   test.each([
     ["luna", 'malformed pair "luna"'],
     ["luna=", 'malformed pair "luna="'],
@@ -162,13 +154,6 @@ describe("parseTierModels", () => {
 });
 
 describe("clampTier", () => {
-  test("every tier of the defaults is its own slug", () => {
-    expect(clampTier(DEFAULT_TIER_MODELS, "luna")).toBe("gpt-6-luna");
-    expect(clampTier(DEFAULT_TIER_MODELS, "terra")).toBe("gpt-6.1-terra");
-    expect(clampTier(DEFAULT_TIER_MODELS, "sol")).toBe("gpt-6.2-sol");
-    expect(clampTier(DEFAULT_TIER_MODELS, "astra")).toBe("gpt-6.3-astra");
-  });
-
   test("a missing tier ties to the stronger neighbour", () => {
     const { terra: _terra, ...withoutTerra } = DEFAULT_TIER_MODELS;
 

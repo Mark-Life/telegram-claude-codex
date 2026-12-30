@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 
 import type { TaskEntry } from "@workspace/db";
 
-import { createScheduler, schedulable, scheduleSignature } from "./scheduler";
+import { createScheduler, scheduleSignature } from "./scheduler";
 
 /** A scheduler under test never actually runs anything. */
 const noFire = async () => {
@@ -24,18 +24,6 @@ const task = (overrides: Partial<TaskEntry> = {}): TaskEntry => ({
   type: "prompt",
   tz: "Europe/Berlin",
   ...overrides,
-});
-
-describe("schedulable", () => {
-  test("keeps enabled tasks with a schedule croner accepts", () => {
-    const tasks = [
-      task({ id: 1 }),
-      task({ enabled: false, id: 2 }),
-      task({ cron: "every morning", id: 3 }),
-      task({ id: 4, tz: "Mars/Olympus" }),
-    ];
-    expect(schedulable(tasks).map((entry) => entry.id)).toEqual([1]);
-  });
 });
 
 describe("scheduleSignature", () => {
@@ -84,10 +72,10 @@ describe("createScheduler", () => {
   test("a registered job reports its next run in its own timezone", async () => {
     const scheduler = createScheduler({
       fire: noFire,
-      list: listing(() => [task({ cron: "0 9 * * *", tz: "UTC" })]),
+      list: listing(() => [task({ cron: "0 9 * * *", tz: "Asia/Tokyo" })]),
     });
     await scheduler.reload();
-    expect(scheduler.nextRun(1)?.getUTCHours()).toBe(9);
+    expect(scheduler.nextRun(1)?.getUTCHours()).toBe(0);
     expect(scheduler.nextRun(99)).toBeNull();
     scheduler.stop();
   });

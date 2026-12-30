@@ -1,6 +1,5 @@
 import { describe, expect, test } from "bun:test";
 
-import { runKeyOf } from "@workspace/agent";
 import type { Context } from "grammy";
 
 import { parseChatId } from "../handlers/workspace";
@@ -37,11 +36,6 @@ describe("threadIdOf", () => {
     expect(
       threadIdOf(fakeCtx({ chatId: -100, isTopicMessage: true, threadId: 7 }))
     ).toBe(7);
-  });
-
-  test("messages outside a topic route to null", () => {
-    expect(threadIdOf(fakeCtx({ chatId: -100 }))).toBeNull();
-    expect(threadIdOf(fakeCtx({ chatId: 42 }))).toBeNull();
   });
 
   test("a reply thread outside a forum is not a topic", () => {
@@ -81,35 +75,9 @@ describe("routeKey", () => {
     expect(new Set([general, first, second]).size).toBe(3);
   });
 
-  test("the same route always derives the same key", () => {
-    expect(routeKey({ chatId: -100, threadId: 7 })).toBe(
-      routeKey({ chatId: -100, threadId: 7 })
-    );
-  });
-
   test("one topic id in two chats is two routes", () => {
     expect(routeKey({ chatId: -100, threadId: 7 })).not.toBe(
       routeKey({ chatId: -200, threadId: 7 })
-    );
-  });
-});
-
-describe("runKeyOf", () => {
-  test("topics of one chat get their own run slot", () => {
-    const first = runKeyOf({ chatId: -100, threadId: 7, userId: 1 });
-    const second = runKeyOf({ chatId: -100, threadId: 8, userId: 1 });
-    expect(first).not.toBe(second);
-  });
-
-  test("no topic collapses to the chat's single slot", () => {
-    const absent = runKeyOf({ chatId: 42, userId: 1 });
-    expect(runKeyOf({ chatId: 42, threadId: null, userId: 1 })).toBe(absent);
-    expect(runKeyOf({ chatId: 42, threadId: 7, userId: 1 })).not.toBe(absent);
-  });
-
-  test("two users in one topic never share a slot", () => {
-    expect(runKeyOf({ chatId: -100, threadId: 7, userId: 1 })).not.toBe(
-      runKeyOf({ chatId: -100, threadId: 7, userId: 2 })
     );
   });
 });

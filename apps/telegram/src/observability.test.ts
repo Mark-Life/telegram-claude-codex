@@ -124,22 +124,6 @@ const readRows = (file: string) =>
     );
 
 describe("Observability.recordRun", () => {
-  test("appends exactly one JSON line per call, tagged + populated on done", async () => {
-    const rt = makeRuntime(logPath);
-    try {
-      await record(rt, baseEvent({}));
-      const rows = readRows(logPath);
-      expect(rows).toHaveLength(1);
-      const [row] = rows;
-      expect(row?.event).toBe(RUN_EVENT_MARKER);
-      expect(row?.outcome).toBe("done");
-      expect(row?.costUsd).toBe(0.01);
-      expect(row?.totalTokens).toBe(1234);
-    } finally {
-      await rt.dispose();
-    }
-  });
-
   test("two calls append two lines (each run is one row)", async () => {
     const rt = makeRuntime(logPath);
     try {

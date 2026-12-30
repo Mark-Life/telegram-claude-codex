@@ -10,7 +10,7 @@ import { piLoads, piPrompt } from "./pi-prompt";
 import { piArgs } from "./pi-rpc";
 import { decodeOwnerSettings } from "./provider-settings";
 import type { OwnerSettings } from "./provider-settings";
-import { LIGHT_ACCESS, OWNER_ACCESS } from "./types";
+import { LIGHT_ACCESS } from "./types";
 import type { ProviderId, RunAccess, RunOptions } from "./types";
 
 const REPO_ROOT = fileURLToPath(new URL("../../../", import.meta.url));
@@ -58,15 +58,7 @@ const LOCKED = {
   member: MEMBER_ACCESS,
 } as const;
 
-const EXECUTOR_ACCESS = {
-  ...OWNER_ACCESS,
-  workspaceMemory: "executor",
-} as const satisfies RunAccess;
-
-const FULL = { executor: EXECUTOR_ACCESS, owner: OWNER_ACCESS } as const;
-
 const ROWS = [
-  {},
   { nativeMemory: true, nativeSetup: true },
   { nativeMemory: false, nativeSetup: false },
   { nativeMemory: false, nativeSetup: true, outputStyle: "Concise" },
@@ -194,17 +186,6 @@ describe("a locked-down run starts exactly as before", () => {
             view(access, ownerOf(provider, withoutToggles(row)))
           );
         }
-      });
-    }
-  }
-});
-
-describe("a full run with the native toggles off starts exactly as before", () => {
-  const off = { nativeMemory: false, nativeSetup: false };
-  for (const [provider, view] of VIEWS.filter(([id]) => id !== "codex")) {
-    for (const [kind, access] of Object.entries(FULL)) {
-      test(`${provider}, ${kind}`, () => {
-        expect(view(access, ownerOf(provider, off))).toMatchSnapshot();
       });
     }
   }

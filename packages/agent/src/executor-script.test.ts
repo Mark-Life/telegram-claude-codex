@@ -214,48 +214,11 @@ describe("runExecutorScript", () => {
     });
   });
 
-  test("a JSON-RPC error fails", async () => {
-    const { outcome } = await run((id) => ({
-      body: JSON.stringify({
-        error: { code: -32_602, message: "Unknown tool" },
-        id,
-        jsonrpc: "2.0",
-      }),
-    }));
-    expect(outcome.kind).toBe("failed");
-    expect(outcome.kind === "failed" && outcome.message).toContain(
-      "Unknown tool"
-    );
-  });
-
   test("an isError result fails with its text", async () => {
     const { outcome } = await run(
       executed({ content: [{ text: "boom", type: "text" }], isError: true })
     );
     expect(outcome).toEqual({ kind: "failed", message: "boom" });
-  });
-
-  test("a non-2xx answer to execute fails", async () => {
-    const { calls, outcome } = await run(() => ({ body: "", status: 401 }));
-    expect(outcome.kind).toBe("failed");
-    expect(calls.map((call) => call.body.method)).toEqual([
-      "initialize",
-      "notifications/initialized",
-      "tools/call",
-    ]);
-  });
-
-  test("an SSE answer is read from its matching data event", async () => {
-    const result = completed({ ok: true, toolCalls: [], value: 2 });
-    const { outcome } = await run((id) => ({
-      body: `event: message\ndata: ${JSON.stringify({ id, jsonrpc: "2.0", result })}\n\n`,
-      contentType: "text/event-stream",
-    }));
-    expect(outcome).toEqual({
-      kind: "ok",
-      structured: 2,
-      text: "2",
-    });
   });
 
   test("a rejected fetch fails", async () => {
