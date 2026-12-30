@@ -3,14 +3,14 @@
 
 /** The provider versions this file was generated from. */
 export const PINNED_VERSIONS = {
-  claudeCli: "2.1.354",
-  claudeSdk: "0.3.354",
-  codex: "0.179.0",
+  claudeCli: "2.1.358",
+  claudeSdk: "0.3.358",
+  codex: "0.180.0",
 } as const;
 
 /**
  * Codex's `config.toml` keys that hold one scalar value, from
- * `codex-rs/core/config.schema.json` at `rust-v0.179.0`.
+ * `codex-rs/core/config.schema.json` at `rust-v0.180.0`.
  */
 export interface CodexConfig {
   /** Whether the model may request a login shell for shell-based tools. */

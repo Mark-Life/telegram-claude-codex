@@ -1,8 +1,8 @@
 diff --git a/dist/index.d.ts b/dist/index.d.ts
-index 01297b5c67d8d9a6270368b2dc98381191db133f..d47aaea63d3bf88bc025ccb5c0491077336544f2 100644
+index 5de398feb..58d8fc4c1 100644
 --- a/dist/index.d.ts
 +++ b/dist/index.d.ts
-@@ -345,6 +345,8 @@ type ThreadOptions = {
+@@ -347,6 +347,8 @@ type ThreadOptions = {
    webSearchEnabled?: boolean;
    approvalPolicy?: ApprovalMode;
    additionalDirectories?: string[];
@@ -12,18 +12,18 @@ index 01297b5c67d8d9a6270368b2dc98381191db133f..d47aaea63d3bf88bc025ccb5c0491077
  /**
   * Codex is the main class for interacting with the Codex agent.
 diff --git a/dist/index.js b/dist/index.js
-index 5adaa2a2624c9770e694936f49572f7f698fda75..aa480d8749be6df1b5490a0722fb3ccf1f718f62 100644
+index dd80c5978..5d2568a0a 100644
 --- a/dist/index.js
 +++ b/dist/index.js
 @@ -2,7 +2,6 @@ import { promises, statSync } from "node:fs";
  import os from "node:os";
  import path from "node:path";
- import { spawn } from "node:child_process";
+ import { execFile, spawn } from "node:child_process";
 -import readline from "node:readline";
  import { createRequire } from "node:module";
+ import { stripVTControlCharacters } from "node:util";
  
- // src/outputSchemaFile.ts
-@@ -78,7 +77,9 @@ var Thread = class {
+@@ -79,7 +78,9 @@ var Thread = class {
  			webSearchMode: options?.webSearchMode,
  			webSearchEnabled: options?.webSearchEnabled,
  			approvalPolicy: options?.approvalPolicy,
@@ -34,7 +34,7 @@ index 5adaa2a2624c9770e694936f49572f7f698fda75..aa480d8749be6df1b5490a0722fb3ccf
  		});
  		try {
  			for await (const item of generator) {
-@@ -185,6 +186,7 @@ var CodexExec = class {
+@@ -187,6 +188,7 @@ var CodexExec = class {
  		if (args.sandboxMode) commandArgs.push("--sandbox", args.sandboxMode);
  		if (args.workingDirectory) commandArgs.push("--cd", args.workingDirectory);
  		if (args.additionalDirectories?.length) for (const dir of args.additionalDirectories) commandArgs.push("--add-dir", dir);
@@ -42,7 +42,7 @@ index 5adaa2a2624c9770e694936f49572f7f698fda75..aa480d8749be6df1b5490a0722fb3ccf
  		if (args.skipGitRepoCheck) commandArgs.push("--skip-git-repo-check");
  		if (args.outputSchemaFile) commandArgs.push("--output-schema", args.outputSchemaFile);
  		if (args.cyberAccessProgram !== void 0) commandArgs.push("--cyber-access-program", args.cyberAccessProgram);
-@@ -231,12 +233,27 @@ var CodexExec = class {
+@@ -247,12 +249,27 @@ var CodexExec = class {
  				});
  			});
  		});
@@ -75,7 +75,7 @@ index 5adaa2a2624c9770e694936f49572f7f698fda75..aa480d8749be6df1b5490a0722fb3ccf
  			if (spawnError) throw spawnError;
  			const { code, signal } = await exitPromise;
  			if (code !== 0 || signal) {
-@@ -245,8 +262,12 @@ var CodexExec = class {
+@@ -261,8 +278,12 @@ var CodexExec = class {
  				throw new Error(`Codex Exec exited with ${detail}: ${stderrBuffer.toString("utf8")}`);
  			}
  		} finally {

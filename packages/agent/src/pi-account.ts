@@ -12,7 +12,7 @@ import type { ProviderAvailability } from "./types";
 /**
  * pi as the bot sees it before a run: where its CLI and its agent dir are,
  * which model it answers on, how a child is started, and whether the account
- * is ready. pi is installed by its own managed installer, pinned at 1.10.x:
+ * is ready. pi is installed by its own managed installer, pinned at 1.12.x:
  * `~/.pi/agent/bin/pi`, a launcher that execs the release it names.
  */
 
@@ -31,8 +31,8 @@ export const PI_HOME_BIN_DIRS = [
 ] as const;
 
 /** The release the bot was checked against; boot warns outside its minor. */
-export const PI_PINNED_VERSION = "1.10.0";
-const PINNED_MINOR = "1.10.";
+export const PI_PINNED_VERSION = "1.12.0";
+const PINNED_MINOR = "1.12.";
 
 /**
  * What every pi child runs with: no package installs or catalog fetches at
@@ -203,7 +203,7 @@ const checkVersion = async (bin: string, signal?: AbortSignal) => {
     warned.add(version);
     piLog(
       Effect.logWarning(
-        "pi version outside the pinned 1.10.x; runs may break",
+        "pi version outside the pinned 1.12.x; runs may break",
         {
           version,
         }
