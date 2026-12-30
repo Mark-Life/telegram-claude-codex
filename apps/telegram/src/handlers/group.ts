@@ -4,6 +4,7 @@ import { syncAccessSnapshot } from "../access/audit";
 import { heardCallName } from "../access/call-name";
 import { accessOf } from "../access/context";
 import type { BotContext } from "../access/context";
+import { isPresentStatus } from "../access/group-gate";
 import {
   clearGroupLog,
   recentGroupMessages,
@@ -17,7 +18,7 @@ import {
 } from "../access/rate-limit";
 import { ensureGroupDir, removeGroupDir } from "../access/scratch";
 import { detectTrigger } from "../access/trigger";
-import type { GroupMemoryMessage } from "../db";
+import type { GroupMemoryMessage, GroupMessageFile } from "../db";
 import {
   forgetGroup,
   listKnownGroupChatIds,
@@ -32,7 +33,6 @@ import { threadIdOf } from "../telegram/route";
 import { judgeAddressedFor } from "./address-judge";
 import type { HandlerDeps } from "./deps";
 import { groupFilesMarker } from "./group-uploads";
-import type { GroupFile } from "./group-uploads";
 
 const TELEGRAM_SECONDS_TO_MS = 1000;
 
@@ -92,7 +92,7 @@ const rememberCurrentGroup = async (ctx: BotContext, chatId: number) => {
 /** What a group message is recorded as: its text, and the files it carried. */
 interface GroupRecord {
   /** Its own file, or an album's files, each kept under its own message. */
-  files?: readonly GroupFile[];
+  files?: readonly GroupMessageFile[];
   kind?: string;
   messageId: number;
   text: string;
@@ -160,17 +160,16 @@ const recordCurrentGroupMessage = async (
 
 /**
  * Record a group message for context without judging it: the chat and the
- * message, as `shouldAnswerInGroup` records them first. False outside a chat.
+ * message, as `shouldAnswerInGroup` records them first. Nothing outside a chat.
  */
 export const recordInGroup = async (ctx: BotContext, input: GroupRecord) => {
   const chatId = ctx.chat?.id;
   const userId = ctx.from?.id;
   if (chatId === undefined || userId === undefined) {
-    return false;
+    return;
   }
   await rememberCurrentGroup(ctx, chatId);
   await recordCurrentGroupMessage(ctx, input, chatId, userId);
-  return true;
 };
 
 /**
@@ -188,16 +187,13 @@ export const shouldAnswerInGroup = async (
 ) => {
   const chatId = ctx.chat?.id;
   const userId = ctx.from?.id;
-  if (
-    chatId === undefined ||
-    userId === undefined ||
-    !(await recordInGroup(ctx, {
-      ...input,
-      text: input.recordText ?? input.text,
-    }))
-  ) {
+  if (chatId === undefined || userId === undefined) {
     return false;
   }
+  await recordInGroup(ctx, {
+    ...input,
+    text: input.recordText ?? input.text,
+  });
 
   const heard = await loadHeardNames();
   const trigger = detectTrigger({
@@ -232,7 +228,11 @@ export const shouldAnswerInGroup = async (
     return true;
   }
   await ctx.reply(
-    quotaRefusalText({ scope: verdict.scope, userLimit: limits.user })
+    quotaRefusalText({
+      scope: verdict.scope,
+      surface: "group",
+      userLimit: limits.user,
+    })
   );
   return false;
 };
@@ -240,19 +240,10 @@ export const shouldAnswerInGroup = async (
 /** Statuses that mean the bot itself is no longer in the chat. */
 const GONE_STATUSES = new Set(["kicked", "left"]);
 
-/** Statuses that mean the bot has just become usable in the chat. */
-const ACTIVE_STATUSES = new Set([
-  "administrator",
-  "creator",
-  "member",
-  "restricted",
-]);
-
 export const becameActiveInGroup = (input: {
   newStatus: string;
   oldStatus: string;
-}) =>
-  GONE_STATUSES.has(input.oldStatus) && ACTIVE_STATUSES.has(input.newStatus);
+}) => GONE_STATUSES.has(input.oldStatus) && isPresentStatus(input.newStatus);
 
 /** The introduction a group gets when the bot is added to it. */
 export const groupReadyText = (persona: Persona) => t().group.ready(persona);

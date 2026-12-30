@@ -213,9 +213,9 @@ export const checkText = (text: string) => {
     : Effect.succeed(text);
 };
 
-export const checkIds = (ids: readonly number[], max = MAX_IDS) =>
-  ids.length === 0 || ids.length > max
-    ? Effect.fail(badInput(`Give between 1 and ${max} message ids.`))
+export const checkIds = (ids: readonly number[]) =>
+  ids.length === 0 || ids.length > MAX_IDS
+    ? Effect.fail(badInput(`Give between 1 and ${MAX_IDS} message ids.`))
     : Effect.succeed(ids);
 
 /**

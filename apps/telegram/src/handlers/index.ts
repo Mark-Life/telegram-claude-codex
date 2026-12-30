@@ -30,10 +30,9 @@ import { registerUsageHandlers } from "./usage";
 import { registerUserHandlers } from "./users";
 import { registerWorkspaceHandlers } from "./workspace";
 
-export type { HandlerDeps, RunPipeline } from "./deps";
 export { backfillGroupRegistry } from "./group";
 export { cleanupStaleState } from "./user-state";
-export { notifyChatId, notifyRoute, sendToNotifyRoute } from "./workspace";
+export { sendToNotifyRoute } from "./workspace";
 
 /**
  * Wire every handler group onto the bot, and build the cron loop the task

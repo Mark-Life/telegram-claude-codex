@@ -21,6 +21,7 @@ import { logOutside } from "./log-sink";
 import { piAgentDir } from "./pi-account";
 import { claudeConfigDir } from "./state-roots";
 import type { RunAccess } from "./types";
+import { upFrom } from "./workspace-rules";
 
 /**
  * `packages/agent`, which is also a Claude plugin named `bot`
@@ -131,13 +132,6 @@ export const codexHiddenSkills = (access: RunAccess) => {
     .map((skill) => realSkillFile(BOT_SKILLS_DIR, skill));
 };
 
-/**
- * The skill files a pi run loads with `--skill`, which still load under
- * `--no-skills`: exactly the bot's skills it is offered, none otherwise.
- */
-export const piSkillFiles = (access: RunAccess) =>
-  botSkillsFor(access).map(botSkillFile);
-
 /** The plugin name Claude lists the user's workspace skills under. */
 const WORKSPACE_PLUGIN = "workspace";
 
@@ -219,20 +213,15 @@ const offeredPluginRoot = (offered: readonly BotSkill[]) => {
   return root;
 };
 
-/** `projectDir` and every directory above it. */
-const upFrom = (projectDir: string): readonly string[] => {
-  const dir = path.resolve(projectDir);
-  const parent = path.dirname(dir);
-  return parent === dir ? [dir] : [dir, ...upFrom(parent)];
-};
-
 /**
  * Where Claude finds skills by itself once it reads the account's settings:
  * the user's, and each `.claude/skills` from the run's directory up.
  */
 const nativeSkillDirs = (projectDir: string) => [
   path.join(claudeConfigDir(), "skills"),
-  ...upFrom(projectDir).map((dir) => path.join(dir, ".claude", "skills")),
+  ...upFrom(path.resolve(projectDir)).map((dir) =>
+    path.join(dir, ".claude", "skills")
+  ),
 ];
 
 /** The real `SKILL.md` of every skill under each of `dirs`. */
@@ -252,7 +241,9 @@ const piDiscoveredDirs = (projectDir: string) => [
   path.join(piAgentDir(), "skills"),
   path.join(homedir(), WORKSPACE_SKILLS),
   path.join(projectDir, ".pi", "skills"),
-  ...upFrom(projectDir).map((dir) => path.join(dir, WORKSPACE_SKILLS)),
+  ...upFrom(path.resolve(projectDir)).map((dir) =>
+    path.join(dir, WORKSPACE_SKILLS)
+  ),
 ];
 
 /**
@@ -268,7 +259,7 @@ export const piSkills = (input: {
   projectDir: string;
 }) => {
   if (!input.native) {
-    return piSkillFiles(input.access);
+    return botSkillsFor(input.access).map(botSkillFile);
   }
   const found = realSkillFiles(piDiscoveredDirs(input.projectDir));
   return botSkillsFor(input.access)

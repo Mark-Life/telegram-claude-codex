@@ -7,7 +7,6 @@ export {
   parseTranscriber,
   ready,
   sharesRecording,
-  TRANSCRIBER_NAMES,
   TRANSCRIBERS,
   TranscriptionError,
   TranscriptionOff,

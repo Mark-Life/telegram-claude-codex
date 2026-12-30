@@ -194,17 +194,12 @@ const forwardedContent = async (readers: Readers, ctx: BotContext) => {
   if (message === undefined || origin === undefined) {
     return { body: "", header: "" };
   }
+  const header = headerOf(origin);
   try {
-    return {
-      body: await bodyOf(readers, ctx, message),
-      header: headerOf(origin),
-    };
+    return { body: await bodyOf(readers, ctx, message), header };
   } catch (error) {
     logError("Forwarded message read failed", error);
-    return {
-      body: unreadBodyOf(error),
-      header: headerOf(origin),
-    };
+    return { body: unreadBodyOf(error), header };
   }
 };
 

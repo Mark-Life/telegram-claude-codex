@@ -11,8 +11,8 @@ import { Effect } from "effect";
 
 import { isPluginSkill } from "./bot-skills";
 import type { ClaudeAgents } from "./claude-agents";
-import { claudeLog } from "./claude-log";
 import { ProviderCrashed } from "./errors";
+import { claudeLog } from "./log-sink";
 import { summarizeTool } from "./tool-summary";
 import type { AgentEvent, CompactEvent } from "./types";
 

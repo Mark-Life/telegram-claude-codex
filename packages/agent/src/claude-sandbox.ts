@@ -10,11 +10,11 @@ import type {
 import { Effect } from "effect";
 
 import { openAgentScope } from "./agent-scope";
-import { claudeLog } from "./claude-log";
 import type { GroupMemoryChat, StdioCommand } from "./group-memory-server";
+import { claudeLog } from "./log-sink";
 import { openRunView } from "./run-view";
 import { sandboxCommand } from "./sandbox/bwrap";
-import { claudeStateRoots } from "./state-roots";
+import { claudeConfigDir } from "./state-roots";
 import type { RunAccess } from "./types";
 
 /**
@@ -37,12 +37,9 @@ import type { RunAccess } from "./types";
 /** What Claude itself talks to: the API and the login refresh. */
 const CLAUDE_HOSTS = ["api.anthropic.com", "platform.claude.com"];
 
-/** The config dir: `CLAUDE_CONFIG_DIR`, else `~/.claude`. */
-const configDir = () => claudeStateRoots()[0] ?? "";
-
 /** The real credentials file, bound read-write so a token refresh lands. */
 const credentialBinds = () => {
-  const file = path.join(configDir(), ".credentials.json");
+  const file = path.join(claudeConfigDir(), ".credentials.json");
   return existsSync(file) ? [{ source: file, target: file }] : [];
 };
 

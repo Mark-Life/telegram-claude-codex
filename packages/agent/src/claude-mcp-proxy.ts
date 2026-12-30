@@ -4,10 +4,10 @@ import type {
 } from "@anthropic-ai/claude-agent-sdk";
 import { Effect } from "effect";
 
-import { claudeLog } from "./claude-log";
 import type { ClaudeSandbox } from "./claude-sandbox";
 import { groupMemoryCommand } from "./group-memory-server";
 import type { GroupMemoryChat } from "./group-memory-server";
+import { claudeLog } from "./log-sink";
 import {
   CALL_TIMEOUT_MS,
   openUpstreams,

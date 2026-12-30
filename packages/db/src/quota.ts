@@ -71,13 +71,6 @@ const make = Effect.gen(function* makeQuotaRepo() {
           VALUES (${key.userId}, ${key.day}, 1)
           ON CONFLICT(user_id, day) DO UPDATE SET used = run_quota.used + 1`,
   });
-  const remove = SqlSchema.void({
-    Request: QuotaKeySchema,
-    execute: (key) =>
-      sql`DELETE FROM run_quota
-          WHERE user_id = ${key.userId} AND day = ${key.day}`,
-  });
-
   /** How much of a day's budget one counter has spent; 0 without a row. */
   const spent = Effect.fnUntraced(function* spent(key: QuotaKey) {
     const row = yield* selectUsed(key);
@@ -121,12 +114,7 @@ const make = Effect.gen(function* makeQuotaRepo() {
     );
   }, persistence("QuotaRepo.consume"));
 
-  /** Give one counter its whole budget back (owner override, tests). */
-  const reset = Effect.fn("QuotaRepo.reset")(function* reset(key: QuotaKey) {
-    yield* remove(key);
-  }, persistence("QuotaRepo.reset"));
-
-  return { consume, reset, used } as const;
+  return { consume, used } as const;
 });
 
 /**

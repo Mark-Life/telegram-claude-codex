@@ -27,11 +27,6 @@ export class PersistenceError extends Schema.TaggedError<PersistenceError>()(
   override get message() {
     return `${this.operation} failed (${this.reason})`;
   }
-
-  /** Only a lock timeout is worth another attempt; repos never retry themselves. */
-  get isRetryable() {
-    return this.reason === "Busy";
-  }
 }
 
 export type PersistenceReason = PersistenceError["reason"];

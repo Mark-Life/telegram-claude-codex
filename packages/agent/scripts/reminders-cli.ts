@@ -18,8 +18,10 @@ import { Console, Effect, Option, Result } from "effect";
 import {
   COMMAND_INDEX,
   CliFailure,
+  idFlag,
   readFlag,
   refuse,
+  requiredFlag,
   runDbCli,
 } from "./lib/db-cli";
 
@@ -37,20 +39,8 @@ const USAGE = [
 /** The command already printed its answer on stdout; only the exit code is 1. */
 const silentFailure = new CliFailure({ code: 1, message: "" });
 
-const required = (argv: readonly string[], flag: string) => {
-  const value = readFlag(argv, flag);
-  return value === undefined
-    ? refuse(`${flag} is required.\n\n${USAGE}`)
-    : Effect.succeed(value);
-};
-
-const readId = (argv: readonly string[]) => {
-  const raw = readFlag(argv, "--id");
-  const id = Number(raw);
-  return raw !== undefined && Number.isSafeInteger(id) && id > 0
-    ? Effect.succeed(id)
-    : refuse("--id must be a positive reminder id");
-};
+const required = requiredFlag(USAGE);
+const readId = idFlag("--id must be a positive reminder id");
 
 /** A `ReminderService` refusal as this CLI's stderr line, in flags. */
 const refusal = (id?: number) => (error: ReminderRefused) => {

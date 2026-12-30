@@ -1,4 +1,9 @@
-import { apiKeyHint, isApiKeyName, TOKEN_MESSAGE_MINUTES } from "@workspace/db";
+import {
+  apiKeyHint,
+  canHoldApiKey,
+  isApiKeyName,
+  TOKEN_MESSAGE_MINUTES,
+} from "@workspace/db";
 import type { ApiKeyEntry } from "@workspace/db";
 import { AppConfig } from "@workspace/env/bot";
 import { Option, Redacted, Result } from "effect";
@@ -7,7 +12,6 @@ import { InlineKeyboard } from "grammy";
 import { syncAccessSnapshot } from "../access/audit";
 import { accessOf } from "../access/context";
 import type { BotContext } from "../access/context";
-import { canHoldApiKey } from "../access/tier";
 import { recordApiEvent } from "../api/ledger";
 import type { ApiEventInput } from "../api/ledger";
 import {
@@ -21,8 +25,9 @@ import { readHomeTz } from "../reminders/home-tz";
 import { stopApiRunsOfKey } from "../runs/api-run-stops";
 import { runtime } from "../runtime";
 import { sendTo, tgBestEffort } from "../telegram/bridge";
+import { escapeHtml } from "../telegram/format";
 import type { HandlerDeps } from "./deps";
-import { escapeHtml, logRejection } from "./helpers";
+import { logRejection } from "./helpers";
 
 /**
  * `/apikeys`: the owner's and an executor's HTTP API keys, private chat only.
@@ -132,11 +137,7 @@ export const registerApiKeyHandlers = ({
       via: "telegram",
     });
     if (Result.isFailure(issued)) {
-      await ctx.reply(
-        issued.failure.reason === "name"
-          ? t().apiKeys.badName
-          : t().apiKeys.notForYou
-      );
+      await ctx.reply(t().apiKeys.notForYou);
       return;
     }
     const { key, tier, token } = issued.success;

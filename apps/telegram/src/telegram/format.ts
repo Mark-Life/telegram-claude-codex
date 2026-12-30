@@ -7,7 +7,7 @@ export const DRAFT_INTERVAL_MS = 300;
 export const TYPING_INTERVAL_MS = 5000;
 
 /** Accept a newline break only when it keeps at least this share of a full chunk. */
-export const MIN_CHUNK_FILL_RATIO = 0.5;
+const MIN_CHUNK_FILL_RATIO = 0.5;
 /** Collapse a tool list or thinking block into an expandable quote at this many lines. */
 const BLOCKQUOTE_MIN_LINES = 4;
 /** Headroom left below the message limit when tail-truncating thinking text. */

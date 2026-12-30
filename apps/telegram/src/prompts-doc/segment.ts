@@ -2,13 +2,7 @@ import { everyLanguage } from "@workspace/agent/prompt-copy";
 
 import { KINDS, openerKind } from "./kinds";
 import type { Kind, KindId } from "./kinds";
-import type {
-  BlockAlt,
-  DocBlock,
-  DocPart,
-  DocVariant,
-  SwitchValues,
-} from "./types";
+import type { DocBlock, DocPart, DocVariant, SwitchValues } from "./types";
 
 /** A piece of a request the doc built with a real builder, so it is found whole. */
 export interface Piece {
@@ -116,38 +110,6 @@ export const segment = (input: {
     }),
   ];
 };
-
-/**
- * Give each block of a kind with alternatives (persona, language) its alts,
- * crossed with the settings alternatives it already has.
- */
-export const withAlts = (
-  parts: readonly DocPart[],
-  alts: ReadonlyMap<string, readonly BlockAlt[]>
-): readonly DocPart[] =>
-  parts.map((part) => ({
-    ...part,
-    blocks: part.blocks.map((block) => {
-      const found = alts.get(block.kind);
-      if (found === undefined) {
-        return block;
-      }
-      if (block.alts === undefined) {
-        return { ...block, alts: found };
-      }
-      return {
-        ...block,
-        alts: block.alts.flatMap((alt) =>
-          alt.text === block.text
-            ? found.map((own) => ({
-                text: own.text,
-                when: { ...alt.when, ...own.when },
-              }))
-            : [alt]
-        ),
-      };
-    }),
-  }));
 
 /** One built text and the dimension values that produced it. */
 export interface Built {

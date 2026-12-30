@@ -81,19 +81,13 @@ export const vendoredCodex = () => {
   const root = realpathSync(
     path.join(path.dirname(platformPackage), "vendor", target.triple)
   );
-  const layouts = [
-    { bin: path.join(root, "bin", "codex"), dirs: ["codex-path"] },
-    { bin: path.join(root, "codex", "codex"), dirs: ["path"] },
-  ];
-  const found = layouts.find((layout) => existsSync(layout.bin));
-  if (found === undefined) {
+  const bin = path.join(root, "bin", "codex");
+  if (!existsSync(bin)) {
     throw new ProviderCrashed({ message: `No Codex binary under ${root}` });
   }
   return {
-    bin: found.bin,
-    pathDirs: found.dirs
-      .map((dir) => path.join(root, dir))
-      .filter((dir) => existsSync(dir)),
+    bin,
+    pathDirs: [path.join(root, "codex-path")].filter((dir) => existsSync(dir)),
     root,
   };
 };

@@ -5,7 +5,7 @@ import { SETTING_SWITCHES } from "./providers";
 import { apiSection, businessSection, taskSection } from "./task-sections";
 import { TOKEN_NOTE } from "./tokens";
 import { skillSection, toolSection } from "./tool-sections";
-import type { BlockAlt, Doc, DocSwitch } from "./types";
+import type { Doc, DocSwitch } from "./types";
 import { DOC_VARS } from "./vars";
 
 const SWITCHES: readonly DocSwitch[] = [
@@ -30,16 +30,15 @@ const SWITCHES: readonly DocSwitch[] = [
 /** Every prompt the bot can send, built by the real builders. */
 export const buildDoc = (input: { commit: string; now: Date }): Doc => {
   const fixtures = writeFixtures();
-  const alts = new Map<string, readonly BlockAlt[]>();
   return {
     commit: input.commit,
     generatedAt: input.now.toISOString(),
     sections: [
-      chatSection(fixtures, alts),
-      turnSection(fixtures, alts),
-      taskSection(fixtures, alts),
-      apiSection(fixtures, alts),
-      businessSection(fixtures, alts),
+      chatSection(fixtures),
+      turnSection(fixtures),
+      taskSection(fixtures),
+      apiSection(fixtures),
+      businessSection(fixtures),
       toolSection(),
       skillSection(),
       helperSection(),

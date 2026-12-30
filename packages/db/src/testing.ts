@@ -50,8 +50,7 @@ export const makeTestDb = (): TestDb => {
 /**
  * Put `file` in the state a pre-cutover build left it at `version`: the frozen
  * legacy statements up to that version and `user_version`, then `rows` (data
- * that build wrote), all through raw `bun:sqlite` with no Effect SQL table. The
- * only `bun:sqlite` use left.
+ * that build wrote), all through raw `bun:sqlite` with no Effect SQL table.
  */
 export const seedLegacy = (
   file: string,

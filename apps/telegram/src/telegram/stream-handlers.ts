@@ -45,14 +45,10 @@ const handleToolUse = (s: StreamCtx, event: EventOf<"tool_use">) =>
     yield* flushTools(s);
   });
 
-/** Whether this run shows thinking at all: policy and provider both allow it. */
-const showsThinking = (s: StreamCtx) =>
-  s.policy.technicalPhases && s.capabilities.thinking;
-
-/** Begin a thinking phase (gated on the provider's thinking capability) */
+/** Begin a thinking phase */
 const handleThinkingStart = (s: StreamCtx) =>
   Effect.gen(function* () {
-    if (!showsThinking(s)) {
+    if (!s.policy.technicalPhases) {
       return;
     }
     yield* switchMode(s, "thinking");
@@ -63,7 +59,7 @@ const handleThinkingStart = (s: StreamCtx) =>
 /** Append a thinking delta, opening a thinking phase if one is not active */
 const handleThinkingDelta = (s: StreamCtx, event: EventOf<"thinking_delta">) =>
   Effect.gen(function* () {
-    if (!showsThinking(s)) {
+    if (!s.policy.technicalPhases) {
       return;
     }
     if (s.mode !== "thinking") {
@@ -78,7 +74,7 @@ const handleThinkingDelta = (s: StreamCtx, event: EventOf<"thinking_delta">) =>
 /** Finalize the current thinking phase as a permanent message */
 const handleThinkingDone = (s: StreamCtx) =>
   Effect.gen(function* () {
-    if (!showsThinking(s)) {
+    if (!s.policy.technicalPhases) {
       return;
     }
     if (s.mode === "thinking" && s.thinkingText) {

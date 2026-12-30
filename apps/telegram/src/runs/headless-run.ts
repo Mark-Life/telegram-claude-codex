@@ -156,20 +156,20 @@ export interface HeadlessRun {
   /** Where its ending is kept, read by the caller's cleanup. */
   ends: RunEnding;
   /** Told the model the run is on, as soon as the registry fitted it. */
-  onModel?: (model: string | undefined) => void;
+  onModel: (model: string | undefined) => void;
   options: RunOptions;
   /** The span the run nests under, captured before a Promise hop. */
   parent: Tracer.AnySpan | undefined;
   provider: ProviderId;
   /** Runs once the run is registered, where a stop reaches it. */
-  registered?: Effect.Effect<void, never, RunRegistry>;
+  registered: Effect.Effect<void, never, RunRegistry>;
   /** The run's own span. */
   span: {
     attributes: Readonly<Record<string, number | string>>;
     name: string;
   };
   /** Per-event work of the caller's, in order, before the fold sees it. */
-  tap?: (event: AgentEvent) => Effect.Effect<void>;
+  tap: (event: AgentEvent) => Effect.Effect<void>;
 }
 
 /**
@@ -185,19 +185,16 @@ export const runHeadless = async ({
   options,
   parent,
   provider,
-  registered = Effect.void,
+  registered,
   span,
   tap,
 }: HeadlessRun) =>
   await runAgentProgram(
     Effect.flatMap(runAgent(provider, options), ({ events, model }) => {
-      onModel?.(model);
+      onModel(model);
       return Effect.andThen(
         registered,
-        collectFinalText(
-          tap === undefined ? events : events.pipe(Stream.tap(tap)),
-          ends
-        )
+        collectFinalText(events.pipe(Stream.tap(tap)), ends)
       );
     }).pipe(
       Effect.tapError(() =>

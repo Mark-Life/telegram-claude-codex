@@ -174,6 +174,15 @@ const make = Effect.gen(function* make() {
   const run = (toolCall: ToolCall, requester: TaskStamp) => {
     const declared = TOOL_ACCESS[toolCall.name];
     const access = declared === "dynamic" ? "write" : declared;
+    const failed = (errorReason: string, message: string) =>
+      recordAccountCall({
+        access,
+        actionId: null,
+        errorReason,
+        outcome: "failed",
+        peerId: null,
+        tool: toolCall.name,
+      }).pipe(Effect.as(errorResult(message)));
     return dispatch(toolCall.name, toolCall.arguments, requester).pipe(
       Effect.tap(({ ledger, peerId }) => {
         const line =
@@ -195,25 +204,9 @@ const make = Effect.gen(function* make() {
         AccountWriteFailed: (error) =>
           Effect.succeed(errorResult(error.message)),
         TelegramAccountError: (error) =>
-          recordAccountCall({
-            access,
-            actionId: null,
-            errorReason: error.reason,
-            outcome: "failed",
-            peerId: null,
-            tool: toolCall.name,
-          }).pipe(Effect.as(errorResult(accountErrorText(error)))),
+          failed(error.reason, accountErrorText(error)),
       }),
-      Effect.catch((error) =>
-        recordAccountCall({
-          access,
-          actionId: null,
-          errorReason: error._tag,
-          outcome: "failed",
-          peerId: null,
-          tool: toolCall.name,
-        }).pipe(Effect.as(errorResult(error.message)))
-      ),
+      Effect.catch((error) => failed(error._tag, error.message)),
       Effect.withSpan(`AccountMcp.${toolCall.name}`)
     );
   };

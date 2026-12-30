@@ -6,16 +6,11 @@ import type { BotContext } from "../access/context";
 import { isOwner } from "../access/tier";
 import { t } from "../i18n";
 import { tgBestEffort } from "../telegram/bridge";
+import { escapeHtml } from "../telegram/format";
 import { requireRoute } from "../telegram/route";
 import { stopRun } from "./agent-bridge";
 import type { HandlerDeps } from "./deps";
-import {
-  CLEAR_QUEUE_RE,
-  escapeHtml,
-  FORCE_SEND_RE,
-  requireChat,
-  swallow,
-} from "./helpers";
+import { CLEAR_QUEUE_RE, FORCE_SEND_RE, requireChat, swallow } from "./helpers";
 import { stateFor } from "./user-state";
 import type { UserState } from "./user-state";
 

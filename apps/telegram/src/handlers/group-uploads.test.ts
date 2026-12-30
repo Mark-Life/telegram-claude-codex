@@ -2,8 +2,8 @@ import { describe, expect, test } from "bun:test";
 
 import type { Message } from "grammy/types";
 
+import type { GroupMessageFile } from "../db";
 import { groupFileOf, groupFilesMarker } from "./group-uploads";
-import type { GroupFile } from "./group-uploads";
 import { inlineTypeOf } from "./uploads";
 
 const CHAT = { id: -100, title: "Trip", type: "supergroup" } as const;
@@ -17,7 +17,10 @@ const message = (fields: Partial<Message>): Message => ({
   ...fields,
 });
 
-const file = (kind: GroupFile["kind"], filename = `${kind}_1`): GroupFile => ({
+const file = (
+  kind: GroupMessageFile["kind"],
+  filename = `${kind}_1`
+): GroupMessageFile => ({
   fileId: "f",
   filename,
   kind,
@@ -26,7 +29,7 @@ const file = (kind: GroupFile["kind"], filename = `${kind}_1`): GroupFile => ({
 
 describe("groupFileOf", () => {
   test("reads every kind of file, with a name when Telegram gives none", () => {
-    const cases: [Partial<Message>, GroupFile["kind"], string][] = [
+    const cases: [Partial<Message>, GroupMessageFile["kind"], string][] = [
       [{ photo: [{ ...MEDIA, height: 1, width: 1 }] }, "photo", "photo_7.jpg"],
       [{ document: { ...MEDIA, file_name: "a.pdf" } }, "document", "a.pdf"],
       [

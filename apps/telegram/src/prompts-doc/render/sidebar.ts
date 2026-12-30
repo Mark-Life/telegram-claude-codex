@@ -35,19 +35,13 @@ const renderSwitch = (s: Doc["switches"][number]) =>
     .join("")}</select></label>`;
 
 export const renderVarsPanel = (doc: Doc) => {
-  const groups = GROUP_ORDER.flatMap((group) => {
-    const vars = doc.vars.filter((v) => v.group === group);
-    return vars.length === 0 ? [] : [{ group, vars }];
-  });
-  const switches =
-    doc.switches.length === 0
-      ? ""
-      : `<fieldset><legend>Switches</legend>${doc.switches.map(renderSwitch).join("")}</fieldset>`;
-  const fields = groups
-    .map(
-      (g) =>
-        `<fieldset><legend>${esc(g.group)}</legend>${g.vars.map(renderVar).join("")}</fieldset>`
-    )
-    .join("");
+  const switches = `<fieldset><legend>Switches</legend>${doc.switches.map(renderSwitch).join("")}</fieldset>`;
+  const fields = GROUP_ORDER.map(
+    (group) =>
+      `<fieldset><legend>${esc(group)}</legend>${doc.vars
+        .filter((v) => v.group === group)
+        .map(renderVar)
+        .join("")}</fieldset>`
+  ).join("");
   return `<details class="vars"><summary>Variables</summary><div class="vars-body">${switches}${fields}</div></details>`;
 };

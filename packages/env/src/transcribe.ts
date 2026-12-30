@@ -14,7 +14,7 @@ const text = (name: string) =>
 const secret = (name: string) =>
   text(name).pipe(Config.map(Option.map((value) => Redacted.make(value))));
 
-const isHttpUrl = (url: string) =>
+export const isHttpUrl = (url: string) =>
   URL.canParse(url) && ["http:", "https:"].includes(new URL(url).protocol);
 
 /**

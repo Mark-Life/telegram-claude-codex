@@ -272,19 +272,12 @@ export const presentFolder = (folder: tl.TypeDialogFilter) => {
     case "dialogFilterDefault": {
       return { emoticon: null, id: 0, kind: "all_chats", title: null };
     }
-    case "dialogFilter": {
-      return {
-        emoticon: folder.emoticon ?? null,
-        id: folder.id,
-        kind: "folder",
-        title: folder.title.text,
-      };
-    }
+    case "dialogFilter":
     case "dialogFilterChatlist": {
       return {
         emoticon: folder.emoticon ?? null,
         id: folder.id,
-        kind: "shared_folder",
+        kind: folder._ === "dialogFilter" ? "folder" : "shared_folder",
         title: folder.title.text,
       };
     }

@@ -5,7 +5,7 @@ import path from "node:path";
 import { spawn, which } from "bun";
 import { Effect, Option, Schema } from "effect";
 
-import { piLog } from "./pi-log";
+import { piLog } from "./log-sink";
 import { inheritEnv } from "./run-env";
 import type { ProviderAvailability } from "./types";
 

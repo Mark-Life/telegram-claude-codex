@@ -31,7 +31,6 @@ const FULL_CAPS: ProviderCapabilities = {
   compaction: true,
   cost: true,
   planMode: true,
-  thinking: true,
 };
 
 /** Rich message bodies are either raw markdown or pre-rendered Telegram HTML. */
@@ -172,23 +171,6 @@ describe("streamToTelegram", () => {
     expect(all).toContain("Остановлено.");
     expect(all).not.toContain("143");
     expect(result.errorClass?._tag).toBe("AgentInterrupted");
-  });
-
-  test("thinking UI is gated on the provider capability", async () => {
-    const thinkingEvents: AgentEvent[] = [
-      { kind: "thinking_start" },
-      { kind: "thinking_delta", text: "brainstorm-token" },
-      { durationMs: 10, kind: "thinking_done" },
-    ];
-
-    const on = await run(thinkingEvents, { ...FULL_CAPS, thinking: true });
-    expect(on.rich.map(bodyOf).join("\n")).toContain("brainstorm-token");
-
-    const off = await run(thinkingEvents, { ...FULL_CAPS, thinking: false });
-    const offBodies = [...off.rich.map(bodyOf), ...off.drafts.map(bodyOf)].join(
-      "\n"
-    );
-    expect(offBodies).not.toContain("brainstorm-token");
   });
 
   test("populates the result footer economics from the result event", async () => {

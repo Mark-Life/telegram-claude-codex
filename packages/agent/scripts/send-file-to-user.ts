@@ -5,14 +5,8 @@ import path from "node:path";
 import { Effect } from "effect";
 
 import { canonical, protectionOf } from "../src/protected-files";
-import { DbCliLive, quietLogger } from "./lib/db-cli";
+import { DbCliLive, quietLogger, readFlag } from "./lib/db-cli";
 import { checkRecipient } from "./lib/recipient";
-
-/** Read a `--flag value` pair from argv; returns undefined when absent. */
-const readFlag = (flag: string) => {
-  const idx = process.argv.indexOf(flag);
-  return idx === -1 ? undefined : process.argv[idx + 1];
-};
 
 /** argv is [runtime, script, ...args], so the first user arg sits at index 2. */
 const FIRST_ARG_INDEX = 2;
@@ -22,7 +16,7 @@ const positional =
   process.argv[FIRST_ARG_INDEX]?.startsWith("--") === false
     ? process.argv[FIRST_ARG_INDEX]
     : undefined;
-const filePath = readFlag("--path") ?? positional;
+const filePath = readFlag(process.argv, "--path") ?? positional;
 if (filePath === undefined || filePath.length === 0) {
   console.error(
     "Usage: send-file-to-user.ts --path <filepath> --chat <chatId> [--thread <threadId>]"
@@ -31,7 +25,7 @@ if (filePath === undefined || filePath.length === 0) {
 }
 
 // --chat is preferred; TELEGRAM_CHAT_ID stays a fallback for compat.
-const chatId = readFlag("--chat") ?? process.env.TELEGRAM_CHAT_ID;
+const chatId = readFlag(process.argv, "--chat") ?? process.env.TELEGRAM_CHAT_ID;
 const botToken = process.env.BOT_TOKEN;
 if (
   botToken === undefined ||
@@ -50,7 +44,7 @@ const checked = await Effect.runPromise(
   checkRecipient({
     chat: chatId,
     hasThread: process.argv.includes("--thread"),
-    thread: readFlag("--thread"),
+    thread: readFlag(process.argv, "--thread"),
   }).pipe(
     Effect.catchTag("CliFailure", (failure) =>
       Effect.sync(() => {

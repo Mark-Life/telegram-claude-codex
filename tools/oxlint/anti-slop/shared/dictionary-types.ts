@@ -3,6 +3,7 @@ import type { ESTree } from "@oxlint/plugins";
 import {
 	createTypeAliasEnvironment,
 	hasVisibleTypeBinding,
+	typeReferenceName,
 	visibleTypeAlias,
 	type TypeAliasEnvironment as LexicalTypeAliasEnvironment,
 } from "./type-alias-resolution.ts";
@@ -72,10 +73,6 @@ export function createTypeEnvironment(
 		interfaces,
 		typeAliases: createTypeAliasEnvironment(program, visitorKeys),
 	};
-}
-
-function typeReferenceName(type: ESTree.TSTypeReference): string | null {
-	return type.typeName.type === "Identifier" ? type.typeName.name : null;
 }
 
 function isBuiltIn(
@@ -346,19 +343,6 @@ export function classifyWideningTarget(
 	}
 	const alias = visibleTypeAlias(name, unwrapped, environment.typeAliases);
 	if (alias === null) return null;
-	if ((alias.typeParameters?.params.length ?? 0) > 0) {
-		const substitutions = aliasSubstitution(alias, unwrapped, new Map());
-		const resolved =
-			substitutions === null
-				? null
-				: classifyAliasBroadTarget(
-						alias.typeAnnotation,
-						environment,
-						substitutions,
-						new Set([name]),
-					);
-		return resolved?.kind === "open dictionary" ? { kind: "generic container" } : null;
-	}
 	const substitutions = aliasSubstitution(alias, unwrapped, new Map());
 	if (substitutions === null) return null;
 	const resolved = classifyAliasBroadTarget(
@@ -367,7 +351,8 @@ export function classifyWideningTarget(
 		substitutions,
 		new Set([name]),
 	);
-	return resolved;
+	if ((alias.typeParameters?.params.length ?? 0) === 0) return resolved;
+	return resolved?.kind === "open dictionary" ? { kind: "generic container" } : null;
 }
 
 function hasBroadRecordKey(
@@ -475,19 +460,6 @@ function classifyAliasBroadTarget(
 		nextSubstitutions,
 		nextResolving,
 	);
-}
-
-export function isPopulatedObjectExpression(expression: ESTree.Expression): boolean {
-	let current = expression;
-	while (
-		current.type === "ParenthesizedExpression" ||
-		current.type === "TSAsExpression" ||
-		current.type === "TSTypeAssertion" ||
-		current.type === "TSNonNullExpression"
-	) {
-		current = current.expression;
-	}
-	return current.type === "ObjectExpression" && current.properties.length > 0;
 }
 
 export function isKnownEvidenceExpression(expression: ESTree.Expression): boolean {

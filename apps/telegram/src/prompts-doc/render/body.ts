@@ -28,7 +28,7 @@ export const injectVars = (html: string, table: VarTable) =>
     }
   );
 
-export const markdown = (text: string) =>
+const markdown = (text: string) =>
   Bun.markdown.html(text, {
     hardSoftBreaks: true,
     noHtmlBlocks: true,
@@ -44,6 +44,3 @@ export const renderBody = (
     format === "json" ? `<pre><code>${esc(text)}</code></pre>` : markdown(text),
     table
   );
-
-export const renderMarkdown = (text: string, table: VarTable) =>
-  injectVars(markdown(text), table);

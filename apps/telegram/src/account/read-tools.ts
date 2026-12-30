@@ -37,7 +37,6 @@ import {
   boundedLimit,
   fitList,
   fitUnread,
-  MAX_IDS,
   presentDialog,
   presentFolder,
   presentMember,
@@ -620,7 +619,7 @@ const make = Effect.gen(function* make() {
     const peer = yield* resolve(input.chat);
     const chat = presentPeer(peer);
     if (input.message_ids !== undefined) {
-      const ids = yield* checkIds(input.message_ids, MAX_IDS);
+      const ids = yield* checkIds(input.message_ids);
       const found = yield* account.use(
         "getMessages",
         async (client) => await client.getMessages(peer.id, [...ids])

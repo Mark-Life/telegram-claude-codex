@@ -11,7 +11,6 @@ import {
   snapshotOf,
   stopAgent,
   steerAgent,
-  stopAll,
   stopRouteAgents,
 } from "@workspace/agent";
 import type { InterruptReason } from "@workspace/agent";
@@ -127,11 +126,6 @@ export const refreshModelsInBackground = (maxAgeMs: number) => {
       void refreshModels({ maxAgeMs });
     }
   }
-};
-
-/** Interrupt every run and await settle (shutdown). */
-export const stopAllRuns = async () => {
-  await runtime.runPromise(stopAll);
 };
 
 /**

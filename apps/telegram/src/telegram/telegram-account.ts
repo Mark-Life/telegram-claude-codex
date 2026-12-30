@@ -84,8 +84,6 @@ export class TelegramAccountError extends Schema.TaggedError<TelegramAccountErro
   }
 }
 
-export type TelegramAccountReason = TelegramAccountError["reason"];
-
 /** Who the account is, as the bot shows it. */
 export interface AccountSelf {
   readonly id: number;
@@ -171,15 +169,12 @@ const toAccountError = (method: string, cause: unknown) => {
   return new TelegramAccountError({ cause, method, reason: "unknown" });
 };
 
-const selfOf = (user: User): AccountSelf =>
-  user.username === null
-    ? { id: user.id, name: user.displayName, premium: user.isPremium }
-    : {
-        id: user.id,
-        name: user.displayName,
-        premium: user.isPremium,
-        username: user.username,
-      };
+const selfOf = (user: User): AccountSelf => ({
+  id: user.id,
+  name: user.displayName,
+  premium: user.isPremium,
+  username: user.username ?? undefined,
+});
 
 /**
  * Telegram's "terminate old sessions" setting goes by the session's

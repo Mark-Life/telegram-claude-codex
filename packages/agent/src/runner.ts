@@ -32,11 +32,7 @@ const teardownSdk = ({ ac, gen, settled }: SdkHandle) =>
     if (settled.value) {
       return;
     }
-    try {
-      ac.abort();
-    } catch {
-      // Same failure raised synchronously: the process is being torn down anyway.
-    }
+    ac.abort();
   }).pipe(
     Effect.andThen(
       Effect.tryPromise(async () => await gen.return()).pipe(

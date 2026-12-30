@@ -66,11 +66,7 @@ export type RawEntry = typeof RawEntrySchema.Type;
 type ApiSchema = typeof ApiSchemaFile.Type;
 
 /** One error a method may fail with. */
-interface RawError {
-  readonly code: number;
-  readonly description: string;
-  readonly name: string;
-}
+type RawError = (typeof RawErrorsFile.Type)["errors"][string];
 
 /** The schema of one layer, indexed for lookups. */
 export interface RawIndex {
@@ -147,18 +143,7 @@ const buildIndex = (
   for (const [method, names] of Object.entries(errors.throws)) {
     errorsByMethod.set(
       method,
-      names.flatMap((name) => {
-        const known = errors.errors[name];
-        return known === undefined
-          ? []
-          : [
-              {
-                code: known.code,
-                description: known.description ?? "",
-                name: known.name,
-              },
-            ];
-      })
+      names.flatMap((name) => errors.errors[name] ?? [])
     );
   }
   return {

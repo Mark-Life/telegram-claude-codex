@@ -9,6 +9,7 @@ import type { ProviderId } from "@workspace/agent/types";
 import type { SessionHistoryListed, TaskRun } from "@workspace/db";
 import { Option } from "effect";
 import { InlineKeyboard } from "grammy";
+import type { CallbackQueryContext } from "grammy";
 
 import { accessOf } from "../access/context";
 import type { BotContext } from "../access/context";
@@ -22,11 +23,11 @@ import {
 } from "../db/bridge";
 import { t } from "../i18n";
 import { loadPersona } from "../persona";
+import { escapeHtml } from "../telegram/format";
 import { projectPathOr } from "../work-dir";
 import { retireRun } from "./agent-bridge";
 import type { HandlerDeps } from "./deps";
 import {
-  escapeHtml,
   HISTORY_PAGE_RE,
   HISTORY_TASKS_RE,
   removedKeyboard,
@@ -282,41 +283,39 @@ export const registerHistoryHandlers = ({ bot }: HandlerDeps) => {
     });
   });
 
-  bot.callbackQuery(HISTORY_PAGE_RE, async (ctx) => {
-    if (!historyAllowed(ctx)) {
-      await ctx.answerCallbackQuery({ text: t().notForYou });
-      return;
-    }
-    const page = Math.trunc(Number(ctx.match?.[1] ?? ""));
-    const result = await buildHistoryMessage(page, await getState(ctx));
-    if (!result) {
-      await ctx.answerCallbackQuery({ text: t().history.notFound });
-      return;
-    }
-    await ctx.editMessageText(result.text, {
-      parse_mode: "HTML",
-      reply_markup: result.keyboard,
-    });
-    await ctx.answerCallbackQuery();
-  });
+  /** A pager press: edit the message into the page `build` answers. */
+  const showPage =
+    (
+      build: (
+        page: number,
+        ctx: BotContext
+      ) => ReturnType<typeof buildTaskRunsMessage>
+    ) =>
+    async (ctx: CallbackQueryContext<BotContext>) => {
+      if (!historyAllowed(ctx)) {
+        await ctx.answerCallbackQuery({ text: t().notForYou });
+        return;
+      }
+      const page = Math.trunc(Number(ctx.match?.[1] ?? ""));
+      const result = await build(page, ctx);
+      if (!result) {
+        await ctx.answerCallbackQuery({ text: t().history.notFound });
+        return;
+      }
+      await ctx.editMessageText(result.text, {
+        parse_mode: "HTML",
+        reply_markup: result.keyboard,
+      });
+      await ctx.answerCallbackQuery();
+    };
 
-  bot.callbackQuery(HISTORY_TASKS_RE, async (ctx) => {
-    if (!historyAllowed(ctx)) {
-      await ctx.answerCallbackQuery({ text: t().notForYou });
-      return;
-    }
-    const page = Math.trunc(Number(ctx.match?.[1] ?? ""));
-    const result = await buildTaskRunsMessage(page);
-    if (!result) {
-      await ctx.answerCallbackQuery({ text: t().history.notFound });
-      return;
-    }
-    await ctx.editMessageText(result.text, {
-      parse_mode: "HTML",
-      reply_markup: result.keyboard,
-    });
-    await ctx.answerCallbackQuery();
-  });
+  bot.callbackQuery(
+    HISTORY_PAGE_RE,
+    showPage(
+      async (page, ctx) => await buildHistoryMessage(page, await getState(ctx))
+    )
+  );
+  bot.callbackQuery(HISTORY_TASKS_RE, showPage(buildTaskRunsMessage));
 
   bot.callbackQuery(SESSION_CALLBACK_RE, async (ctx) => {
     if (!historyAllowed(ctx)) {

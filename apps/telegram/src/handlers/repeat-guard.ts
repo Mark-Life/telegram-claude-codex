@@ -15,8 +15,7 @@ export const MIN_REPEAT_CHARS = 40;
 
 export const createRepeatGuard = ({
   now = Date.now,
-  windowMs = REPEAT_WINDOW_MS,
-}: { now?: () => number; windowMs?: number } = {}) => {
+}: { now?: () => number } = {}) => {
   /** When each chat's words first arrived, keyed by chat id and words. */
   const seen = new Map<string, number>();
 
@@ -32,7 +31,7 @@ export const createRepeatGuard = ({
       }
       const at = now();
       for (const [key, firstAt] of seen) {
-        if (at - firstAt >= windowMs) {
+        if (at - firstAt >= REPEAT_WINDOW_MS) {
           seen.delete(key);
         }
       }

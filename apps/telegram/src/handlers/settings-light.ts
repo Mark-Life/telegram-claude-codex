@@ -1,16 +1,12 @@
 import { decodeProviderId, isRoutedEffort } from "@workspace/agent";
-import type { Choice } from "@workspace/agent";
 import { Option } from "effect";
 
 import { t } from "../i18n";
-import { lightOptions } from "../settings/options";
-import type { ChoicePatch, SettingRefused } from "../settings/service";
+import { lightOptions, OWN } from "../settings/options";
 import { effectiveProviders } from "./agent-bridge";
 import { readLightChoice } from "./light-defaults";
 import {
-  applyChoice,
   currentModel,
-  OWN,
   piChoices,
   readLightPi,
   renderChoicePicker,
@@ -18,6 +14,7 @@ import {
 import { piPickerNote } from "./pi-model-menu";
 import { nameOf } from "./provider";
 import { pickRows, tierChoices } from "./settings-defaults";
+import type { DefaultsField, FieldSpec } from "./settings-defaults";
 
 /**
  * The «Группы и гости» screen of the owner's `/settings`, under «Настройки
@@ -29,15 +26,7 @@ import { pickRows, tierChoices } from "./settings-defaults";
  * on pi a model's value is its index into the list in hand.
  */
 
-const LIGHT_FIELDS = ["effort", "model", "provider"] as const;
-
-type LightField = (typeof LIGHT_FIELDS)[number];
-
-/** A picker's field from callback data; anything else is the way back. */
-export const parseLightField = (raw: string | undefined) =>
-  LIGHT_FIELDS.find((field) => field === raw);
-
-const callbackOf = (field: LightField | "back", value?: string) =>
+const callbackOf = (field: DefaultsField | "back", value?: string) =>
   value === undefined ? `light:${field}` : `light:${field}:${value}`;
 
 /** The light choice as the menu shows it, read at once. */
@@ -50,13 +39,6 @@ export const readLightView = async () => {
 };
 
 export type LightView = Awaited<ReturnType<typeof readLightView>>;
-
-/** One picker: what it lists and marks, and its prompt. */
-interface FieldSpec {
-  readonly choices: (view: LightView) => readonly Choice[];
-  readonly current: (view: LightView) => string;
-  readonly text: (view: LightView) => string;
-}
 
 /** The values on offer now (`lightOptions`), for this view. */
 const optionsOf = (view: LightView) =>
@@ -110,10 +92,10 @@ const FIELDS = {
     current: (view) => view.choice.provider ?? OWN,
     text: () => t().settings.light.pickProvider,
   },
-} as const satisfies Record<LightField, FieldSpec>;
+} as const satisfies Record<DefaultsField, FieldSpec<LightView>>;
 
 /** What a row shows: the marked choice's name, a tier without its hint. */
-const rowValue = (field: LightField, view: LightView) => {
+const rowValue = (field: DefaultsField, view: LightView) => {
   const spec = FIELDS[field];
   const current = spec.current(view);
   const tier = tierChoices(view.provider).find(({ id }) => id === current);
@@ -128,7 +110,7 @@ export const lightRows = (view: LightView) =>
   pickRows({ callback: callbackOf, value: (field) => rowValue(field, view) });
 
 /** The text and keyboard of the picker for `field`. */
-export const renderLightPicker = (field: LightField, view: LightView) => {
+export const renderLightPicker = (field: DefaultsField, view: LightView) => {
   const spec = FIELDS[field];
   return renderChoicePicker({
     back: callbackOf("back"),
@@ -138,20 +120,3 @@ export const renderLightPicker = (field: LightField, view: LightView) => {
     text: spec.text(view),
   });
 };
-
-/**
- * Store a press through `SettingsService`; else answer the toast to show
- * (`applyChoice`). The next light run reads it.
- */
-export const applyLight = async (input: {
-  field: LightField;
-  save: (patch: ChoicePatch) => Promise<SettingRefused | undefined>;
-  value: string;
-  view: LightView;
-}) =>
-  await applyChoice({
-    field: input.field,
-    pi: input.field === "model" ? input.view.pi?.list : undefined,
-    save: input.save,
-    value: input.value,
-  });

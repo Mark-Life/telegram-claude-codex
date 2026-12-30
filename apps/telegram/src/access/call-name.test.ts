@@ -68,10 +68,6 @@ describe("mentionsCallName", () => {
     }
   });
 
-  test("no call name configured means no match", () => {
-    expect(mentionsCallName("Саша, привет")).toBe(false);
-  });
-
   test("a name too short to be a stem never matches", () => {
     expect(mentionsCallName("да", "да")).toBe(false);
   });

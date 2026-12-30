@@ -14,7 +14,7 @@ import type { Provider } from "./providers";
 import { runSection } from "./section";
 import type { Labelled } from "./section";
 import type { Piece } from "./segment";
-import type { BlockAlt, DocSection } from "./types";
+import type { DocSection } from "./types";
 import { FIXTURE_TIME, NUMBER_SAMPLES, token } from "./vars";
 
 const TASK_PROMPT: Piece = { kind: "request", text: token("taskPrompt") };
@@ -61,12 +61,8 @@ const ownerTask = scheduledAccessFor({
   writer: "owner",
 });
 
-export const taskSection = (
-  fixtures: Fixtures,
-  alts: ReadonlyMap<string, readonly BlockAlt[]>
-): DocSection =>
+export const taskSection = (fixtures: Fixtures): DocSection =>
   runSection({
-    alts,
     fixtures,
     id: "tasks",
     intro:
@@ -148,12 +144,8 @@ const api = (
   },
 });
 
-export const apiSection = (
-  fixtures: Fixtures,
-  alts: ReadonlyMap<string, readonly BlockAlt[]>
-): DocSection =>
+export const apiSection = (fixtures: Fixtures): DocSection =>
   runSection({
-    alts,
     fixtures,
     id: "api",
     intro:
@@ -201,12 +193,8 @@ const businessText = () =>
     request: token("userMessage"),
   });
 
-export const businessSection = (
-  fixtures: Fixtures,
-  alts: ReadonlyMap<string, readonly BlockAlt[]>
-): DocSection =>
+export const businessSection = (fixtures: Fixtures): DocSection =>
   runSection({
-    alts,
     fixtures,
     id: "business",
     intro:

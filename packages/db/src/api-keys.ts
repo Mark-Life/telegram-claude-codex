@@ -59,7 +59,11 @@ const TOKEN_RE = /^pab_(?<id>[a-z2-7]{12})_(?<secret>[\w-]{43})$/u;
 /** How often a key's `last_used_at` is written at most, per process. */
 const TOUCH_INTERVAL_MS = 60_000;
 
-/** Owner and executor may hold keys; every other tier holds none. */
+/**
+ * Owner and executor may hold keys, each their own; every other tier holds
+ * none. A key acts as its holder in their private chat, so it is never offered
+ * below that.
+ */
 export const canHoldApiKey = (tier: Tier) =>
   tier === "owner" || tier === "executor";
 
@@ -89,7 +93,6 @@ const ApiKeyRow = ApiKeyEntrySchema.pipe(
 );
 
 const SecretRow = Schema.Struct({
-  id: Schema.String,
   secret_hash: Schema.String,
 });
 
@@ -122,12 +125,6 @@ const TokenMessageRow = TokenMessageSchema.pipe(
   Schema.encodeKeys({ chatId: "token_chat_id", messageId: "token_message_id" })
 );
 
-const TokenMessageWrite = Schema.Struct({
-  chatId: Schema.Int,
-  id: Schema.String,
-  messageId: Schema.Int,
-});
-
 const KeyAt = Schema.Struct({ at: Millis, id: Schema.String });
 
 const COLUMNS =
@@ -155,7 +152,7 @@ const makeRepo = Effect.gen(function* makeApiKeysRepo() {
   const selectSecret = SqlSchema.findOneOption({
     Request: Schema.String,
     Result: SecretRow,
-    execute: (id) => sql`SELECT id, secret_hash FROM api_keys WHERE id = ${id}`,
+    execute: (id) => sql`SELECT secret_hash FROM api_keys WHERE id = ${id}`,
   });
   const selectAll = SqlSchema.findAll({
     Request: Schema.Void,
@@ -183,7 +180,7 @@ const makeRepo = Effect.gen(function* makeApiKeysRepo() {
       sql`UPDATE api_keys SET last_used_at = ${row.at} WHERE id = ${row.id}`,
   });
   const writeTokenMessage = SqlSchema.void({
-    Request: TokenMessageWrite,
+    Request: TokenMessageSchema,
     execute: (row) =>
       sql`UPDATE api_keys
           SET token_chat_id = ${row.chatId}, token_message_id = ${row.messageId}

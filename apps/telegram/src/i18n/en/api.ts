@@ -5,8 +5,6 @@ export const api = {
   apiKeys: {
     askName:
       "What should the key be called? Send a name as one message, like “ChatGPT” or “Mail”. Up to 64 characters.",
-    badName:
-      "A name is one line of up to 64 characters. Press “New key” again.",
     cancelled: "No key was made.",
     create: "New key",
     created: (input: { minutes: number; name: string; token: string }) =>

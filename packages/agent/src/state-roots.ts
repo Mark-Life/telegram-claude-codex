@@ -13,7 +13,6 @@ const home = (...parts: string[]) => path.join(homedir(), ...parts);
 /** Codex's home: `CODEX_HOME`, else `~/.codex`. */
 export const codexHome = () => process.env.CODEX_HOME ?? home(".codex");
 
-/** Codex: its home. */
 export const codexStateRoots = () => [codexHome()];
 
 /** Claude Code's config dir: `CLAUDE_CONFIG_DIR`, else `~/.claude`. */

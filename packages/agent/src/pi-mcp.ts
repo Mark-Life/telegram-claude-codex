@@ -10,9 +10,9 @@ import { Effect } from "effect";
 
 import { groupMemoryCommand } from "./group-memory-server";
 import type { GroupMemoryChat, StdioCommand } from "./group-memory-server";
+import { piLog } from "./log-sink";
 import { openUpstreams, proxyServer, upstreamsOf } from "./mcp-proxy";
 import type { OpenUpstream } from "./mcp-proxy";
-import { piLog } from "./pi-log";
 import { runsInView } from "./sandbox/host";
 import type { RunAccess, RunContext } from "./types";
 

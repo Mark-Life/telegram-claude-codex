@@ -4,11 +4,11 @@ import { Option } from "effect";
 import { trackTurn } from "./agent-turns";
 import { lines, stderrTail } from "./codex-app-server";
 import { ProviderCrashed } from "./errors";
-import { piBin, PI_FIXED_ENV, splitPiModel } from "./pi-account";
+import { piBin, splitPiModel } from "./pi-account";
 import { assistantEndOf } from "./pi-events";
-import { findPiModel, piLightModel, piModelList } from "./pi-models";
+import { findPiModel, lightEnv, piLightModel, piModelList } from "./pi-models";
+import { PI_ISOLATION_FLAGS } from "./pi-rpc";
 import { openPiSandbox, PI_HELPER_ACCESS } from "./pi-sandbox";
-import { runEnv } from "./run-env";
 import { HELPER_INSTRUCTIONS, ROUTED_EFFORTS } from "./types";
 import type { OneTurn, OneTurnRequest, RoutedEffort } from "./types";
 
@@ -98,14 +98,7 @@ export const piOneTurn: OneTurn = async (request) =>
         "json",
         "--no-tools",
         "--no-session",
-        "--no-extensions",
-        "--no-mcp",
-        "--no-skills",
-        "--no-prompt-templates",
-        "--no-themes",
-        "--no-context-files",
-        "--no-approve",
-        "--offline",
+        ...PI_ISOLATION_FLAGS,
         "--thinking",
         helperThinking(key, request.ownEffort),
         "--provider",
@@ -126,12 +119,7 @@ export const piOneTurn: OneTurn = async (request) =>
           cmd: sandbox === undefined ? [bin, ...args] : sandbox.argv(args),
           cwd: request.workingDirectory,
           env: {
-            ...runEnv({
-              access: PI_HELPER_ACCESS,
-              granted: PI_HELPER_ACCESS,
-              provider: "pi",
-            }),
-            ...PI_FIXED_ENV,
+            ...lightEnv(),
             ...sandbox?.env,
           },
           signal: request.signal,

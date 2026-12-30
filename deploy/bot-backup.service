@@ -1,12 +1,7 @@
 ; Nightly snapshot of .data/bot.db. Paired with bot-backup.timer; on its own it
 ; is a one-shot you can run by hand with `systemctl --user start bot-backup`.
 ;
-;   deploy/install.sh --with-backup    # or, by hand:
-;
-;   cp deploy/bot-backup.service deploy/bot-backup.timer ~/.config/systemd/user/
-;   ${EDITOR:-nano} ~/.config/systemd/user/bot-backup.service   # paths
-;   systemctl --user daemon-reload
-;   systemctl --user enable --now bot-backup.timer
+;   deploy/install.sh --with-backup
 ;
 ; A user unit like bot.service: same account, no root, no User= line. Replace
 ; the paths with the clone used by bot.service. Snapshots land in

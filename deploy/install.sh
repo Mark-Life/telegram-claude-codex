@@ -4,9 +4,7 @@
 # The units in deploy/ are templates: a few values differ on every machine (the
 # clone's path twice, and where bun lives). This script fills them in from the
 # clone it is run out of, copies the result to ~/.config/systemd/user, enables
-# lingering so the bot survives logout and reboots, and starts it. It replaces
-# the copy-and-edit steps in the README, not the units themselves — they stay
-# readable and editable by hand.
+# lingering so the bot survives logout and reboots, and starts it.
 #
 # Run it as the account that owns the clone. Not as root: these are user units,
 # and root's systemd instance is not the one that should hold the bot.
@@ -36,7 +34,7 @@ while [ $# -gt 0 ]; do
     --dry-run) DRY_RUN=1 ;;
     --with-backup) WITH_BACKUP=1 ;;
     --no-start) START=0 ;;
-    -h|--help) sed -n '2,23p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '2,21p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "unknown option: $1" >&2; exit 2 ;;
   esac
   shift

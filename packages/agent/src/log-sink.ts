@@ -25,3 +25,11 @@ export const pinLogSink = Effect.gen(function* () {
 export const logOutside = (line: LogLine) => {
   sink(line);
 };
+
+/** Fork one log line tagged as `provider`'s; for code outside an Effect. */
+const providerLog = (provider: string) => (line: LogLine) => {
+  logOutside(line.pipe(Effect.annotateLogs({ provider })));
+};
+
+export const claudeLog = providerLog("claude");
+export const piLog = providerLog("pi");

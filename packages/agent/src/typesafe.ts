@@ -26,9 +26,6 @@ export interface AskOptions {
   timeoutMs: number;
 }
 
-/** Client default; every call overrides it with its own per-attempt budget. */
-const DEFAULT_TIMEOUT_MS = 2500;
-
 const NO_KEY_NOTE =
   "TYPESAFE_API_KEY unset — every thread runs on the fallback model, the address judge uses the helper pass, the task and reminder judgments are skipped";
 
@@ -44,8 +41,6 @@ const buildClient = (apiKey: Option.Option<string>) =>
           new TypeSafeClient({
             apiKey: key,
             defaultModel: JEV_MODEL,
-            retry: { maxRetries: 1 },
-            timeout: DEFAULT_TIMEOUT_MS,
           })
       ).pipe(
         Effect.map(Option.some),

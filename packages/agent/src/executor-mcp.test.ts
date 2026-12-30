@@ -12,7 +12,6 @@ describe("buildExecutorMcpServers", () => {
       executor: {
         token: "key",
         tokenEnv: "EXECUTOR_API_KEY",
-        type: "http",
         url: URL,
       },
     });

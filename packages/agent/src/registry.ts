@@ -13,7 +13,7 @@ const providers = {
   claude: claudeProvider,
   codex: codexProvider,
   pi: piProvider,
-} satisfies Partial<Record<ProviderId, AgentProvider>>;
+} satisfies Record<ProviderId, AgentProvider>;
 
 /** A provider id read from outside the code: a setting, a file, a button. */
 export const decodeProviderId = Schema.decodeUnknownOption(
@@ -21,15 +21,7 @@ export const decodeProviderId = Schema.decodeUnknownOption(
 );
 
 /** Get a provider by its identifier */
-export const getProvider = (id: ProviderId) => {
-  // Typed as optional so a ProviderId added without a `providers` entry throws
-  // here rather than handing back undefined.
-  const provider: AgentProvider | undefined = providers[id];
-  if (provider === undefined) {
-    throw new Error(`Unknown provider: ${id}`);
-  }
-  return provider;
-};
+export const getProvider = (id: ProviderId): AgentProvider => providers[id];
 
 /** List all registered providers */
 export const listProviders = () => Object.values(providers);

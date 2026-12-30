@@ -145,8 +145,7 @@ const helperVerdict = (
   if (helper === undefined) {
     return Effect.succeed({ addressed: false, via: "none" });
   }
-  return Effect.tryPromise(async () => await judgeAddressed(args, pick)).pipe(
-    Effect.catchCause(() => Effect.succeed(false)),
+  return Effect.promise(async () => await judgeAddressed(args, pick)).pipe(
     Effect.map((addressed): AddressVerdict => ({ addressed, via: helper })),
     Effect.withSpan(`judge.addressed.${helper}`)
   );

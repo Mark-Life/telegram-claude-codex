@@ -125,8 +125,6 @@ export default defineConfig({
     "anti-slop/no-unknown-type-aliases": "error",
     "anti-slop/no-unsafe-dictionary-type": "error",
     "anti-slop/no-widen-then-assert": "error",
-    // Blank-line layout is oxfmt's job, not a lint rule's.
-    "anti-slop/require-readable-spacing": "off",
     "anti-slop/require-safety-comment-for-type-assertion": "error",
     // `import * as X` is the documented shape for several dependencies.
     "import/no-namespace": "off",

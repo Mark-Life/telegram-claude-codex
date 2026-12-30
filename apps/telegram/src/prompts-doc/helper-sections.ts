@@ -108,6 +108,12 @@ const BUSINESS_SURFACE = {
   peerName: token("peerName"),
 } as const;
 
+const titleIn = (language: "en" | "ru") =>
+  buildTopicTitlePrompt({
+    content: token("userMessage"),
+    language: stringsFor(language).promptLanguage,
+  });
+
 export const helperSection = (): DocSection => ({
   id: "helpers",
   intro:
@@ -151,20 +157,13 @@ export const helperSection = (): DocSection => ({
         file: `${AGENT}/codex-topic-title.ts`,
         kind: "title",
         needle: "export const buildTopicTitlePrompt",
-        text: "",
+        text: titleIn("ru"),
         title: "Topic title",
       }),
       alts: (["ru", "en"] as const).map((language) => ({
-        text: buildTopicTitlePrompt({
-          content: token("userMessage"),
-          language: stringsFor(language).promptLanguage,
-        }),
+        text: titleIn(language),
         when: { language },
       })),
-      text: buildTopicTitlePrompt({
-        content: token("userMessage"),
-        language: stringsFor("ru").promptLanguage,
-      }),
     }),
     helper(
       "format",

@@ -61,15 +61,12 @@ const logFailure = (error: PersistenceError) =>
 const make = Effect.gen(function* makeSessionStore() {
   const sql = yield* SqlClient.SqlClient;
 
-  // A row whose provider left the build is filtered here, as in `threads`: the
-  // session it carries cannot be resumed.
   const selectOne = SqlSchema.findOneOption({
     Request: SessionKey,
     Result: SessionRow,
     execute: (key) =>
       sql`SELECT session_id, model, effort FROM sessions
-          WHERE project_path = ${key.projectPath} AND provider = ${key.provider}
-            AND provider IN ${sql.in(PROVIDER_IDS)}`,
+          WHERE project_path = ${key.projectPath} AND provider = ${key.provider}`,
   });
   // Each write sets only its own columns, so a pick written before the first
   // run survives the run that creates the session id.

@@ -109,8 +109,8 @@ export const appServerLaunch = (
   }
   // What `codex exec` took as `--config` from `ThreadOptions`; an unset
   // one is left out.
-  let webSearch = thread.webSearchMode;
-  if (webSearch === undefined && thread.webSearchEnabled !== undefined) {
+  let webSearch: string | undefined;
+  if (thread.webSearchEnabled !== undefined) {
     webSearch = thread.webSearchEnabled ? "live" : "disabled";
   }
   const config = {

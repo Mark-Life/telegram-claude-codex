@@ -54,27 +54,25 @@ const snapshotOf = (turns: readonly LiveTurn[]): RunsSnapshot => ({
 });
 
 const ledgerLine = (change: TurnChange) =>
-  Effect.suspend(() =>
-    Effect.flatMap(Observability, (observability) =>
-      observability.recordTurn(
-        new TurnEvent({
-          durationMs: change.phase === "end" ? change.durationMs : null,
-          event: TURN_EVENT_MARKER,
-          host: hostname(),
-          kind: change.turn.kind,
-          label: change.turn.label,
-          outcome: change.phase === "end" ? change.outcome : null,
-          phase: change.phase,
-          pid: process.pid,
-          provider: change.turn.provider,
-          runKey: change.turn.runKey ?? null,
-          ts: new Date().toISOString(),
-          turnId: change.turn.id,
-          version: APP_VERSION,
-        })
-      )
+  Effect.flatMap(Observability, (observability) =>
+    observability.recordTurn(
+      new TurnEvent({
+        durationMs: change.phase === "end" ? change.durationMs : null,
+        event: TURN_EVENT_MARKER,
+        host: hostname(),
+        kind: change.turn.kind,
+        label: change.turn.label,
+        outcome: change.phase === "end" ? change.outcome : null,
+        phase: change.phase,
+        pid: process.pid,
+        provider: change.turn.provider,
+        runKey: change.turn.runKey ?? null,
+        ts: new Date().toISOString(),
+        turnId: change.turn.id,
+        version: APP_VERSION,
+      })
     )
-  ).pipe(Effect.catchCause(() => Effect.void));
+  );
 
 /** `run/main 42:42:main 12m`, one entry per live turn, for the shutdown log. */
 export const describeTurns = (turns: readonly LiveTurn[], now = Date.now()) =>
@@ -123,7 +121,7 @@ export const watchAgentTurns = (snapshotPath: string) => {
   };
 
   const unsubscribe = onTurnChange((change) => {
-    // `ledgerLine` swallows its own failures; only an interrupt rejects here.
+    // `recordTurn` swallows its own failures; anything else is dropped here.
     const line = runtime
       .runPromise(ledgerLine(change))
       .catch(() => null)

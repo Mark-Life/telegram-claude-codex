@@ -52,15 +52,6 @@ interface CompactClient {
   startThread: (options: ThreadOptions) => CompactThread;
 }
 
-/**
- * Context size of a session that has run exactly one turn: the input tokens of
- * that turn. `cached_input_tokens` is a subset of `input_tokens`, so the two are
- * never added. Valid only for a fresh thread — over several turns `usage`
- * accumulates and stops describing a context.
- */
-const firstTurnContextTokens = (usage: RunResult["usage"]) =>
-  usage === null ? undefined : usage.input_tokens;
-
 const failed = (reason: string): CompactEvent => ({
   kind: "compact_failed",
   reason,
@@ -87,11 +78,6 @@ const takeTurn = async (
 /** What the seed turn's standing blocks read of the run's context. */
 type SeedContext = Pick<RunContext, "mcpServers" | "ownerSettings">;
 
-const NO_SEED_CONTEXT: SeedContext = {
-  mcpServers: undefined,
-  ownerSettings: {},
-};
-
 /**
  * Summarize a session and seed a new one with the summary, succeeding with the
  * single terminal event. Nothing is written anywhere until both turns are done,
@@ -101,10 +87,8 @@ export const compactWith = async (
   client: CompactClient,
   opts: RunOptions,
   signal: AbortSignal,
-  contextTokensOf: (
-    sessionId: string
-  ) => number | undefined = readLastTurnInputTokens,
-  ctx: SeedContext = NO_SEED_CONTEXT
+  contextTokensOf: (sessionId: string) => number | undefined,
+  ctx: SeedContext
 ): Promise<CompactEvent> => {
   const { sessionId } = opts;
   if (!isSet(sessionId)) {
@@ -161,7 +145,9 @@ export const compactWith = async (
     contextTokens:
       usage === null ? undefined : usage.input_tokens + usage.output_tokens,
     kind: "compact_done",
-    postTokens: firstTurnContextTokens(usage),
+    // This fresh thread ran one turn, so its input is the context; cached
+    // tokens are part of it. Over several turns `usage` accumulates.
+    postTokens: usage?.input_tokens,
     preTokens,
     sessionId: fresherId,
   };

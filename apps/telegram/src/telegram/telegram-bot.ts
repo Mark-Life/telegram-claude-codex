@@ -240,12 +240,8 @@ const make = Effect.gen(function* make() {
   const { bot, botId } = createBot({ token: Redacted.value(cfg.botToken) });
 
   yield* Effect.acquireRelease(Effect.succeed(bot), () =>
-    // bot.stop() throws if the bot was never started; ignore that edge.
-    Effect.promise(async () => {
-      await bot.stop().catch(() => {
-        // Bot was never started; nothing to stop.
-      });
-    })
+    // bot.stop() can reject on its final getUpdates; teardown goes on.
+    Effect.promise(async () => await bot.stop().catch(() => null))
   );
 
   const use = <A>(
@@ -307,7 +303,6 @@ const make = Effect.gen(function* make() {
     );
 
   return {
-    api: bot.api,
     bot,
     botId,
     sendRichDraftTo,
@@ -319,8 +314,6 @@ const make = Effect.gen(function* make() {
 
 /** The bot plus every outbound call, as exposed by TelegramBot. */
 export interface TelegramBotHandle {
-  /** Raw API, for code that must hand it to grammy itself; calls go through `use`. */
-  readonly api: Api;
   readonly bot: Bot<BotContext>;
   readonly botId: number;
   readonly sendRichDraftTo: (

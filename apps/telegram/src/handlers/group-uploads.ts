@@ -27,12 +27,6 @@ import {
  * first and the album is judged once, as one message.
  */
 
-/**
- * One file of a group message, as Telegram names it: its weight when
- * Telegram says, and its type, an image document shown inline.
- */
-export type GroupFile = GroupMessageFile;
-
 /** The name a file is saved under when Telegram gives it none. */
 const fallbackName = (
   kind: GroupFileKind,
@@ -84,7 +78,7 @@ const attachedFile = (
 };
 
 /** The file a group message carries, if it carries one. */
-export const groupFileOf = (message: Message): GroupFile | undefined => {
+export const groupFileOf = (message: Message): GroupMessageFile | undefined => {
   const attached = attachedFile(message);
   if (attached === undefined) {
     return undefined;
@@ -119,7 +113,7 @@ const MARKER_LABELS: Readonly<
  * `[photo]`, `[photo ×6]`, `[document: a.pdf]`, `[gif]`, `[video ×2]`,
  * `[voice]`, one part per kind, in the order the kinds first appear.
  */
-export const groupFilesMarker = (files: readonly GroupFile[]) => {
+export const groupFilesMarker = (files: readonly GroupMessageFile[]) => {
   const kinds = [...new Set(files.map((file) => file.kind))];
   return kinds
     .flatMap((kind) => {
@@ -136,7 +130,7 @@ export const groupFilesMarker = (files: readonly GroupFile[]) => {
 };
 
 /** What a run reads for files it is not given: it must not promise to look. */
-export const unshownFilesLine = (files: readonly GroupFile[]) =>
+export const unshownFilesLine = (files: readonly GroupMessageFile[]) =>
   `[${groupFilesMarker(files)} attached, which this conversation cannot open: tell the sender you cannot see them]`;
 
 /** What a run reads in place of files, and the images it sees inline. */
@@ -166,7 +160,7 @@ const INLINE_TOTAL_MAX_BASE64 = INLINE_TOTAL_MAX_MB * BYTES_PER_MB;
 export const groupFilesPrompt = async (
   deps: Pick<HandlerDeps, "projectsDir" | "token">,
   ctx: BotContext,
-  files: readonly GroupFile[],
+  files: readonly GroupMessageFile[],
   spent = 0
 ): Promise<FilesPrompt> => {
   const fits = files.filter((file) => withinDownloadCap(file.fileSize));
@@ -226,7 +220,7 @@ const ALBUM_DEBOUNCE_MS = 1200;
 export interface GroupUpload {
   /** Every item's caption, in arrival order; a document album has several. */
   caption: string;
-  files: readonly GroupFile[];
+  files: readonly GroupMessageFile[];
 }
 
 /** One album being gathered. */
@@ -234,7 +228,7 @@ interface Album {
   captions: string[];
   /** The update the album is answered from: the first captioned, else the first. */
   ctx: BotContext;
-  files: GroupFile[];
+  files: GroupMessageFile[];
   settle: () => void;
   timer: ReturnType<typeof setTimeout>;
 }
@@ -273,7 +267,7 @@ export const createGroupAlbums = (input: {
 
   return {
     /** Add one item and its file. */
-    add: (ctx: BotContext, albumId: string, file: GroupFile) => {
+    add: (ctx: BotContext, albumId: string, file: GroupMessageFile) => {
       const caption = ctx.message?.caption?.trim() ?? "";
       const album = albums.get(albumId);
       if (album === undefined) {

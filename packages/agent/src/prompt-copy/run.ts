@@ -46,8 +46,6 @@ export const OPENERS = {
   },
 } as const satisfies Record<PromptLanguage, Record<string, string>>;
 
-export type OpenerKey = keyof (typeof OPENERS)["en"];
-
 /** The line that says where an operator run sends: it marks a main run. */
 export const CHAT_LABELS = {
   en: "Chat for bot-* skills:",

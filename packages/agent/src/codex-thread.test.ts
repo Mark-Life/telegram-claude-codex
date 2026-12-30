@@ -7,7 +7,7 @@ import {
   codexOptions,
   threadOptions,
 } from "./codex-thread";
-import { MEMORY_FILE } from "./run-prompt";
+import { MEMORY_FILE } from "./rules-prompt";
 import { LIGHT_ACCESS, OWNER_ACCESS } from "./types";
 import type { RunAccess, RunOptions } from "./types";
 
@@ -35,7 +35,6 @@ describe("threadOptions", () => {
     expect(options.sandboxMode).toBe("danger-full-access");
     expect(options.workingDirectory).toBe("/home/agent/projects/app");
     expect(options.webSearchEnabled).toBe(true);
-    expect(options.webSearchMode).toBe("live");
   });
 
   test("a lightweight run is read-only wherever it is pointed", () => {

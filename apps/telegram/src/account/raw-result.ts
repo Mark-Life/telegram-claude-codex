@@ -70,9 +70,6 @@ const pruneAt = (
   if (Predicate.isNumber(value) || Predicate.isBoolean(value)) {
     return value;
   }
-  if (Predicate.isBigInt(value)) {
-    return value.toString();
-  }
   if (depth >= MAX_DEPTH) {
     return "<too deep>";
   }

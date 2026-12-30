@@ -35,13 +35,8 @@ const CODE_RE = /\b[A-Z\d]{3,8}(?:-[A-Z\d]{3,8})+\b|\b[A-Z\d]{6,8}\b/u;
 /** Lines of output forwarded when the link cannot be found. */
 const RAW_LINE_LIMIT = 12;
 
-export interface DeviceAuthPrompt {
-  code?: string;
-  url?: string;
-}
-
 /** The verification link and user code, as far as the output reveals them. */
-export const parseDeviceAuth = (output: string): DeviceAuthPrompt => {
+export const parseDeviceAuth = (output: string) => {
   const clean = stripAnsi(output);
   const url = URL_RE.exec(clean)?.[0]?.replace(TRAILING_PUNCTUATION_RE, "");
   // A code never lives inside the link, so the link is taken out of the way

@@ -114,8 +114,6 @@ export const trackTurn = async <A>(
   } catch (error) {
     turn.end(signal?.aborted === true ? "aborted" : "failed");
     throw error;
-  } finally {
-    turn.end("aborted");
   }
 };
 

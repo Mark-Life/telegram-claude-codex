@@ -118,14 +118,12 @@ describe("ComposeRepo", () => {
             yield* repo.append({ content: "two", type: "voice", userId: 7 });
             yield* repo.append({ content: "three", type: "photo", userId: 7 });
             return {
-              count: yield* repo.count({ userId: 7 }),
               list: yield* repo.list({ userId: 7 }),
             };
           })
         )
       );
       expect(buffer).toEqual({
-        count: 3,
         list: [
           { content: "one", type: "text" },
           { content: "two", type: "voice" },
@@ -214,7 +212,7 @@ describe("settings ops", () => {
           yield* repo.set({ key: "verbosity", value: "high" });
           const overwritten = yield* repo.get("verbosity");
           const unknown = yield* repo.get("call_name");
-          yield* repo.unset("verbosity");
+          yield* repo.apply([{ key: "verbosity", value: null }]);
           const forgotten = yield* repo.get("verbosity");
           return { forgotten, overwritten, unknown };
         }).pipe(Effect.provide(SettingsRepo.layer))

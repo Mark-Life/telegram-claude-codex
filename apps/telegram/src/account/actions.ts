@@ -97,17 +97,15 @@ export class AccountWriteFailed extends Data.TaggedError("AccountWriteFailed")<{
 
 /** One ledger line; a ledger that cannot be written never changes a call. */
 export const recordAccountCall = (fields: LedgerFields) =>
-  Effect.suspend(() =>
-    Effect.flatMap(Observability, (observability) =>
-      observability.recordAccount(
-        new AccountEvent({
-          ...fields,
-          event: ACCOUNT_EVENT_MARKER,
-          host: hostname(),
-          ts: new Date().toISOString(),
-          version: APP_VERSION,
-        })
-      )
+  Effect.flatMap(Observability, (observability) =>
+    observability.recordAccount(
+      new AccountEvent({
+        ...fields,
+        event: ACCOUNT_EVENT_MARKER,
+        host: hostname(),
+        ts: new Date().toISOString(),
+        version: APP_VERSION,
+      })
     )
   ).pipe(Effect.catchCause(() => Effect.void));
 
@@ -116,32 +114,13 @@ export const recordAccountCall = (fields: LedgerFields) =>
  * the first peer of a raw call, none for a raw call that names none.
  */
 const peerIdOf = (payload: AccountActionPayload) => {
-  switch (payload.kind) {
-    case "forward": {
-      return payload.to.id;
-    }
-    case "send":
-    case "edit":
-    case "delete":
-    case "media":
-    case "react":
-    case "pin":
-    case "unpin":
-    case "archive":
-    case "mute":
-    case "delete_scheduled":
-    case "send_scheduled":
-    case "poll":
-    case "vote": {
-      return payload.peer.id;
-    }
-    case "raw": {
-      return payload.peers[0]?.peer.id ?? null;
-    }
-    default: {
-      return absurd<number | null>(payload);
-    }
+  if (payload.kind === "forward") {
+    return payload.to.id;
   }
+  if (payload.kind === "raw") {
+    return payload.peers[0]?.peer.id ?? null;
+  }
+  return payload.peer.id;
 };
 
 /** The tool a write came from, as its ledger line names it. */
@@ -185,6 +164,21 @@ const toolOf = (payload: AccountActionPayload) => {
     }
   }
 };
+
+/** The ledger line of one step of a stored write. */
+const recordWrite = (
+  entry: Pick<AccountActionEntry, "id" | "payload">,
+  outcome: LedgerFields["outcome"],
+  errorReason: string | null = null
+) =>
+  recordAccountCall({
+    access: "write",
+    actionId: entry.id,
+    errorReason,
+    outcome,
+    peerId: peerIdOf(entry.payload),
+    tool: toolOf(entry.payload),
+  });
 
 /**
  * The line that names an executor behind a write, so the owner never mistakes
@@ -701,7 +695,9 @@ const make = Effect.gen(function* make() {
       const file = fileOf(first);
       const send: Record<
         AccountMediaKind,
-        (api: typeof telegram.api) => Promise<{ readonly message_id: number }>
+        (
+          api: typeof telegram.bot.api
+        ) => Promise<{ readonly message_id: number }>
       > = {
         audio: async (api) => await api.sendAudio(chatId, file, other),
         document: async (api) => await api.sendDocument(chatId, file, other),
@@ -746,6 +742,16 @@ const make = Effect.gen(function* make() {
       .pipe(Effect.ignore);
   };
 
+  /** Mark an approved write failed. */
+  const failApproved = (entry: AccountActionEntry, reason: string) =>
+    Effect.all([
+      discard(entry.payload),
+      repo
+        .complete({ error: reason, id: entry.id, status: "failed" })
+        .pipe(Effect.ignore),
+      recordWrite(entry, "failed", reason),
+    ]);
+
   /** Run an approved write and record how it ended. */
   const carryOut = (entry: AccountActionEntry, via: "confirmed" | "direct") =>
     execute(entry.payload).pipe(
@@ -754,53 +760,9 @@ const make = Effect.gen(function* make() {
       Effect.tap(() =>
         repo.complete({ id: entry.id, status: "done" }).pipe(Effect.ignore)
       ),
-      Effect.tap(() =>
-        recordAccountCall({
-          access: "write",
-          actionId: entry.id,
-          errorReason: null,
-          outcome: via,
-          peerId: peerIdOf(entry.payload),
-          tool: toolOf(entry.payload),
-        })
-      ),
-      Effect.tapError((error) =>
-        Effect.all([
-          repo
-            .complete({
-              error: errorReasonOf(error),
-              id: entry.id,
-              status: "failed",
-            })
-            .pipe(Effect.ignore),
-          recordAccountCall({
-            access: "write",
-            actionId: entry.id,
-            errorReason: errorReasonOf(error),
-            outcome: "failed",
-            peerId: peerIdOf(entry.payload),
-            tool: toolOf(entry.payload),
-          }),
-        ])
-      )
+      Effect.tap(() => recordWrite(entry, via)),
+      Effect.tapError((error) => failApproved(entry, errorReasonOf(error)))
     );
-
-  /** Mark an approved write failed before it reached the account. */
-  const failApproved = (entry: AccountActionEntry, reason: string) =>
-    Effect.all([
-      discard(entry.payload),
-      repo
-        .complete({ error: reason, id: entry.id, status: "failed" })
-        .pipe(Effect.ignore),
-      recordAccountCall({
-        access: "write",
-        actionId: entry.id,
-        errorReason: reason,
-        outcome: "failed",
-        peerId: peerIdOf(entry.payload),
-        tool: toolOf(entry.payload),
-      }),
-    ]);
 
   /** Mark a write failed before it reached the account, with its line. */
   const failEarly = (entry: AccountActionEntry, reason: string) =>
@@ -880,8 +842,7 @@ const make = Effect.gen(function* make() {
         ? "confirm"
         : yield* writesMode;
     if (mode === "direct") {
-      const payload = asked;
-      const entry = yield* repo.create({ payload, status: "approved" });
+      const entry = yield* repo.create({ payload: asked, status: "approved" });
       const result = yield* carryOut(entry, "direct").pipe(
         Effect.mapError(
           (error) =>
@@ -951,14 +912,7 @@ const make = Effect.gen(function* make() {
           Effect.logWarning("account confirmation link failed", error)
         )
       );
-    yield* recordAccountCall({
-      access: "write",
-      actionId: entry.id,
-      errorReason: null,
-      outcome: "pending",
-      peerId: peerIdOf(payload),
-      tool: toolOf(payload),
-    });
+    yield* recordWrite(entry, "pending");
     return { id: entry.id, status: "pending" } as const;
   }, provide);
 
@@ -979,14 +933,7 @@ const make = Effect.gen(function* make() {
     }
     const entry = claimed.value;
     if (!input.approve) {
-      yield* recordAccountCall({
-        access: "write",
-        actionId: entry.id,
-        errorReason: null,
-        outcome: "rejected",
-        peerId: peerIdOf(entry.payload),
-        tool: toolOf(entry.payload),
-      });
+      yield* recordWrite(entry, "rejected");
       const { cancelled } = t().accountActions;
       yield* discard(entry.payload);
       yield* settle(entry, cancelled);
@@ -1018,14 +965,7 @@ const make = Effect.gen(function* make() {
       Effect.all([
         discard(entry.payload),
         settle(entry, t().accountActions.expired),
-        recordAccountCall({
-          access: "write",
-          actionId: entry.id,
-          errorReason: null,
-          outcome: "expired",
-          peerId: peerIdOf(entry.payload),
-          tool: toolOf(entry.payload),
-        }),
+        recordWrite(entry, "expired"),
       ])
     );
   }).pipe(

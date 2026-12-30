@@ -21,14 +21,18 @@ export const PRESENT_STATUSES = [
 export const isPresentStatus = (status: string) =>
   PRESENT_STATUSES.some((present) => present === status);
 
+/** Ids in the comma-separated trusted list, blanks dropped. */
+export const trustedIds = (stored: string | undefined) =>
+  (stored ?? "")
+    .split(",")
+    .map((id) => id.trim())
+    .filter((id) => id.length > 0);
+
 /** Whether a group id is in the owner's comma-separated trusted list. */
 export const isTrustedGroup = (input: {
   chatId: number;
   storedIds: string | undefined;
-}) =>
-  (input.storedIds ?? "")
-    .split(",")
-    .some((storedId) => Number(storedId.trim()) === input.chatId);
+}) => trustedIds(input.storedIds).some((id) => Number(id) === input.chatId);
 
 /** The slice of the Telegram API the gate needs; a test hands it a stub. */
 export interface PresenceApi {
@@ -47,9 +51,6 @@ export interface PresenceCache {
   get: (chatId: number) => Promise<GroupEntry | undefined>;
   remember: (entry: { chatId: number; ownerPresent: boolean }) => Promise<void>;
 }
-
-const asPresence = (present: boolean): Presence =>
-  present ? "present" : "absent";
 
 /**
  * Build the cached owner-presence check. A fresh cached answer is used as is;
@@ -70,7 +71,7 @@ export const createOwnerPresence = (deps: {
     // re-added. Telegram only guarantees lookups of other users while the bot
     // is an administrator, so retry negative answers on every fresh update.
     if (cached?.ownerPresent === true && !isStale(cached, now())) {
-      return asPresence(cached.ownerPresent);
+      return "present";
     }
     let present: boolean;
     try {
@@ -84,6 +85,6 @@ export const createOwnerPresence = (deps: {
     }
     // Outside the try on purpose: only Telegram's failure means "no answer".
     await deps.cache.remember({ chatId, ownerPresent: present });
-    return asPresence(present);
+    return present ? "present" : "absent";
   };
 };

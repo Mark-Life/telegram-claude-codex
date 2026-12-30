@@ -242,13 +242,6 @@ const make = Effect.gen(function* makeSettingsRepo() {
     yield* write(entry);
   }, persistence("SettingsRepo.set"));
 
-  /** Forget one setting, back to its code default. */
-  const unset = Effect.fn("SettingsRepo.unset")(function* unset(
-    key: SettingKey
-  ) {
-    yield* remove(key);
-  }, persistence("SettingsRepo.unset"));
-
   /** Every change in one transaction; a null value forgets the key. */
   const apply = Effect.fn("SettingsRepo.apply")(function* apply(
     changes: readonly SettingChange[]
@@ -261,7 +254,7 @@ const make = Effect.gen(function* makeSettingsRepo() {
     );
   }, persistence("SettingsRepo.apply"));
 
-  return { apply, get, set, unset, workspace } as const;
+  return { apply, get, set, workspace } as const;
 });
 
 /**

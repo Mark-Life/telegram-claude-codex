@@ -17,7 +17,6 @@ import path from "node:path";
 
 import { SettingsRepo } from "@workspace/db";
 import { AppConfig } from "@workspace/env/bot";
-import { spawn } from "bun";
 import { Console, Effect, Layer, Option, Redacted } from "effect";
 
 import {
@@ -30,6 +29,7 @@ import {
 } from "../src/elevenlabs";
 import { readFlag, refuse, runDbCli } from "./lib/db-cli";
 import { checkRecipient } from "./lib/recipient";
+import { run } from "./lib/run-binary";
 
 /** About fifteen minutes of speech; a longer reply belongs in text. */
 const MAX_CHARS = 15_000;
@@ -40,27 +40,6 @@ const MAX_CAPTION = 1024;
 const DETAIL_CHARS = 400;
 
 const { argv } = process;
-
-/** Run a binary to completion: its stdout on exit 0, a refusal otherwise. */
-const run = (cmd: readonly string[]) =>
-  Effect.tryPromise({
-    catch: () => refuse(`${cmd[0]} could not be started; is it installed?`),
-    try: async () => {
-      const proc = spawn({ cmd: [...cmd], stderr: "pipe", stdout: "pipe" });
-      const [code, out, err] = await Promise.all([
-        proc.exited,
-        new Response(proc.stdout).text(),
-        new Response(proc.stderr).text(),
-      ]);
-      return { code, err, out };
-    },
-  }).pipe(
-    Effect.flatMap(({ code, err, out }) =>
-      code === 0
-        ? Effect.succeed(out)
-        : refuse(`${cmd[0]} exited ${code}: ${err.trim().slice(-DETAIL_CHARS)}`)
-    )
-  );
 
 /** The script to speak: --text-file, else stdin. */
 const readScript = Effect.gen(function* () {

@@ -36,6 +36,16 @@ const SCHEDULE = {
   type: "string",
 } as const;
 
+const SILENT = {
+  description: "No notification sound.",
+  type: "boolean",
+} as const;
+
+const REPLY_TO = {
+  description: "Message id to reply to.",
+  type: "number",
+} as const;
+
 const READ = { openWorldHint: true, readOnlyHint: true } as const;
 const WRITE = { destructiveHint: true, openWorldHint: true } as const;
 /** Reads the schema bundled with the bot: nothing reaches Telegram. */
@@ -215,15 +225,9 @@ export const ACCOUNT_TOOLS = [
           description: "Clear the chat's draft once sent.",
           type: "boolean",
         },
-        reply_to: {
-          description: "Message id to reply to.",
-          type: "number",
-        },
+        reply_to: REPLY_TO,
         schedule: SCHEDULE,
-        silent: {
-          description: "No notification sound.",
-          type: "boolean",
-        },
+        silent: SILENT,
         text: { type: "string" },
         thread_id: THREAD_ID,
       },
@@ -570,15 +574,9 @@ export const ACCOUNT_TOOLS = [
           minItems: 1,
           type: "array",
         },
-        reply_to: {
-          description: "Message id to reply to.",
-          type: "number",
-        },
+        reply_to: REPLY_TO,
         schedule: SCHEDULE,
-        silent: {
-          description: "No notification sound.",
-          type: "boolean",
-        },
+        silent: SILENT,
         thread_id: THREAD_ID,
       },
       required: ["chat", "files"],
@@ -672,10 +670,7 @@ export const ACCOUNT_TOOLS = [
           description: "Leave out until.",
           type: "boolean",
         },
-        until: {
-          description: "ISO-8601 with Z or offset, 10 s to 365 days ahead.",
-          type: "string",
-        },
+        until: SCHEDULE,
       },
       required: ["chat"],
       type: "object",
@@ -733,15 +728,9 @@ export const ACCOUNT_TOOLS = [
           type: "boolean",
         },
         question: { type: "string" },
-        reply_to: {
-          description: "Message id to reply to.",
-          type: "number",
-        },
+        reply_to: REPLY_TO,
         schedule: SCHEDULE,
-        silent: {
-          description: "No notification sound.",
-          type: "boolean",
-        },
+        silent: SILENT,
         thread_id: THREAD_ID,
       },
       required: ["chat", "question", "answers"],

@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 
 import { writeJsonAtomic } from "@workspace/core/fs";
 import { MODEL_TIERS, parseTierModels } from "@workspace/env/bot";
@@ -6,8 +6,8 @@ import type { ModelTier, TierModels } from "@workspace/env/bot";
 import { dataPath } from "@workspace/env/paths";
 import { Effect, Option, Result, Schema } from "effect";
 
-import { claudeLog } from "./claude-log";
 import { withIdleSession } from "./claude-sdk";
+import { claudeLog } from "./log-sink";
 import { clampTier, TIERS_STRONGEST_FIRST } from "./tier-models";
 import { AUTO_MODEL } from "./types";
 import type { Choice, RoutedEffort } from "./types";
@@ -87,8 +87,6 @@ const knownRow = (live: typeof LiveRow.Type) => {
   return { ...row, supportedEffortLevels: known };
 };
 
-const ALL_EFFORTS = [...EFFORTS];
-
 /** The aliases as CLI 2.1.354 lists them; used until a live list arrives. */
 const STATIC_MODELS: readonly ClaudeModel[] = [
   ["default", "claude-opus-5-6", "Default (recommended)"],
@@ -99,7 +97,7 @@ const STATIC_MODELS: readonly ClaudeModel[] = [
 ].map(([value = "", resolvedModel = "", displayName = ""]) => ({
   displayName,
   resolvedModel,
-  supportedEffortLevels: ALL_EFFORTS,
+  supportedEffortLevels: EFFORTS,
   supportsAdaptiveThinking: true,
   supportsEffort: true,
   value,
@@ -120,9 +118,6 @@ const PROBE_TIMEOUT_MS = 15_000;
 
 const readCache = (): CatalogueData | undefined => {
   const file = dataPath(CACHE_FILE);
-  if (!existsSync(file)) {
-    return undefined;
-  }
   try {
     return Option.getOrUndefined(decodeCatalogue(readFileSync(file, "utf-8")));
   } catch {

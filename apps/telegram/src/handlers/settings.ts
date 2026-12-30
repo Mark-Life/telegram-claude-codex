@@ -34,6 +34,7 @@ import {
   SETTINGS_CALLBACK_RE,
   VOICE_CALLBACK_RE,
 } from "./helpers";
+import { applyChoice } from "./light-picker";
 import {
   applyDefault,
   parseDefaultsField,
@@ -41,18 +42,11 @@ import {
   renderPicker,
 } from "./settings-defaults";
 import {
-  applyHelper,
-  parseHelperField,
   parseHelperUse,
   readHelperView,
   renderHelperPicker,
 } from "./settings-helpers";
-import {
-  applyLight,
-  parseLightField,
-  readLightView,
-  renderLightPicker,
-} from "./settings-light";
+import { readLightView, renderLightPicker } from "./settings-light";
 import {
   BOT,
   HOME,
@@ -253,9 +247,6 @@ export const registerSettingsHandlers = Effect.fnUntraced(function* (
     return { view, writes };
   });
 
-  /** The account's voices, never a rejection: a failure is shown instead. */
-  const readVoices = async () => await run(ports.voices);
-
   const readTranscribers = async () => await run(ports.transcribers);
 
   /** An engine that is not ready says what it lacks. */
@@ -273,11 +264,12 @@ export const registerSettingsHandlers = Effect.fnUntraced(function* (
     );
 
   const sources: MenuSources = {
-    account: async () => await Effect.runPromiseWith(context)(readAccount),
+    account: async () => await run(readAccount),
     envRunLimit: cfg.maxConcurrentRuns,
     envTz: deps.defaultTz,
     transcribers: readTranscribers,
-    voices: readVoices,
+    /** The account's voices, never a rejection: a failure is shown instead. */
+    voices: async () => await run(ports.voices),
   };
 
   /**
@@ -388,76 +380,11 @@ export const registerSettingsHandlers = Effect.fnUntraced(function* (
     }
   });
 
-  // "New chats": each operator's own defaults, so an executor may press too.
-  bot.callbackQuery(DEFAULTS_CALLBACK_RE, async (ctx) => {
-    if (!isOperatorCtx(ctx)) {
-      await ctx.answerCallbackQuery({ text: t().settings.notOwner });
-      return;
-    }
-    if (!isPrivate(ctx)) {
-      await ctx.answerCallbackQuery({ text: t().settings.privateOnly });
-      return;
-    }
-    const { message } = ctx.callbackQuery;
-    if (!message) {
-      await ctx.answerCallbackQuery();
-      return;
-    }
-    const groups = DEFAULTS_CALLBACK_RE.exec(ctx.callbackQuery.data)?.groups;
-    const field = parseDefaultsField(groups?.field);
-    const value = groups?.value;
-    const target = { chatId: message.chat.id, messageId: message.message_id };
-    const viewer = viewerOf(ctx);
-    if (field === undefined) {
-      await ctx.answerCallbackQuery();
-      await redraw(target, MY, viewer);
-      return;
-    }
-    try {
-      const view = await readDefaultsView(viewer);
-      if (value === undefined) {
-        await ctx.answerCallbackQuery();
-        const picker = renderPicker(field, view);
-        // A double tap redraws the same picker; "not modified" is dropped.
-        await tgBestEffort(
-          "editMessageText",
-          async (api) =>
-            await api.editMessageText(
-              target.chatId,
-              target.messageId,
-              picker.text,
-              { reply_markup: picker.keyboard }
-            ),
-          { retry: false }
-        );
-        return;
-      }
-      const press = await applyDefault({
-        field,
-        save: async (patch) => await store(settings.updateMine(viewer, patch)),
-        value,
-        view,
-      });
-      await ctx.answerCallbackQuery(
-        press.stored ? undefined : { text: press.toast }
-      );
-      if (press.stored) {
-        await redraw(target, MY, viewer);
-      }
-    } catch (error) {
-      logRejection("Defaults press failed")(error);
-      await tgBestEffort(
-        "answerCallbackQuery",
-        async () =>
-          await ctx.answerCallbackQuery({ text: t().settings.writeFailed })
-      );
-    }
-  });
-
   /**
-   * One press on an owner-only picker screen: no field is the way back to
+   * One press on a picker screen: no field is the way back to
    * `screen`, a field alone opens its picker, a value is stored and redraws
-   * `screen`. `closed` refuses a field the view does not offer now.
+   * `screen`. `closed` refuses a field the view does not offer now; `viewer` is
+   * who `screen` is redrawn for.
    */
   const pickerPress = async <F extends string, V>(
     ctx: BotContext,
@@ -471,19 +398,20 @@ export const registerSettingsHandlers = Effect.fnUntraced(function* (
       screen: Screen;
       target: { chatId: number; messageId: number };
       value: string | undefined;
+      viewer?: Viewer;
     }
   ) => {
-    const { field, screen, target, value } = input;
+    const { field, screen, target, value, viewer } = input;
     if (field === undefined) {
       await ctx.answerCallbackQuery();
-      await redraw(target, screen);
+      await redraw(target, screen, viewer);
       return;
     }
     try {
       const view = await input.read();
       if (input.closed?.(field, view) === true) {
         await ctx.answerCallbackQuery({ text: t().noSuchOption });
-        await redraw(target, screen);
+        await redraw(target, screen, viewer);
         return;
       }
       if (value === undefined) {
@@ -507,7 +435,7 @@ export const registerSettingsHandlers = Effect.fnUntraced(function* (
         press.stored ? undefined : { text: press.toast }
       );
       if (press.stored) {
-        await redraw(target, screen);
+        await redraw(target, screen, viewer);
       }
     } catch (error) {
       logRejection(input.label)(error);
@@ -519,6 +447,41 @@ export const registerSettingsHandlers = Effect.fnUntraced(function* (
     }
   };
 
+  // "New chats": each operator's own defaults, so an executor may press too.
+  bot.callbackQuery(DEFAULTS_CALLBACK_RE, async (ctx) => {
+    if (!isOperatorCtx(ctx)) {
+      await ctx.answerCallbackQuery({ text: t().settings.notOwner });
+      return;
+    }
+    if (!isPrivate(ctx)) {
+      await ctx.answerCallbackQuery({ text: t().settings.privateOnly });
+      return;
+    }
+    const { message } = ctx.callbackQuery;
+    if (!message) {
+      await ctx.answerCallbackQuery();
+      return;
+    }
+    const groups = DEFAULTS_CALLBACK_RE.exec(ctx.callbackQuery.data)?.groups;
+    const viewer = viewerOf(ctx);
+    await pickerPress(ctx, {
+      apply: async (press) =>
+        await applyDefault({
+          ...press,
+          save: async (patch) =>
+            await store(settings.updateMine(viewer, patch)),
+        }),
+      field: parseDefaultsField(groups?.field),
+      label: "Defaults press failed",
+      read: async () => await readDefaultsView(viewer),
+      render: renderPicker,
+      screen: MY,
+      target: { chatId: message.chat.id, messageId: message.message_id },
+      value: groups?.value,
+      viewer,
+    });
+  });
+
   // «Группы и гости»: the owner's bot-wide choice for light runs.
   bot.callbackQuery(LIGHT_CALLBACK_RE, async (ctx) => {
     const target = await ownerPickerTarget(ctx);
@@ -528,11 +491,11 @@ export const registerSettingsHandlers = Effect.fnUntraced(function* (
     const groups = LIGHT_CALLBACK_RE.exec(ctx.callbackQuery.data)?.groups;
     await pickerPress(ctx, {
       apply: async (press) =>
-        await applyLight({
+        await applyChoice({
           ...press,
           save: async (patch) => await store(settings.updateLight(patch)),
         }),
-      field: parseLightField(groups?.field),
+      field: parseDefaultsField(groups?.field),
       label: "Light settings press failed",
       read: readLightView,
       render: renderLightPicker,
@@ -555,14 +518,14 @@ export const registerSettingsHandlers = Effect.fnUntraced(function* (
     }
     await pickerPress(ctx, {
       apply: async (press) =>
-        await applyHelper({
+        await applyChoice({
           ...press,
           save: async (patch) => await store(settings.updateHelper(use, patch)),
         }),
       // On Auto the pass has no model or depth of its own to pick.
       closed: (field, view) =>
         field !== "provider" && view.choice.provider === undefined,
-      field: parseHelperField(groups?.field),
+      field: parseDefaultsField(groups?.field),
       label: "Helper settings press failed",
       read: async () => await readHelperView(use),
       render: renderHelperPicker,
@@ -628,13 +591,8 @@ export const registerSettingsHandlers = Effect.fnUntraced(function* (
 
   // «Провайдеры»: the owner's settings for each provider's own CLI.
   bot.callbackQuery(PROVIDER_SETTING_CALLBACK_RE, async (ctx) => {
-    if (!isOwnerCtx(ctx)) {
-      await ctx.answerCallbackQuery({ text: t().settings.notOwner });
-      return;
-    }
-    const { message } = ctx.callbackQuery;
-    if (!isPrivate(ctx) || !message) {
-      await ctx.answerCallbackQuery({ text: t().settings.privateOnly });
+    const target = await ownerPickerTarget(ctx);
+    if (target === null) {
       return;
     }
     const groups = PROVIDER_SETTING_CALLBACK_RE.exec(
@@ -643,7 +601,6 @@ export const registerSettingsHandlers = Effect.fnUntraced(function* (
     const provider = Option.getOrUndefined(decodeProviderId(groups?.provider));
     const key = groups?.key ?? "";
     const raw = groups?.value;
-    const target = { chatId: message.chat.id, messageId: message.message_id };
     if (provider === undefined) {
       await ctx.answerCallbackQuery({ text: t().settings.unknown });
       return;

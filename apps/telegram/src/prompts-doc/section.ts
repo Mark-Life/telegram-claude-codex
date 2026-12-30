@@ -1,9 +1,9 @@
 import type { Fixtures } from "./fixtures";
 import { buildScenario } from "./providers";
 import type { Scenario } from "./providers";
-import { collapse, withAlts } from "./segment";
+import { collapse } from "./segment";
 import type { Piece } from "./segment";
-import type { BlockAlt, DocSection } from "./types";
+import type { DocSection } from "./types";
 import { token } from "./vars";
 
 export interface Labelled {
@@ -28,7 +28,6 @@ export const plain =
 
 /** A section of run kinds, each collapsed to its distinct texts. */
 export const runSection = (input: {
-  alts: ReadonlyMap<string, readonly BlockAlt[]>;
   fixtures: Fixtures;
   id: string;
   intro: string;
@@ -45,7 +44,6 @@ export const runSection = (input: {
     ).map((variant) => ({
       ...variant,
       label: `${labelled.label} · ${variant.label}`,
-      parts: withAlts(variant.parts, input.alts),
     }))
   ),
 });

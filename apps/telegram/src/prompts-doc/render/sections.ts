@@ -1,6 +1,6 @@
 import { estimateTokens } from "../tokens";
 import type { Doc, DocBlock, DocPart, DocSection, DocVariant } from "../types";
-import { renderBody, renderMarkdown } from "./body";
+import { renderBody } from "./body";
 import type { VarTable } from "./body";
 import { esc } from "./escape";
 import {
@@ -50,4 +50,4 @@ const renderVariant = (section: DocSection, variant: DocVariant, ctx: Ctx) => {
 };
 
 export const renderSection = (section: DocSection, ctx: Ctx) =>
-  `<section class="sec" id="${esc(section.id)}"><h2>${esc(section.title)}</h2><div class="intro">${renderMarkdown(section.intro, ctx.table)}</div>${section.variants.map((v) => renderVariant(section, v, ctx)).join("")}</section>`;
+  `<section class="sec" id="${esc(section.id)}"><h2>${esc(section.title)}</h2><div class="intro">${renderBody(section.intro, "text", ctx.table)}</div>${section.variants.map((v) => renderVariant(section, v, ctx)).join("")}</section>`;

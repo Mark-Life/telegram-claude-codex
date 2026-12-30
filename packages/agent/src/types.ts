@@ -35,7 +35,6 @@ export { isModelTier, MODEL_TIERS, type ModelTier } from "@workspace/env/bot";
  */
 export const ROUTED_EFFORTS = ["low", "medium", "high", "xhigh"] as const;
 
-/** The efforts the router picks between, lightest first. */
 export type RoutedEffort = (typeof ROUTED_EFFORTS)[number];
 
 /** Narrows a stored effort id to the router's scale; "default" and junk fall out. */
@@ -543,7 +542,6 @@ export interface ProviderCapabilities {
   compaction: boolean;
   cost: boolean;
   planMode: boolean;
-  thinking: boolean;
 }
 
 /**

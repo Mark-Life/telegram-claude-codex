@@ -1,5 +1,5 @@
 import { loadPiModels, piLightList, piLightModel } from "@workspace/agent";
-import type { Choice, PiModelList, ProviderId } from "@workspace/agent";
+import type { Choice, ProviderId } from "@workspace/agent";
 import { InlineKeyboard } from "grammy";
 
 import { t } from "../i18n";
@@ -22,9 +22,6 @@ import { readPiRecents } from "./pi-recents";
  * keyboard, and storing a press. Each screen keeps its own fields, keys and
  * callback data.
  */
-
-/** The first row of every picker: the bot's own, or the provider's usual. */
-export { OWN } from "../settings/options";
 
 /** pi's models as a light-model picker lists them. */
 const readPiLists = async () => {
@@ -96,18 +93,18 @@ export const renderChoicePicker = (input: {
 
 /**
  * Store a press through `SettingsService` (`save`), which checks it against
- * what the setting offers now; else answer the toast to show. `pi` is set on
- * a model picker with pi's list in hand: a button there carries an index into
- * it, read back here into the model's name. The next run reads it; nothing
- * running moves.
+ * what the setting offers now; else answer the toast to show. On a model
+ * picker with pi's list in hand a button carries an index into it, read back
+ * here into the model's name. The next run reads it; nothing running moves.
  */
 export const applyChoice = async (input: {
   field: keyof ChoicePatch;
-  pi: PiModelList | undefined;
   save: (patch: ChoicePatch) => Promise<SettingRefused | undefined>;
   value: string;
+  view: LightModelView;
 }) => {
-  const { pi, value } = input;
+  const { value } = input;
+  const pi = input.field === "model" ? input.view.pi?.list : undefined;
   const pressed =
     pi === undefined ? ({ kind: "none" } as const) : piPressed(pi, value);
   if (pressed.kind === "stale") {

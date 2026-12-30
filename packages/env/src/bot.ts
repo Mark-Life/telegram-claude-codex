@@ -11,7 +11,7 @@ import {
 } from "effect";
 
 import { DATA_DIR } from "./paths";
-import { loadTranscribe } from "./transcribe";
+import { isHttpUrl, loadTranscribe } from "./transcribe";
 import "./load-root-env";
 
 const MAX_CONCURRENT_RUNS_DEFAULT = 4;
@@ -33,7 +33,6 @@ export type ModelTier = (typeof MODEL_TIERS)[number];
 
 export type TierModels = Partial<Record<ModelTier, string>>;
 
-/** Whether `name` is one of the router's tiers. */
 export const isModelTier = (name: string | undefined): name is ModelTier =>
   MODEL_TIERS.some((tier) => tier === name);
 
@@ -83,14 +82,11 @@ export const parseDefaultTz = (raw: string | undefined) => {
   if (tz.length === 0) {
     return Result.succeed(DEFAULT_TZ_FALLBACK);
   }
-  const unknown = Result.fail(`DEFAULT_TZ: unknown IANA timezone "${tz}"`);
   try {
-    return Intl.DateTimeFormat("en-US", { timeZone: tz }).resolvedOptions()
-      .timeZone.length > 0
-      ? Result.succeed(tz)
-      : unknown;
+    Intl.DateTimeFormat("en-US", { timeZone: tz });
+    return Result.succeed(tz);
   } catch {
-    return unknown;
+    return Result.fail(`DEFAULT_TZ: unknown IANA timezone "${tz}"`);
   }
 };
 
@@ -116,20 +112,27 @@ export const parseAccountWrites = (raw: string | undefined) => {
     : Result.succeed(known);
 };
 
+/** Blank counts as absent; the value is kept as written. */
+const present = (name: string) =>
+  Config.option(Config.String(name)).pipe(
+    Config.map(Option.filter((value) => value.trim().length > 0))
+  );
+
+const presentSecret = (name: string) =>
+  Config.option(Config.Redacted(name)).pipe(
+    Config.map(
+      Option.filter((value) => Redacted.value(value).trim().length > 0)
+    )
+  );
+
 /**
  * The owner's own Telegram account (MTProto), from `TELEGRAM_API_ID` and
  * `TELEGRAM_API_HASH` (my.telegram.org). Both absent => the feature is off and
  * nothing about the bot changes; only one of them is a typo and stops the boot.
  */
 const loadTelegramAccount = Effect.gen(function* loadTelegramAccount() {
-  const apiId = Option.filter(
-    yield* Config.option(Config.String("TELEGRAM_API_ID")),
-    (id) => id.trim().length > 0
-  );
-  const apiHash = Option.filter(
-    yield* Config.option(Config.Redacted("TELEGRAM_API_HASH")),
-    (secret) => Redacted.value(secret).trim().length > 0
-  );
+  const apiId = yield* present("TELEGRAM_API_ID");
+  const apiHash = yield* presentSecret("TELEGRAM_API_HASH");
   if (Option.isNone(apiId) && Option.isNone(apiHash)) {
     return Option.none();
   }
@@ -177,9 +180,7 @@ export const parseApiPublicUrl = (raw: string | undefined) => {
   if (url.length === 0) {
     return Result.succeed(Option.none<string>());
   }
-  const parsed = URL.canParse(url) ? new URL(url) : undefined;
-  return parsed !== undefined &&
-    (parsed.protocol === "https:" || parsed.protocol === "http:")
+  return isHttpUrl(url)
     ? Result.succeed(Option.some(url))
     : Result.fail(`API_PUBLIC_URL: expected an http(s) URL, got "${url}"`);
 };
@@ -221,59 +222,34 @@ const loadApi = Effect.gen(function* loadApi() {
  */
 const load = Effect.gen(function* load() {
   const botToken = yield* Config.Redacted("BOT_TOKEN");
-  if (Redacted.value(botToken).length === 0) {
-    yield* Effect.die("BOT_TOKEN must not be empty");
-  }
-
   const allowedUserId = yield* Config.Int("ALLOWED_USER_ID");
-  if (Number.isNaN(allowedUserId)) {
-    yield* Effect.die("ALLOWED_USER_ID must be a number");
-  }
 
   // Groq Whisper for voice notes. Absent or blank => voice is not
   // transcribed: a voice note gets a notice instead, and the bot works on.
-  const groqApiKey = Option.filter(
-    yield* Config.option(Config.Redacted("GROQ_API_KEY")),
-    (secret) => Redacted.value(secret).trim().length > 0
-  );
+  const groqApiKey = yield* presentSecret("GROQ_API_KEY");
 
   // Where the codex CLI is, when it is not on the service's PATH. Blank => the
   // bot resolves it at boot: PATH first, then the usual user-install
   // directories. See apps/telegram/src/provider-bin.ts for why PATH is not enough.
-  const codexBin = Option.filter(
-    yield* Config.option(Config.String("CODEX_BIN")),
-    (bin) => bin.trim().length > 0
-  );
+  const codexBin = yield* present("CODEX_BIN");
 
   // Which Claude Code binary runs, instead of the one the agent SDK ships
   // pinned with it. Blank => the bundled binary; a PATH `claude` only tells
   // the bot Claude is installed and logged in. An override moves with that
   // install's own updates.
-  const claudeBin = Option.filter(
-    yield* Config.option(Config.String("CLAUDE_BIN")),
-    (bin) => bin.trim().length > 0
-  );
+  const claudeBin = yield* present("CLAUDE_BIN");
 
   // Which pi runs. Blank => PATH, then the managed installer's
   // ~/.pi/agent/bin/pi and the usual user bin dirs.
-  const piBin = Option.filter(
-    yield* Config.option(Config.String("PI_BIN")),
-    (bin) => bin.trim().length > 0
-  );
+  const piBin = yield* present("PI_BIN");
 
   // Where bubblewrap is, when it is not on the service's PATH. Blank => PATH.
   // Found and working, it is the view every run but full access runs in.
-  const bwrapBin = Option.filter(
-    yield* Config.option(Config.String("BWRAP_BIN")),
-    (bin) => bin.trim().length > 0
-  );
+  const bwrapBin = yield* present("BWRAP_BIN");
 
   // Where socat is, when it is not on the service's PATH. Blank => PATH.
   // Found, every view gets its own network and reaches out through a proxy.
-  const socatBin = Option.filter(
-    yield* Config.option(Config.String("SOCAT_BIN")),
-    (bin) => bin.trim().length > 0
-  );
+  const socatBin = yield* present("SOCAT_BIN");
 
   const projectsDir = yield* Config.String("PROJECTS_DIR").pipe(
     Config.withDefault("/home/agent/projects")
@@ -283,65 +259,40 @@ const load = Effect.gen(function* load() {
   // project picker entirely: every run happens here, user files live at the
   // root and the bot's own repo sits in `owner-telegram-bot/`. Absent => the
   // multi-project layout under PROJECTS_DIR.
-  const workDir = Option.filter(
-    yield* Config.option(Config.String("WORK_DIR")),
-    (dir) => dir.trim().length > 0
-  );
+  const workDir = yield* present("WORK_DIR");
 
   // Executor: the org-scoped MCP endpoint plus its key (a personal access
   // token) minted in its dashboard. Both optional — when either is absent,
   // agent runs get no Executor MCP server wired. The key is a secret =>
   // redacted. Blank strings are treated as absent.
-  const executorMcpUrl = Option.filter(
-    yield* Config.option(Config.String("EXECUTOR_MCP_URL")),
-    (url) => url.trim().length > 0
-  );
-  const executorApiKey = Option.filter(
-    yield* Config.option(Config.Redacted("EXECUTOR_API_KEY")),
-    (secret) => Redacted.value(secret).trim().length > 0
-  );
+  const executorMcpUrl = yield* present("EXECUTOR_MCP_URL");
+  const executorApiKey = yield* presentSecret("EXECUTOR_API_KEY");
   // TypeSafe (typesafe.ai): the four Jev judgments run when a key is present.
   // Set per machine; absent => the model router answers Terra at medium
   // effort, the address judge falls back to the helper provider's cheap
   // one-turn pass (Codex, Claude or pi, or the owner's pick), and the task
   // and reminder judgments are skipped. Blanks are treated as absent.
-  const typesafeApiKey = Option.filter(
-    yield* Config.option(Config.Redacted("TYPESAFE_API_KEY")),
-    (secret) => Redacted.value(secret).trim().length > 0
-  );
+  const typesafeApiKey = yield* presentSecret("TYPESAFE_API_KEY");
 
   // ElevenLabs: text to speech for voice replies (`send-voice-to-user.ts`).
   // Absent => a run that is asked for a voice reply is told voice is not set
   // up, and `/settings` → Голосовые ответы says a key is needed. Blanks are
   // treated as absent.
-  const elevenLabsApiKey = Option.filter(
-    yield* Config.option(Config.Redacted("ELEVENLABS_API_KEY")),
-    (secret) => Redacted.value(secret).trim().length > 0
-  );
+  const elevenLabsApiKey = yield* presentSecret("ELEVENLABS_API_KEY");
 
-  // Codex slug per routed tier. Absent => the defaults in the agent package.
-  // Parsed again at import by `@workspace/agent`; failing here stops a typo at
-  // boot with a clear message.
-  const tierModels = parseTierModels(
-    Option.getOrUndefined(
-      yield* Config.option(Config.String("CODEX_TIER_MODELS"))
-    ),
-    "CODEX_TIER_MODELS"
-  );
-  if (Result.isFailure(tierModels)) {
-    yield* Effect.die(tierModels.failure);
-  }
-  // Claude's slug per routed tier, over the family map read from its live
-  // model list. Parsed again by `@workspace/agent`, which also drops a slug
-  // the account does not offer.
-  const claudeTierModels = parseTierModels(
-    Option.getOrUndefined(
-      yield* Config.option(Config.String("CLAUDE_TIER_MODELS"))
-    ),
-    "CLAUDE_TIER_MODELS"
-  );
-  if (Result.isFailure(claudeTierModels)) {
-    yield* Effect.die(claudeTierModels.failure);
+  // Codex and Claude slug per routed tier. Absent => the defaults in the agent
+  // package, and for Claude the family map from its live model list. Parsed
+  // again at import by `@workspace/agent`, which also drops a Claude slug the
+  // account does not offer; failing here stops a typo at boot with a clear
+  // message.
+  for (const name of ["CODEX_TIER_MODELS", "CLAUDE_TIER_MODELS"]) {
+    const tierModels = parseTierModels(
+      Option.getOrUndefined(yield* Config.option(Config.String(name))),
+      name
+    );
+    if (Result.isFailure(tierModels)) {
+      yield* Effect.die(tierModels.failure);
+    }
   }
 
   // Home zone for reminders. The reminders CLI gives new reminders this zone

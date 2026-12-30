@@ -2,6 +2,7 @@ import { InlineKeyboard } from "grammy";
 import type { Context } from "grammy";
 
 import { accessOf } from "../access/context";
+import type { ComposeMessage } from "../db";
 import { promptCopy, t } from "../i18n";
 import { logError } from "../log";
 import type { HandlerDeps, PromptRouting, RunPipeline } from "./deps";
@@ -32,9 +33,8 @@ import {
   clearComposeMessages,
   getState,
   MAX_COMPOSE_MESSAGES,
-  startCompose,
 } from "./user-state";
-import type { ComposeMessage, UserState } from "./user-state";
+import type { UserState } from "./user-state";
 
 /** Download a voice note and transcribe it, echoing the text when allowed. */
 const transcribeVoiceForCompose = async (
@@ -269,7 +269,8 @@ export const registerComposeHandlers = (
       await ctx.reply(t().compose.already(state.composeMessages.length));
       return;
     }
-    startCompose(state);
+    // An empty draft has no rows yet, so it stays in memory.
+    state.composeMessages = [];
     const keyboard = new InlineKeyboard()
       .text(t().compose.send, `compose_send:${userId}`)
       .text(t().cancel, `compose_cancel:${userId}`);

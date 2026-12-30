@@ -6,7 +6,7 @@ import { accessOf } from "../access/context";
 import { isOwner } from "../access/tier";
 import { applySettings, getSetting, getWorkspace } from "../db/bridge";
 import { t } from "../i18n";
-import { noticeRoute, sendNotice, tgBestEffort } from "../telegram/bridge";
+import { sendNotice, tgBestEffort } from "../telegram/bridge";
 import type { Route } from "../telegram/route";
 import { routeOf } from "../telegram/route";
 import type { SendMessageOther } from "../telegram/telegram-bot";
@@ -20,9 +20,6 @@ import type { HandlerDeps } from "./deps";
  * working — the command writes the same setting.
  */
 
-/** A stored chat id, or the fallback when nothing usable is stored. */
-export { parseChatId } from "@workspace/db";
-
 /**
  * The workspace supergroup, if one has been set. It is the one group chat that
  * keeps full capability, so the access layer asks for it on every update: one
@@ -31,22 +28,6 @@ export { parseChatId } from "@workspace/db";
 export const workspaceChatId = async () => {
   const parsed = parseChatId(await getSetting("workspace_chat_id"), Number.NaN);
   return Number.isNaN(parsed) ? undefined : parsed;
-};
-
-/**
- * Where unprompted messages go: the workspace once the owner has set one — in
- * the topic they set it from — else their private chat, which has no topic.
- */
-export const notifyRoute = async (ownerId: number): Promise<Route> =>
-  (await noticeRoute({ kind: "notify", ownerId })) ?? {
-    chatId: ownerId,
-    threadId: null,
-  };
-
-/** Chat that unprompted notices go to: the workspace once set, else the owner. */
-export const notifyChatId = async (ownerId: number) => {
-  const route = await notifyRoute(ownerId);
-  return route.chatId;
 };
 
 /**

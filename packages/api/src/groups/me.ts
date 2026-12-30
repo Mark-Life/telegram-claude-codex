@@ -3,7 +3,6 @@ import { HttpApiEndpoint, HttpApiGroup, OpenApi } from "effect/http-api";
 import { ApiAuth } from "../middleware";
 import { PrincipalSchema } from "../principal";
 
-/** Who the key acts as. */
 export const MeGroup = HttpApiGroup.make("me")
   .add(
     HttpApiEndpoint.get("get", "/v1/me", {

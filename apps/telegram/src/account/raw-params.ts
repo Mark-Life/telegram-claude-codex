@@ -12,7 +12,7 @@ import type {
 } from "../telegram/telegram-account";
 import { badInput } from "./inputs";
 import type { BadInput } from "./inputs";
-import { parsePeer, peerLabel } from "./present";
+import { clip, parsePeer, peerLabel } from "./present";
 import { camel, isOptional } from "./raw-schema";
 import type { RawArgument, RawEntry, RawIndex } from "./raw-schema";
 
@@ -163,13 +163,10 @@ export const objectOf = (value: Json): JsonObject | undefined =>
     ? undefined
     : value;
 
-const quote = (value: Json) => {
-  const text = JSON.stringify(value);
-  return text.length > QUOTE_CHARS ? `${text.slice(0, QUOTE_CHARS)}…` : text;
-};
-
 const wrongType = (path: string, expected: string, value: Json) =>
-  badInput(`${path}: expected ${expected}, got ${quote(value)}.`);
+  badInput(
+    `${path}: expected ${expected}, got ${clip(JSON.stringify(value), QUOTE_CHARS)}.`
+  );
 
 /** A decimal string of a signed 64-bit value, from either JSON form. */
 const longOf = (value: Json): Option.Option<string> => {
@@ -750,19 +747,12 @@ const fitsKind = (kind: PeerKind, peer: Peer) => {
 const lookUpBare = (
   account: TelegramAccountHandle,
   marks: readonly number[]
-): Effect.Effect<Peer, BadInput | TelegramAccountError> => {
-  const [first, ...rest] = marks;
-  if (first === undefined) {
-    return Effect.fail(badInput("A bare id has no marked form."));
-  }
-  const found = account.use(
-    "getPeer",
-    async (client) => await client.getPeer(first)
+): Effect.Effect<Peer, TelegramAccountError> =>
+  Effect.firstSuccessOf(
+    marks.map((mark) =>
+      account.use("getPeer", async (client) => await client.getPeer(mark))
+    )
   );
-  return rest.length === 0
-    ? found
-    : found.pipe(Effect.catch(() => lookUpBare(account, rest)));
-};
 
 /**
  * The run's parameters checked against `entry`, as JSON to store: every

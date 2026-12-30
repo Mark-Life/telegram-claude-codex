@@ -308,9 +308,7 @@ const make = Effect.gen(function* make() {
     if (!active) {
       return false;
     }
-    yield* Effect.sync(() => {
-      fileReason(id, reason);
-    });
+    fileReason(id, reason);
     yield* Effect.forkDetach(FiberMap.remove(fibers, id));
     return true;
   });
@@ -343,6 +341,14 @@ const make = Effect.gen(function* make() {
     return true;
   });
 
+  /** The slots any user's run holds in one chat and topic, `light` ones aside. */
+  const routeSlots = (route: Omit<RunKey, "userId">) => {
+    const suffix = runKeyOf({ ...route, userId: 0 }).slice("0".length);
+    return [...owners.keys()].filter(
+      (id) => id.endsWith(suffix) && !lightSlots.has(id)
+    );
+  };
+
   /**
    * `stop` for every user's run in one chat and topic: a conversation's
    * provider belongs to the topic, so a switch there stops whoever is
@@ -353,14 +359,9 @@ const make = Effect.gen(function* make() {
     route: Omit<RunKey, "userId">,
     reason: InterruptReason
   ) {
-    const suffix = runKeyOf({ ...route, userId: 0 }).slice("0".length);
-    const ids = [...owners.keys()].filter(
-      (id) => id.endsWith(suffix) && !lightSlots.has(id)
-    );
+    const ids = routeSlots(route);
     for (const id of ids) {
-      yield* Effect.sync(() => {
-        fileReason(id, reason);
-      });
+      fileReason(id, reason);
       yield* Effect.forkDetach(FiberMap.remove(fibers, id));
     }
     return ids.length;
@@ -373,12 +374,7 @@ const make = Effect.gen(function* make() {
    * reason as there.
    */
   const routeBusy = (route: Omit<RunKey, "userId">) =>
-    Effect.sync(() => {
-      const suffix = runKeyOf({ ...route, userId: 0 }).slice("0".length);
-      return [...owners.keys()].some(
-        (id) => id.endsWith(suffix) && !lightSlots.has(id)
-      );
-    });
+    Effect.sync(() => routeSlots(route).length > 0);
 
   const has = (key: RunKey) => FiberMap.has(fibers, runKeyOf(key));
 
@@ -425,9 +421,7 @@ const make = Effect.gen(function* make() {
       inbox.waiting() ? [id] : []
     );
     for (const id of ids) {
-      yield* Effect.sync(() => {
-        fileReason(id, reason);
-      });
+      fileReason(id, reason);
       yield* Effect.forkDetach(FiberMap.remove(fibers, id));
     }
     return ids.length;
@@ -517,13 +511,11 @@ export class RunRegistry extends Context.Service<
   );
 }
 
-/** Effect accessors — the package surface in index.ts wraps these. */
 export const startRun = (spec: ProviderSpec, opts: RunOptions) =>
   Effect.flatMap(RunRegistry, (r) => r.start(spec, opts));
 export const stopRun = (key: RunKey, reason: InterruptReason) =>
   Effect.flatMap(RunRegistry, (r) => r.stop(key, reason));
 export const hasRun = (key: RunKey) =>
   Effect.flatMap(RunRegistry, (r) => r.has(key));
-export const stopAllRuns = Effect.flatMap(RunRegistry, (r) => r.stopAll);
 export const resizeRuns = (maxConcurrentRuns: number) =>
   Effect.flatMap(RunRegistry, (r) => r.resize(maxConcurrentRuns));

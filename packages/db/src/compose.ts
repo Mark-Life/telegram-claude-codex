@@ -40,7 +40,6 @@ const ComposeInsert = Schema.Struct({
   ...ComposeMessageSchema.fields,
   createdAt: Millis,
 });
-const CountRow = Schema.Struct({ n: Schema.Int });
 const IdRow = Schema.Struct({ id: RowId });
 
 const make = Effect.gen(function* makeComposeRepo() {
@@ -70,13 +69,6 @@ const make = Effect.gen(function* makeComposeRepo() {
           WHERE user_id = ${key.userId} AND thread_id IS ${key.threadId ?? null}
           ORDER BY seq`,
   });
-  const selectCount = SqlSchema.findOne({
-    Request: ComposeKeySchema,
-    Result: CountRow,
-    execute: (key) =>
-      sql`SELECT COUNT(*) AS n FROM compose
-          WHERE user_id = ${key.userId} AND thread_id IS ${key.threadId ?? null}`,
-  });
   const remove = SqlSchema.findAll({
     Request: ComposeKeySchema,
     Result: IdRow,
@@ -99,17 +91,6 @@ const make = Effect.gen(function* makeComposeRepo() {
     return yield* selectAll(key);
   }, persistence("ComposeRepo.list"));
 
-  /** How many messages the buffer holds. */
-  const count = Effect.fn("ComposeRepo.count")(function* count(
-    key: ComposeKey
-  ) {
-    const row = yield* selectCount(key).pipe(
-      // COUNT(*) always yields one row; none is the driver breaking its word.
-      Effect.catchTag("NoSuchElementError", Effect.die)
-    );
-    return row.n;
-  }, persistence("ComposeRepo.count"));
-
   /** Drop the whole buffer; returns how many messages were discarded. */
   const clear = Effect.fn("ComposeRepo.clear")(function* clear(
     key: ComposeKey
@@ -118,7 +99,7 @@ const make = Effect.gen(function* makeComposeRepo() {
     return discarded.length;
   }, persistence("ComposeRepo.clear"));
 
-  return { append, clear, count, list } as const;
+  return { append, clear, list } as const;
 });
 
 /**

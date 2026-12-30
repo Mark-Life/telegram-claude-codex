@@ -29,17 +29,6 @@ const typescriptVersionOutput =
   await $`bun info typescript@${TYPESCRIPT_MAJOR} version`.text();
 const typescriptVersion = typescriptVersionOutput.trim();
 
-/** Expand a shell command into one step per workspace. */
-const perWorkspace = (
-  label: string,
-  command: (workspace: string) => ReturnType<typeof $>
-) =>
-  WORKSPACES.map((workspace) => ({
-    command: () => command(workspace).cwd(workspace),
-    critical: true,
-    name: `${label}: ${workspace}`,
-  }));
-
 const steps = [
   {
     /**
@@ -57,7 +46,11 @@ const steps = [
     critical: true,
     name: "Bump root dependencies",
   },
-  ...perWorkspace("Bump dependencies", () => $`bun update --latest`),
+  ...WORKSPACES.map((workspace) => ({
+    command: () => $`bun update --latest`.cwd(workspace),
+    critical: true,
+    name: `Bump dependencies: ${workspace}`,
+  })),
   {
     command: () => $`bunx @next/codemod@latest upgrade`.cwd("apps/web"),
     critical: true,

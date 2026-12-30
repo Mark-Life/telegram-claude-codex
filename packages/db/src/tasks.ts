@@ -287,10 +287,6 @@ type Bind = number | string | null;
 export const isTaskType = (value: string): value is TaskType =>
   TASK_TYPES.some((type) => type === value);
 
-/** Narrow a stored run status; anything else reads as never run. */
-export const isTaskStatus = (value: string): value is TaskStatus =>
-  TASK_STATUSES.some((status) => status === value);
-
 /** SQLite has no boolean; a flag is stored as 0 or 1, and null clears it. */
 const flag = (value: boolean | null | undefined) =>
   value === undefined || value === null ? value : Number(value);

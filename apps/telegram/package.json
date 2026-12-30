@@ -21,7 +21,6 @@
     "@workspace/env": "workspace:*",
     "croner": "^10.0.1",
     "effect": "4.0.0",
-    "execa": "^9.6.1",
     "grammy": "^1.44.0",
     "qrcode": "1.5.4",
     "unpdf": "1.9.0"

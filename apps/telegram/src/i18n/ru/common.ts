@@ -72,7 +72,6 @@ export const common = {
         : `Меня зовут ${callName}. ${ready} ${answer}, обращайтесь ко мне по имени — ${callName}. Также можно упомянуть меня или ответить на моё сообщение.`;
     },
   },
-  /** The language's own name, as the settings menu shows it. */
   groupAccess: {
     confirm: "Включить",
     current: {

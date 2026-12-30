@@ -41,12 +41,6 @@ const detailSource = (error?: AgentError, message?: string) => {
     : undefined;
 };
 
-/** The error text to quote, or undefined when there is none. */
-export const errorDetail = (error?: AgentError, message?: string) => {
-  const source = detailSource(error, message);
-  return source === undefined ? undefined : firstLine(source);
-};
-
 /** A sentence followed by an error text quoted as plain text, when there is one. */
 export const withDetail = (sentence: string, message?: string) => {
   const line = message === undefined ? undefined : firstLine(message);
@@ -65,7 +59,8 @@ export const errorCopy = (error?: AgentError, message?: string) =>
 
 /** The error text as a markdown paragraph to append, or "". */
 export const errorDetailMarkdown = (error?: AgentError, message?: string) => {
-  const detail = errorDetail(error, message);
+  const source = detailSource(error, message);
+  const detail = source === undefined ? undefined : firstLine(source);
   return detail === undefined
     ? ""
     : `\n\n${t().errors.detail(`\`${detail.replaceAll("`", "'")}\``)}`;

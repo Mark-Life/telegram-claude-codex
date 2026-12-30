@@ -17,9 +17,10 @@ import { claudeIsolation, inertCommand, inertPrompt } from "./claude-sdk";
 import { nativeSetupOf } from "./native-setup";
 import { TASK_OWN_MCP } from "./provider-settings";
 import type { OwnerSettings } from "./provider-settings";
+import { MEMORY_FILE } from "./rules-prompt";
 import type { NativeRules } from "./rules-prompt";
 import { runEnv } from "./run-env";
-import { buildRunPrompt, MEMORY_FILE } from "./run-prompt";
+import { buildRunPrompt } from "./run-prompt";
 import type { PromptContext } from "./run-prompt";
 import { credentialViewPostures } from "./sandbox/host";
 import { claudeConfigDir } from "./state-roots";
@@ -52,7 +53,6 @@ export const CLAUDE_CAPABILITIES = {
   },
   sessionsInView: false,
   telegramAccount: true,
-  thinking: true,
 } satisfies ProviderCapabilities & ProviderWiring;
 
 /** Who started the child, for Anthropic's own client stats. */

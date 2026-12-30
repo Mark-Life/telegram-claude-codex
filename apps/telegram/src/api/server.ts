@@ -166,9 +166,6 @@ const apiLayer = (input: {
 const PortBusy = Schema.Struct({ code: Schema.Literal("EADDRINUSE") });
 const isPortBusyError = Schema.is(PortBusy);
 
-const isPortBusy = (cause: Cause.Cause<unknown>) =>
-  isPortBusyError(Cause.squash(cause));
-
 /**
  * The server did not start (a busy `API_PORT` above all): the log says why
  * and the owner gets one line in their private chat, best-effort. The bot
@@ -180,7 +177,7 @@ const reportNotStarted = (input: {
   port: number;
 }) =>
   Effect.gen(function* () {
-    const busy = isPortBusy(input.cause);
+    const busy = isPortBusyError(Cause.squash(input.cause));
     yield* Effect.logError(
       busy
         ? `HTTP API not started: port ${input.port} unavailable`
@@ -221,7 +218,7 @@ export const serveApi = Effect.fn("Api.serve")(function* (input: {
     api.value.publicUrl,
     () => `http://${API_HOST}:${port}`
   );
-  const started = yield* Layer.build(
+  yield* Layer.build(
     apiLayer({
       pendingWork: input.pendingWork,
       port,
@@ -230,17 +227,13 @@ export const serveApi = Effect.fn("Api.serve")(function* (input: {
       scheduler: input.scheduler,
     })
   ).pipe(
-    Effect.as(true),
+    Effect.andThen(
+      Effect.log(`HTTP API on ${API_HOST}:${port}, public at ${publicUrl}`)
+    ),
     Effect.catchCause((cause) =>
       Cause.hasInterruptsOnly(cause)
         ? Effect.interrupt
-        : reportNotStarted({ cause, ownerId: allowedUserId, port }).pipe(
-            Effect.as(false)
-          )
+        : reportNotStarted({ cause, ownerId: allowedUserId, port })
     )
   );
-  if (!started) {
-    return;
-  }
-  yield* Effect.log(`HTTP API on ${API_HOST}:${port}, public at ${publicUrl}`);
 });

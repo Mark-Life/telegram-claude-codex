@@ -63,6 +63,10 @@ export const primeOwner = async (ownerId: number) => {
 export const ownerPerson = (): RunPerson =>
   owner.id === undefined ? {} : personOf(owner.id);
 
+/** The tier as a run tells it apart. */
+export const runTierOf = (tier: Tier) =>
+  tier === "owner" || tier === "executor" ? tier : "other";
+
 /** The person a run works for, with the tier a run tells apart. */
 export const runUserOf = (input: {
   id: number;
@@ -74,10 +78,7 @@ export const runUserOf = (input: {
   return {
     id: input.id,
     name: seenAs.name,
-    tier:
-      input.tier === "owner" || input.tier === "executor"
-        ? input.tier
-        : "other",
+    tier: runTierOf(input.tier),
     username: seenAs.username ?? input.username,
   };
 };

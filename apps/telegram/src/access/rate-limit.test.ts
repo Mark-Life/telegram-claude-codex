@@ -82,12 +82,14 @@ describe("quotaRefusalText", () => {
     expect(
       quotaRefusalText({
         scope: "user",
+        surface: "group",
         userLimit: GROUP_RUNS_PER_USER_PER_DAY,
       })
     ).toContain(String(GROUP_RUNS_PER_USER_PER_DAY));
     expect(
       quotaRefusalText({
         scope: "global",
+        surface: "group",
         userLimit: GROUP_RUNS_PER_USER_PER_DAY,
       })
     ).toContain("лимит");

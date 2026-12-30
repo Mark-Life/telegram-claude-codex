@@ -258,7 +258,7 @@ const agentLines = (
   const shown = new Set(
     BY_RANK.flatMap((status) =>
       nodes.filter((node) => node.status === status)
-    ).slice(0, Math.max(0, budget.left))
+    ).slice(0, budget.left)
   );
   budget.left -= shown.size;
   const lines: string[] = [];
@@ -391,9 +391,7 @@ const workflowLines = (
       );
     }
   }
-  if (unwaved.length > 0) {
-    lines.push(...agentLines(board, unwaved, now, budget, 1));
-  }
+  lines.push(...agentLines(board, unwaved, now, budget, 1));
   return lines;
 };
 

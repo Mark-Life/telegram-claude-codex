@@ -108,7 +108,8 @@ const runCompaction = async (
     client,
     options.opts ?? OPTS,
     options.signal ?? new AbortController().signal,
-    () => options.preTokens
+    () => options.preTokens,
+    { mcpServers: undefined, ownerSettings: {} }
   );
 
 describe("codex compaction", () => {
