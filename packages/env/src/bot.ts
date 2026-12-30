@@ -307,6 +307,11 @@ const load = Effect.gen(function* load() {
   const maxConcurrentRuns = yield* Config.Int("MAX_CONCURRENT_RUNS").pipe(
     Config.withDefault(MAX_CONCURRENT_RUNS_DEFAULT)
   );
+  if (maxConcurrentRuns < 1) {
+    return yield* Effect.die(
+      `MAX_CONCURRENT_RUNS must be at least 1, got ${maxConcurrentRuns}`
+    );
+  }
   const maxBackgroundRuns = yield* Config.Int("MAX_BACKGROUND_RUNS").pipe(
     Config.withDefault(MAX_BACKGROUND_RUNS_DEFAULT)
   );
