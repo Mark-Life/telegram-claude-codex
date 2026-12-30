@@ -14,7 +14,7 @@ add    --title <t> --cron '<m h dom mon dow>' --tz <IANA zone> --type <prompt|sc
        [--provider <codex|claude|pi>] [--model <luna|terra|sol|astra>] [--effort <low|medium|high|xhigh>]
        [--session <fresh|own|route>]
 update --id <id> [--title <t>] [--cron <c>] [--tz <z>] [--type <prompt|script>] [--payload <p>] [--project <dir>]
-       [--chat <id|none>] [--thread <id|none>] [--enabled <true|false>] [--raw <true|false>]
+       [--chat <id|none>] [--thread <id|none>] [--enabled <true|false>] [--raw [true|false]]
        [--provider <p|auto>] [--model <tier|auto>] [--effort <level|auto>]
        [--session <fresh|own|route>] [--reset-session]
 delete --id <id>

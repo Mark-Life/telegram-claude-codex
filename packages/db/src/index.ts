@@ -173,6 +173,7 @@ export {
   isTaskSessionMode,
   isTaskStatus,
   isTaskType,
+  parseTaskFlag,
   TASK_AUTHOR_ENV,
   TASK_AUTHOR_ID_ENV,
   TASK_AUTHORS,

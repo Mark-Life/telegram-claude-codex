@@ -2,6 +2,7 @@ import { oneTurnThreadOptions, turnOn } from "./codex-turns";
 import type { OneTurnClient } from "./codex-turns";
 import { getProvider } from "./registry";
 import type { HelperPick, HelperTurn } from "./types";
+import { untilAborted } from "./until-aborted";
 
 /**
  * One cheap pass that turns a script task's raw output into something worth
@@ -14,6 +15,9 @@ import type { HelperPick, HelperTurn } from "./types";
 
 /** Input is truncated to this, so a runaway result cannot become a long turn. */
 export const MAX_FORMAT_INPUT = 8000;
+
+/** Longer than the judge's: the input is long and the owner may set a depth. */
+export const FORMAT_TIMEOUT_MS = 120_000;
 
 /** What the pass needs: the raw result and what produced it. */
 export interface FormatArgs {
@@ -56,11 +60,17 @@ const formatOn = async (turn: HelperTurn, args: FormatArgs) => {
   let text = "";
   if (args.result.trim().length > 0) {
     try {
-      const answer = await turn({
-        effort: "low",
-        prompt: buildFormatPrompt(args),
-        workingDirectory: args.workingDirectory,
-      });
+      const signal = AbortSignal.timeout(FORMAT_TIMEOUT_MS);
+      // Not every provider's turn settles on abort, so the wait ends here.
+      const answer = await untilAborted(
+        signal,
+        turn({
+          effort: "low",
+          prompt: buildFormatPrompt(args),
+          signal,
+          workingDirectory: args.workingDirectory,
+        })
+      );
       text = answer.trim();
     } catch {
       // A formatter that cannot answer must not swallow the result.

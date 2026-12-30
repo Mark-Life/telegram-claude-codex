@@ -36,6 +36,7 @@ import { MarkRead } from "./mark-read";
 import {
   boundedLimit,
   fitList,
+  fitUnread,
   MAX_IDS,
   presentDialog,
   presentFolder,
@@ -932,7 +933,7 @@ const make = Effect.gen(function* make() {
       });
       return {
         peerId: peer.id,
-        value: fitList([one], (chats) => ({ chats })),
+        value: fitUnread([one]),
       };
     }
     const pending = yield* account.use("iterDialogs", async (client) => {
@@ -964,7 +965,7 @@ const make = Effect.gen(function* make() {
         }),
       { concurrency: MENTION_CONCURRENCY }
     );
-    return { peerId: null, value: fitList(chats, (kept) => ({ chats: kept })) };
+    return { peerId: null, value: fitUnread(chats) };
   });
 
   /**
