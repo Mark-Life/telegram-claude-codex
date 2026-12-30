@@ -15,6 +15,7 @@ import { SettingsRepo } from "./settings";
 
 const ISO_INSTANT_RE = /(?:Z|[+-]\d{2}:\d{2})$/u;
 const DATE_RE = /^(?<year>\d{4})-(?<month>\d{2})-(?<day>\d{2})$/u;
+const LEADING_DATE_RE = /^\d{4}-\d{2}-\d{2}/u;
 const DAY_MS = 86_400_000;
 const HOUR_MS = 3_600_000;
 const MINUTE_MS = 60_000;
@@ -67,24 +68,6 @@ export type ReminderDue =
   | { readonly at: number; readonly kind: "instant" }
   | { readonly kind: "iso"; readonly text: string };
 
-/** A due time in epoch milliseconds. */
-export const parseInstant = (
-  due: ReminderDue
-): Effect.Effect<number, ReminderRefused> => {
-  if (due.kind === "instant") {
-    return Number.isFinite(due.at)
-      ? Effect.succeed(due.at)
-      : refused("badInstant", String(due.at));
-  }
-  if (!ISO_INSTANT_RE.test(due.text)) {
-    return refused("instantNeedsOffset", due.text);
-  }
-  const value = Date.parse(due.text);
-  return Number.isFinite(value)
-    ? Effect.succeed(value)
-    : refused("badInstant", due.text);
-};
-
 /** A zone this runtime knows, or `badZone`. */
 export const checkZone = (
   zone: string
@@ -118,7 +101,7 @@ const localDateParts = (at: number, timezone: string): DateParts => {
 const dateKey = (parts: DateParts) =>
   `${String(parts.year).padStart(YEAR_PAD, "0")}-${String(parts.month).padStart(DATE_PAD, "0")}-${String(parts.day).padStart(DATE_PAD, "0")}`;
 
-const parseDate = (raw: string) => {
+const parseDate = (raw: string): Effect.Effect<DateParts, ReminderRefused> => {
   const groups = DATE_RE.exec(raw)?.groups;
   if (groups === undefined) {
     return refused("badDate", raw);
@@ -134,6 +117,34 @@ const parseDate = (raw: string) => {
     check.getUTCDate() === parts.day
     ? Effect.succeed(parts)
     : refused("badDate", raw);
+};
+
+/** A due time in epoch milliseconds. */
+export const parseInstant = (
+  due: ReminderDue
+): Effect.Effect<number, ReminderRefused> => {
+  if (due.kind === "instant") {
+    return Number.isFinite(due.at)
+      ? Effect.succeed(due.at)
+      : refused("badInstant", String(due.at));
+  }
+  if (!ISO_INSTANT_RE.test(due.text)) {
+    return refused("instantNeedsOffset", due.text);
+  }
+  const value = Date.parse(due.text);
+  if (!Number.isFinite(value)) {
+    return refused("badInstant", due.text);
+  }
+  const date = LEADING_DATE_RE.exec(due.text)?.[0];
+  // `Date.parse` rolls 30 February over into March.
+  return date === undefined
+    ? Effect.succeed(value)
+    : parseDate(date).pipe(
+        Effect.matchEffect({
+          onFailure: () => refused("badInstant", due.text),
+          onSuccess: () => Effect.succeed(value),
+        })
+      );
 };
 
 const shiftDate = Effect.fn(function* shiftDate(raw: string, days: number) {

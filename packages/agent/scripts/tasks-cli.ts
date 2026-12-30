@@ -61,7 +61,7 @@ const USAGE = [
   "--chat none clears the chat and topic; --thread none clears only the topic.",
   `A prompt task runs on its writer's /settings defaults. --provider (${PROVIDER_IDS.join(", ")}), --model (${MODEL_TIERS.join(", ")}) and --effort (${ROUTED_EFFORTS.join(", ")}) set its own; auto follows the defaults again.`,
   "--session own keeps one conversation of the task's own across fires; --session route runs each fire in the conversation of --chat (and --thread), which must be the writer's own private chat or the workspace. --reset-session starts a kept conversation over.",
-  "On a script task a mode makes it a gate: its output becomes the model's instruction and the model's answer the report. --session fresh on a gated script needs a --payload that works without taskState.",
+  "On a script task a mode makes it a gate: the prompt it returns becomes the model's instruction and the model's answer the report. --session fresh on a gated script needs a --payload that works without taskState.",
   "  tasks-cli.ts delete --id <id>",
 ].join("\n");
 
@@ -77,12 +77,13 @@ const readId = idFlag("--id must be a task id");
 
 /** An optional safe integer route id; none when the flag is absent. */
 const readRouteId = (argv: readonly string[], flag: string) => {
-  const raw = readFlag(argv, flag);
-  if (raw === undefined) {
+  if (!hasFlag(argv, flag)) {
     return Effect.succeedNone;
   }
+  // `Number` reads a blank as 0.
+  const raw = readFlag(argv, flag)?.trim() ?? "";
   const parsed = Number(raw);
-  return Number.isSafeInteger(parsed)
+  return raw.length > 0 && Number.isSafeInteger(parsed)
     ? Effect.succeedSome(parsed)
     : refuse(`${flag} must be a safe integer`);
 };

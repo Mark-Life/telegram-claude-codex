@@ -117,6 +117,8 @@ const UpdateFactArgs = Schema.Struct({
 });
 const DeleteFactArgs = Schema.Struct({ fact_id: Schema.Number });
 
+const BLANK_FACT = "kind and content must not be blank";
+
 const canTouchFact = async (factId: number) => {
   const fact = await memory((repo) => repo.getFact(factId));
   if (Option.isNone(fact)) {
@@ -176,7 +178,7 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
         const content = input.content.trim();
         const kind = input.kind.trim();
         if (content.length === 0 || kind.length === 0) {
-          throw new Error("kind and content must not be blank");
+          throw new Error(BLANK_FACT);
         }
         const fact = {
           chatId,
@@ -197,6 +199,9 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
           id: input.fact_id,
           kind: input.kind?.trim(),
         };
+        if (patch.content === "" || patch.kind === "") {
+          throw new Error(BLANK_FACT);
+        }
         const updated = await memory((repo) => repo.updateFact(patch));
         return jsonResult(Option.getOrUndefined(updated));
       }

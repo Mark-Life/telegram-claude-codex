@@ -309,35 +309,29 @@ const fireScript = async (task: TaskEntry, deps: RunnerDeps) => {
 };
 
 /**
- * The object a gated script may return: a prompt for the model (null for
- * none), a state for its next fire, or both. Any other value is no such
- * object.
+ * The object a gated script may return: a prompt for the model, a state for
+ * its next fire, or both.
  */
 const GateReturn = Schema.Struct({
-  prompt: Schema.optionalKey(Schema.NullOr(Schema.String)),
+  prompt: Schema.optionalKey(Schema.Unknown),
   state: Schema.optionalKey(Schema.Unknown),
 });
 
 const decodeGateReturn = Schema.decodeUnknownOption(GateReturn);
 
-/** Any returned object, to tell one with no keys. */
-const decodeAnyObject = Schema.decodeUnknownOption(
-  Schema.Record(Schema.String, Schema.Unknown)
-);
-
 const isString = Schema.is(Schema.String);
 
-/** What Executor echoes for a script that returned `null` or `{}`. */
+/** `prompt` values that ask for nothing, as `changed && text` leaves them. */
+const NO_PROMPT = new Set<unknown>([undefined, null, false, 0, ""]);
+
+/** Returned text that asks for nothing: an empty result written as JSON. */
 const NOTHING_ECHOED = new Set(["{}", "null"]);
 
 /**
  * What a gated script's run handed back: the state to keep and the prompt
- * for the model, read from `structured` before `text`, because Executor may
- * echo a returned object into `text` too. A `{state}` object without a
- * `prompt`, or with a null one, asks for no run, and so do `null` and an
- * object with no keys (JSON drops a `prompt: undefined`). Any other
- * structured value is the prompt when there is no text: a string as it is,
- * anything else as JSON.
+ * for the model. Only a `prompt` field or a returned string asks for a run.
+ * Any other value is data: Executor echoes it into `text` as JSON, so `text`
+ * counts only when there is no structured value.
  */
 const gateOf = (outcome: Extract<ExecutionOutcome, { kind: "ok" }>) => {
   const { structured } = outcome;
@@ -345,32 +339,15 @@ const gateOf = (outcome: Extract<ExecutionOutcome, { kind: "ok" }>) => {
   const state =
     returned?.state === undefined ? undefined : JSON.stringify(returned.state);
   const asked = returned?.prompt;
-  if (asked !== undefined && asked !== null) {
-    return { prompt: asked.trim(), state };
+  if (!NO_PROMPT.has(asked)) {
+    return {
+      prompt: isString(asked) ? asked.trim() : JSON.stringify(asked),
+      state,
+    };
   }
-  // JSON drops a `prompt: undefined`, which leaves an object with no keys.
-  const nothing =
-    structured === null ||
-    Option.exists(
-      decodeAnyObject(structured),
-      (object) => Object.keys(object).length === 0
-    );
-  const text = outcome.text.trim();
-  if (
-    state !== undefined ||
-    asked === null ||
-    nothing ||
-    NOTHING_ECHOED.has(text)
-  ) {
-    return { prompt: "", state };
-  }
-  if (text.length > 0 || structured === undefined) {
-    return { prompt: text, state };
-  }
-  const prompt = isString(structured)
-    ? structured.trim()
-    : JSON.stringify(structured);
-  return { prompt, state };
+  const data = structured !== undefined && !isString(structured);
+  const said = data ? "" : outcome.text.trim();
+  return { prompt: NOTHING_ECHOED.has(said) ? "" : said, state };
 };
 
 /**
@@ -378,7 +355,7 @@ const gateOf = (outcome: Extract<ExecutionOutcome, { kind: "ok" }>) => {
  * with no model, and only when it hands back a prompt does the model run on
  * it, in the task's own session or its chat's. Its output is never
  * prettified or sent as it is: the run's answer is the report. Empty output,
- * `SKIP_OUTPUT` or a state with no prompt is a quiet, successful fire.
+ * `SKIP_OUTPUT` or data with no prompt is a quiet, successful fire.
  */
 const fireGated = async (
   task: TaskEntry,
