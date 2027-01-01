@@ -40,8 +40,8 @@ The bot silently leaves any group where the owner is not a member. By default ev
 
 **Recording.** The bot stores group messages with their files: photos, documents, GIFs, videos, video notes, audio and voice notes. It downloads a file only when it answers:
 
-- the message that carries the file, or a message that replies to it;
-- a question from the same person, in the same chat and topic, within 10 minutes. It has no file of its own and replies to no file. It takes up to 10 of their files sent since the bot last answered there.
+- the message that carries the file, or a message that replies to it. A reply to one photo of an album brings the whole album;
+- a question from the same person, in the same chat and topic, within 10 minutes. It has no file of its own and replies to no file. It takes up to 10 of their files that no run has received yet, even ones sent while the bot was answering.
 
 A bare GIF, video or video note is only recorded, never answered. A file over Telegram's 20 MB download limit is not fetched. Files go to `.data/groups/<chat id>` and are kept 7 days.
 

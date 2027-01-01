@@ -121,6 +121,10 @@ const recordCurrentGroupMessage = async (
   if (replyToMessageId !== undefined) {
     metadata.replyToMessageId = replyToMessageId;
   }
+  const albumId = ctx.message?.media_group_id;
+  if (albumId !== undefined) {
+    metadata.albumId = albumId;
+  }
   const senderUsername = ctx.from?.username;
   if (senderUsername !== undefined) {
     metadata.senderUsername = senderUsername;

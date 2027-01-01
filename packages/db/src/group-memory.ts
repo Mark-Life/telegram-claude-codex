@@ -8,12 +8,16 @@ import {
   FILE_COLUMN_KEYS,
   FileColumns,
   GroupMemoryFileSchema,
+  albumFilesWith,
+  giveFilesWith,
   recentFilesWith,
   withFile,
 } from "./group-memory-files";
 import { Millis, OptionalFromNull, RowId } from "./schema";
 
 const MessageFields = {
+  /** Telegram's `media_group_id`, shared by every item of one album. */
+  albumId: OptionalFromNull(Schema.String),
   chatId: Schema.Int,
   createdAt: Millis,
   from: Schema.String,
@@ -68,6 +72,7 @@ const MessageRecord = Schema.Struct({
 }).pipe(
   Schema.encodeKeys({
     ...FILE_COLUMN_KEYS,
+    albumId: "album_id",
     chatId: "chat_id",
     createdAt: "created_at",
     from: "sender_name",
@@ -136,7 +141,7 @@ const make = Effect.gen(function* makeGroupMemoryRepo() {
      gm.thread_id, gm.sender_id, gm.sender_username,
      COALESCE(gm.sent_at, gm.created_at) AS sent_at,
      gm.reply_to_message_id, gm.message_kind, gm.file_id, gm.file_kind,
-     gm.file_name, gm.file_mime_type, gm.file_size`
+     gm.file_name, gm.file_mime_type, gm.file_size, gm.album_id`
   );
   const factColumns = sql.literal(
     `id, chat_id, kind, content, created_by_user_id,
@@ -231,14 +236,15 @@ const make = Effect.gen(function* makeGroupMemoryRepo() {
     yield* sql`INSERT INTO group_messages
         (chat_id, message_id, sender_name, text, created_at, thread_id,
          sender_id, sender_username, sent_at, reply_to_message_id, message_kind,
-         file_id, file_kind, file_name, file_mime_type, file_size)
+         file_id, file_kind, file_name, file_mime_type, file_size, album_id)
       VALUES (${message.chatId}, ${message.messageId}, ${message.from},
         ${message.text}, ${message.createdAt}, ${message.threadId ?? null},
         ${message.senderId ?? null}, ${message.senderUsername ?? null},
         ${message.sentAt ?? message.createdAt},
         ${message.replyToMessageId ?? null}, ${message.kind ?? "text"},
         ${file?.fileId ?? null}, ${file?.kind ?? null}, ${file?.filename ?? null},
-        ${file?.mimeType ?? null}, ${file?.fileSize ?? null})
+        ${file?.mimeType ?? null}, ${file?.fileSize ?? null},
+        ${message.albumId ?? null})
       ON CONFLICT(chat_id, message_id) DO UPDATE SET
         sender_name = excluded.sender_name,
         text = excluded.text,
@@ -252,7 +258,8 @@ const make = Effect.gen(function* makeGroupMemoryRepo() {
         file_kind = excluded.file_kind,
         file_name = excluded.file_name,
         file_mime_type = excluded.file_mime_type,
-        file_size = excluded.file_size`;
+        file_size = excluded.file_size,
+        album_id = excluded.album_id`;
   }, persistence("GroupMemoryRepo.record"));
 
   /** The newest `limit` messages of one chat, oldest first. */
@@ -359,13 +366,17 @@ const make = Effect.gen(function* makeGroupMemoryRepo() {
     persistence("GroupMemoryRepo.messageSpan")
   );
 
+  const albumFiles = albumFilesWith(sql);
+  const giveFiles = giveFilesWith(sql);
   const recentFiles = recentFilesWith(sql);
 
   return {
     addFact,
+    albumFiles,
     chatMessages,
     deleteFact,
     getFact,
+    giveFiles,
     list,
     listFacts,
     listKnownChatIds,

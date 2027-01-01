@@ -1,6 +1,7 @@
 import { accessOf } from "../access/context";
 import type { BotContext } from "../access/context";
-import { listRecentGroupFiles } from "../db/bridge";
+import type { GroupMessageFile } from "../db";
+import { giveGroupFiles, listRecentGroupFiles } from "../db/bridge";
 import { logError } from "../log";
 import { threadIdOf } from "../telegram/route";
 import type { HandlerDeps } from "./deps";
@@ -8,10 +9,11 @@ import { groupFileOf, groupFilesPrompt } from "./group-uploads";
 import type { FilesPrompt, GroupUpload } from "./group-uploads";
 
 /**
- * Screenshots sent with no words, then a question in a message of its own:
+ * Screenshots sent with no mention, then a question in a message of its own:
  * the answer to that question reaches back for them. Only the sender's own
- * files, in the same chat and topic, sent after the bot last answered there
- * and at most `RECENT_FILES_WINDOW_MS` before the question.
+ * files, in the same chat and topic, sent at most `RECENT_FILES_WINDOW_MS`
+ * before the question and not given to a run yet. The bot's own answers do
+ * not matter: an album sent while it was answering still counts.
  */
 
 const SECOND_MS = 1000;
@@ -40,6 +42,33 @@ export const reachesForRecentFiles = (input: {
   input.upload === undefined &&
   (input.replied === undefined || groupFileOf(input.replied) === undefined);
 
+/** Earlier files as the run reads them, and which ones they are. */
+export interface RecentFiles extends FilesPrompt {
+  files: readonly GroupMessageFile[];
+}
+
+/**
+ * Keep files a run received out of later look-backs. A failed write only
+ * means they may be attached once more, so the answer goes on.
+ */
+export const markFilesGiven = async (
+  ctx: BotContext,
+  files: readonly GroupMessageFile[]
+) => {
+  const chatId = ctx.chat?.id;
+  if (chatId === undefined || files.length === 0) {
+    return;
+  }
+  try {
+    await giveGroupFiles({
+      chatId,
+      messageIds: files.map((file) => file.messageId),
+    });
+  } catch (error) {
+    logError("Given group files error", error);
+  }
+};
+
 /**
  * The files the sender of an answered group message posted just before it,
  * as the run reads them, through the same download path as files sent with
@@ -49,10 +78,10 @@ export const reachesForRecentFiles = (input: {
  * and goes without them.
  */
 export const recentFilesRequest = async (
-  deps: Pick<HandlerDeps, "botId" | "projectsDir" | "token">,
+  deps: Pick<HandlerDeps, "projectsDir" | "token">,
   ctx: BotContext,
   input: { spent: number; upload?: GroupUpload }
-): Promise<FilesPrompt | undefined> => {
+): Promise<RecentFiles | undefined> => {
   const message = ctx.msg;
   const chatId = ctx.chat?.id;
   const senderId = ctx.from?.id;
@@ -70,7 +99,6 @@ export const recentFilesRequest = async (
   }
   try {
     const files = await listRecentGroupFiles({
-      botId: deps.botId,
       chatId,
       limit: RECENT_FILES_MAX,
       messageId: message.message_id,
@@ -83,6 +111,7 @@ export const recentFilesRequest = async (
     }
     const attached = await groupFilesPrompt(deps, ctx, files, input.spent);
     return {
+      files,
       images: attached.images,
       text: `${RECENT_FILES_HEADER}\n${attached.text}`,
     };

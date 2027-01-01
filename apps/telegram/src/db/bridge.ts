@@ -30,6 +30,8 @@ import type {
   GroupChatSeen,
   GroupEntry,
   GroupMemoryMessage,
+  GroupAlbumQuery,
+  GroupFilesGiven,
   GroupRecentFilesQuery,
   PersistenceError,
   PreviousReason,
@@ -353,6 +355,15 @@ export const recordGroupMemory = async (message: GroupMemoryMessage) => {
 /** The files a sender sent just before addressing the bot, oldest first. */
 export const listRecentGroupFiles = async (query: GroupRecentFilesQuery) =>
   await runDb(GroupMemoryRepo.use((repo) => repo.recentFiles(query)));
+
+/** Every recorded file of one album, in order. */
+export const listGroupAlbumFiles = async (query: GroupAlbumQuery) =>
+  await runDb(GroupMemoryRepo.use((repo) => repo.albumFiles(query)));
+
+/** Note that a run received these messages' files. */
+export const giveGroupFiles = async (given: GroupFilesGiven) => {
+  await runDb(GroupMemoryRepo.use((repo) => repo.giveFiles(given)));
+};
 
 /** Oldest-first group messages, bounded for prompt construction. */
 export const listGroupMemory = async (chatId: number, limit: number) =>

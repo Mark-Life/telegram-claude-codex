@@ -22,6 +22,7 @@ import { apiRuns } from "./steps/20261021-api-runs";
 import { groupMessageFiles } from "./steps/20261208-group-message-files";
 import { groupAccess } from "./steps/20261211-group-access";
 import { chatPosts } from "./steps/20261224-chat-posts";
+import { groupFileDelivery } from "./steps/20270101-group-file-delivery";
 
 /**
  * The old runner's one tolerance, kept exactly: an `ALTER TABLE … ADD COLUMN`
@@ -85,6 +86,7 @@ const UPSTREAM_MIGRATIONS: readonly Migration[] = [
   groupMessageFiles,
   groupAccess,
   chatPosts,
+  groupFileDelivery,
 ];
 
 /** Every list the runner merges; `planMigrations` gives the run order. */

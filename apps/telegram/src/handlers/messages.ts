@@ -2,7 +2,6 @@ import { TranscriptionOff } from "@workspace/agent/transcribe";
 import type { RunAudio, RunImage } from "@workspace/agent/types";
 import { Effect } from "effect";
 import type { Context } from "grammy";
-import type { Message } from "grammy/types";
 
 import { accessOf } from "../access/context";
 import type { BotContext } from "../access/context";
@@ -31,7 +30,9 @@ import { TranscribeService } from "../transcribe";
 import type { HandlerDeps, PromptRouting, RunPipeline } from "./deps";
 import { createForwardBursts } from "./forward-burst";
 import { recordInGroup, shouldAnswerInGroup } from "./group";
-import { recentFilesRequest } from "./group-recent-files";
+import { markFilesGiven, recentFilesRequest } from "./group-recent-files";
+import { groupRepliedFiles } from "./group-replied-files";
+import type { RepliedFiles } from "./group-replied-files";
 import {
   createGroupAlbums,
   groupFileOf,
@@ -62,12 +63,7 @@ import {
 } from "./turn-blocks";
 import {
   assertWithinUploadCap,
-  canOpenFiles,
   describeSavedUpload,
-  inlineImage,
-  inlineTypeOf,
-  saveUploadedFile,
-  withinDownloadCap,
   saveRepliedAttachment,
   uploadTooLargeText,
   UploadTooLargeError,
@@ -293,11 +289,7 @@ const recordedFilesOf = (ctx: BotContext, upload?: GroupUpload) => {
   return own === undefined ? [] : [own];
 };
 
-/** What a run reads for a replied image it sees inline. */
-const INLINE_REPLIED_IMAGE = "[Its image is attached to this message]";
-
-/** What a run reads for a replied file this conversation cannot open. */
-const UNOPENABLE_REPLIED_FILE = "[An attachment this conversation cannot open]";
+const NO_REPLIED_FILES: RepliedFiles = { files: [], images: [] };
 
 type GroupChatOf = Exclude<
   NonNullable<BotContext["chat"]>,
@@ -345,59 +337,27 @@ export const registerMessageHandlers = (
     const file = await ctx.getFile();
     return await downloadTelegramFile(token, file.file_path);
   };
-  /**
-   * A group message's replied file, as the run reads it. The answer is
-   * already charged, so a file too large to fetch, or one whose download
-   * fails, becomes a note rather than an error.
-   */
-  const groupRepliedFile = async (
-    ctx: BotContext,
-    replied: NonNullable<Message["reply_to_message"]>
-  ): Promise<{ image?: RunImage; text?: string }> => {
-    const file = groupFileOf(replied);
-    if (file === undefined) {
-      return {};
-    }
-    const unopenable = { text: UNOPENABLE_REPLIED_FILE };
-    if (!withinDownloadCap(file.fileSize)) {
-      return unopenable;
-    }
-    try {
-      if (await canOpenFiles(ctx)) {
-        const saved = await saveUploadedFile(deps, { ctx, ...file });
-        return { text: describeSavedUpload(saved) };
-      }
-      const mimeType = inlineTypeOf(file);
-      const image =
-        mimeType === undefined
-          ? undefined
-          : await inlineImage(deps, { ctx, ...file, mimeType });
-      return image === undefined
-        ? unopenable
-        : { image, text: INLINE_REPLIED_IMAGE };
-    } catch (error) {
-      logError("Reply attachment download error", error);
-      return unopenable;
-    }
-  };
 
   /**
    * The file a message replies to, as the run reads it: saved and described
-   * when this conversation can open files. In a group, where the run could
-   * otherwise promise to look at it, an image inline when it cannot, and a
-   * note that it cannot for anything else.
+   * when this conversation can open files. In a group, its whole album, and
+   * when it cannot open files, images inline and a note for anything else.
    */
   const repliedAttachmentOf = async (
     ctx: BotContext
-  ): Promise<{ image?: RunImage; text?: string }> => {
+  ): Promise<RepliedFiles> => {
     const replied = ctx.message?.reply_to_message;
     if (accessOf(ctx).surface === "group") {
-      return replied === undefined ? {} : await groupRepliedFile(ctx, replied);
+      return replied === undefined
+        ? NO_REPLIED_FILES
+        : await groupRepliedFiles(deps, ctx, replied);
     }
     const hasFile =
       replied?.photo !== undefined || replied?.document !== undefined;
     const saved = hasFile ? await saveRepliedAttachment(deps, ctx) : undefined;
-    return saved === undefined ? {} : { text: describeSavedUpload(saved) };
+    return saved === undefined
+      ? NO_REPLIED_FILES
+      : { ...NO_REPLIED_FILES, text: describeSavedUpload(saved) };
   };
 
   /**
@@ -472,12 +432,12 @@ export const registerMessageHandlers = (
     let repliedAttachment: string | undefined;
     let request = text;
     const images: RunImage[] = [];
+    const given: GroupMessageFile[] = [...recordedFilesOf(ctx, upload)];
     try {
       const replied = await repliedAttachmentOf(ctx);
       repliedAttachment = replied.text;
-      if (replied.image !== undefined) {
-        images.push(replied.image);
-      }
+      images.push(...replied.images);
+      given.push(...replied.files);
     } catch (error) {
       logError("Reply attachment download error", error);
       await ctx.reply(
@@ -507,6 +467,10 @@ export const registerMessageHandlers = (
     if (recent !== undefined) {
       request = `${request}\n\n${recent.text}`;
       images.push(...recent.images);
+      given.push(...recent.files);
+    }
+    if (accessOf(ctx).surface === "group") {
+      await markFilesGiven(ctx, given);
     }
     const prompt = buildPromptWithReplyContext(
       ctx,

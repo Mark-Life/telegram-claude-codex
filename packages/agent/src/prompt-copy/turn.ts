@@ -38,6 +38,8 @@ const en = {
   group: {
     chat: "Chat",
     facts: "Saved facts:",
+    fileMarks:
+      "A mark like [photo] is a file sent here; the mark alone does not show it to you. You can view photos that are attached to a request. If you need one you were not given, do not say you cannot read images: ask the person to reply to that photo and mention you, or to send it again with a mention.",
     kept: (shown: number, count: number, since: string) =>
       ` (newest ${shown} of ${count} since ${since})`,
     links: "Links",
@@ -111,6 +113,8 @@ const ru: TurnCopy = {
   group: {
     chat: "Чат",
     facts: "Сохранённые факты:",
+    fileMarks:
+      "Пометка вроде [photo] — это присланный сюда файл; сама пометка его не показывает. Фото, приложенные к запросу, ты видишь. Если нужно фото, которого тебе не дали, не говори, что не умеешь читать изображения: попроси ответить на это фото с упоминанием тебя или прислать его ещё раз с упоминанием.",
     kept: (shown: number, count: number, since: string) =>
       ` (новые ${shown} из ${count} с ${since})`,
     links: "Ссылки",
