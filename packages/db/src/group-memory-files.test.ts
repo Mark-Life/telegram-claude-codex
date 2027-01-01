@@ -41,7 +41,6 @@ const message = (
 const query = (
   fields: Partial<GroupRecentFilesQuery> = {}
 ): GroupRecentFilesQuery => ({
-  botId: BOT,
   chatId: CHAT,
   limit: 10,
   messageId: 100,
@@ -165,13 +164,13 @@ describe("group message files", () => {
     expect(picked).toEqual([2]);
   });
 
-  test("keeps only files sent after the bot's last answer", async () => {
+  test("keeps files sent before the bot's last answer", async () => {
     const picked = await pick([
       message(1, { file: photo(1) }),
       message(2, { from: "Bot", senderId: BOT, text: "answer" }),
       message(3, { file: photo(3) }),
     ]);
-    expect(picked).toEqual([3]);
+    expect(picked).toEqual([1, 3]);
   });
 
   test("ignores the addressed message and anything after it", async () => {
@@ -190,7 +189,7 @@ describe("group message files", () => {
       message(4, { from: "Bot", senderId: BOT, text: "answer", threadId: 8 }),
     ];
     expect(await pick(messages, { threadId: 7 })).toEqual([2]);
-    expect(await pick(messages, { threadId: 8 })).toEqual([]);
+    expect(await pick(messages, { threadId: 8 })).toEqual([3]);
     expect(await pick(messages)).toEqual([1]);
   });
 

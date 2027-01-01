@@ -70,8 +70,7 @@ import { currentRenderPolicy } from "./verbosity";
 
 /**
  * Keep the bot's own answer in a group's memory, so a later question in that
- * chat can be answered from what was already said. It carries the bot's id
- * and topic: a later request reaches back for files only to it.
+ * chat can be answered from what was already said.
  */
 const rememberGroupAnswer = async (
   botId: number,

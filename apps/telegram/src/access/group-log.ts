@@ -168,6 +168,9 @@ export const groupMemoryText = (
   input: { chat: GroupRunChat; ownerId: number } & GroupMemoryRows
 ) => {
   const { chat, facts, span } = input;
+  const filesLine = input.stored.some((message) => message.file !== undefined)
+    ? `\n${promptCopy().group.fileMarks}`
+    : "";
   const lines = input.stored.map(renderGroupMessage(input));
   while (lines.length > 0 && lines.join("\n").length > GROUP_MEMORY_MAX_CHARS) {
     lines.shift();
@@ -182,7 +185,7 @@ export const groupMemoryText = (
           new Date(span.firstAt).toISOString().slice(0, "YYYY-MM-DD".length)
         );
   const parts = [
-    `${copy.recent}${kept}.\n${describeChat(chat)}\n${copy.ownerMark(OWNER_MARK, input.ownerId)}`,
+    `${copy.recent}${kept}.\n${describeChat(chat)}\n${copy.ownerMark(OWNER_MARK, input.ownerId)}${filesLine}`,
   ];
   if (lines.length > 0) {
     parts.push(lines.join("\n"));

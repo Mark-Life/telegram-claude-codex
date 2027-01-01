@@ -1,4 +1,4 @@
-import { Effect, Schema } from "effect";
+import { Clock, Effect, Schema } from "effect";
 import type * as SqlClient from "effect/sql/SqlClient";
 import * as SqlSchema from "effect/sql/SqlSchema";
 
@@ -87,11 +87,10 @@ export type GroupMessageFile = GroupMemoryFile & { readonly messageId: number };
 /**
  * Which earlier files an addressed group message may reach: the sender's own,
  * in the same chat and topic (none outside a forum topic), sent before it
- * (`messageId`), after the bot's last answer there (`botId` is the bot's
- * sender id) and no earlier than `since`. The newest `limit` of them.
+ * (`messageId`), no earlier than `since`, and not given to a run yet. The
+ * newest `limit` of them.
  */
 export const RecentFilesQuerySchema = Schema.Struct({
-  botId: Schema.Int,
   chatId: Schema.Int,
   limit: Schema.Int,
   messageId: Schema.Int,
@@ -105,6 +104,58 @@ const RecentFileRecord = Schema.Struct({
   ...FileColumns.fields,
   messageId: Schema.Int,
 }).pipe(Schema.encodeKeys({ ...FILE_COLUMN_KEYS, messageId: "message_id" }));
+
+const messageFiles = (rows: readonly (typeof RecentFileRecord.Type)[]) =>
+  rows.flatMap((row): GroupMessageFile[] => {
+    const file = fileOf(row);
+    return file === undefined ? [] : [{ ...file, messageId: row.messageId }];
+  });
+
+/** One album of a chat, by Telegram's `media_group_id`. */
+const AlbumQuerySchema = Schema.Struct({
+  albumId: Schema.String,
+  chatId: Schema.Int,
+});
+export type GroupAlbumQuery = typeof AlbumQuerySchema.Type;
+
+/** `GroupMemoryRepo.albumFiles`: every file of one album, in order. */
+export const albumFilesWith = (sql: SqlClient.SqlClient) => {
+  const selectAlbumFiles = SqlSchema.findAll({
+    Request: AlbumQuerySchema,
+    Result: RecentFileRecord,
+    execute: (query) =>
+      sql`SELECT message_id, file_id, file_kind, file_name, file_mime_type, file_size
+          FROM group_messages
+          WHERE chat_id = ${query.chatId} AND album_id = ${query.albumId}
+            AND file_id IS NOT NULL
+          ORDER BY message_id`,
+  });
+  return Effect.fn("GroupMemoryRepo.albumFiles")(function* albumFiles(
+    query: GroupAlbumQuery
+  ) {
+    return messageFiles(yield* selectAlbumFiles(query));
+  }, persistence("GroupMemoryRepo.albumFiles"));
+};
+
+/** The messages of a chat whose files a run received. */
+export interface GroupFilesGiven {
+  readonly chatId: number;
+  readonly messageIds: readonly number[];
+}
+
+/** `GroupMemoryRepo.giveFiles`: later questions no longer reach these files. */
+export const giveFilesWith = (sql: SqlClient.SqlClient) =>
+  Effect.fn("GroupMemoryRepo.giveFiles")(function* giveFiles(
+    given: GroupFilesGiven
+  ) {
+    if (given.messageIds.length === 0) {
+      return;
+    }
+    const now = yield* Clock.currentTimeMillis;
+    yield* sql`UPDATE group_messages SET file_given_at = ${now}
+      WHERE chat_id = ${given.chatId}
+        AND message_id IN ${sql.in(given.messageIds)}`;
+  }, persistence("GroupMemoryRepo.giveFiles"));
 
 /** `GroupMemoryRepo.recentFiles` over the repo's SQL client. */
 export const recentFilesWith = (sql: SqlClient.SqlClient) => {
@@ -121,11 +172,7 @@ export const recentFilesWith = (sql: SqlClient.SqlClient) => {
             AND file_id IS NOT NULL AND file_kind IS NOT NULL
             AND message_id < ${query.messageId}
             AND COALESCE(sent_at, created_at) >= ${query.since}
-            AND message_id > COALESCE((
-              SELECT max(message_id) FROM group_messages
-              WHERE chat_id = ${query.chatId} AND sender_id = ${query.botId}
-                AND thread_id IS ${thread} AND message_id < ${query.messageId}
-            ), 0)
+            AND file_given_at IS NULL
           ORDER BY message_id DESC LIMIT ${query.limit}
         ) ORDER BY message_id`;
     },
@@ -134,10 +181,6 @@ export const recentFilesWith = (sql: SqlClient.SqlClient) => {
   return Effect.fn("GroupMemoryRepo.recentFiles")(function* recentFiles(
     query: GroupRecentFilesQuery
   ) {
-    const rows = yield* selectRecentFiles(query);
-    return rows.flatMap((row): GroupMessageFile[] => {
-      const file = fileOf(row);
-      return file === undefined ? [] : [{ ...file, messageId: row.messageId }];
-    });
+    return messageFiles(yield* selectRecentFiles(query));
   }, persistence("GroupMemoryRepo.recentFiles"));
 };

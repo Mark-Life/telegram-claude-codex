@@ -65,6 +65,8 @@ export { ALBUM_ITEM_KIND } from "./group-memory-files";
 export type {
   GroupFileKind,
   GroupMessageFile,
+  GroupAlbumQuery,
+  GroupFilesGiven,
   GroupRecentFilesQuery,
 } from "./group-memory-files";
 export { GroupMemoryRepo } from "./group-memory";
